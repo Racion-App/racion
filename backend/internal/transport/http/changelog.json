@@ -1,5 +1,14 @@
 [
  {
+  "version": "1.30",
+  "date": "2026-12-08",
+  "title": {"ru": "Меню для «Чижика»", "en": "Meal plans for Chizhik"},
+  "items": {
+   "ru": ["«Чижик» появился в выборе магазина для всех городов России. Стоимость покупок рассчитывается по средним ценам выбранного региона."],
+   "en": ["You can choose Chizhik when planning meals anywhere in Russia. Shopping estimates use average prices for your region."]
+  }
+ },
+ {
   "version": "1.29",
   "date": "2026-12-08",
   "title": {
