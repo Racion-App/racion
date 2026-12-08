@@ -15,7 +15,7 @@ import { useT } from "../i18n";
 
 type Item = { id: string; name: string; qty: string };
 
-export function CartSheet({ open, onClose, planId, storeCart, storeCode, storeName, country, region, items, onToast }: { open: boolean; onClose: () => void; planId: string; storeCart: boolean; storeCode: string; storeName: string; country: string; region?: string; items: Item[]; onToast: (s: string) => void }) {
+export function CartSheet({ open, onClose, planId, storeCart, storeCode, storeName, country, region, delivery, items, onToast }: { open: boolean; onClose: () => void; planId: string; storeCart: boolean; storeCode: string; storeName: string; country: string; region?: string; delivery?: CartTarget; items: Item[]; onToast: (s: string) => void }) {
   const { t } = useT();
   // корзина сети ссылкой: только продукты из списка, свои позиции («молоко для кофе») сеть не знает
   const ids = useMemo(() => items.filter((i) => !i.id.startsWith("extra:")).map((i) => i.id), [items]);
@@ -55,10 +55,12 @@ export function CartSheet({ open, onClose, planId, storeCart, storeCode, storeNa
   const targets = useMemo(() => {
     const base = cartTargets(storeCode, storeName, country);
     const seen = new Set(extra.map((x) => x.name.toLowerCase()));
-    return [...base.filter((b) => b.code === storeCode), ...extra, ...base.filter((b) => b.code !== storeCode && !seen.has(b.name.toLowerCase()))];
-  }, [storeCode, storeName, country, extra]);
+    const local = delivery && !seen.has(delivery.name.toLowerCase()) ? [delivery] : [];
+    return [...base.filter((b) => b.code === storeCode), ...local, ...extra, ...base.filter((b) => b.code !== storeCode && !seen.has(b.name.toLowerCase()))];
+  }, [storeCode, storeName, country, extra, delivery]);
   const [picked, setPicked] = useState<string | null>(null);
   const target = targets.find((x) => x.code === picked) ?? targets[0] ?? null;
+  const websiteOnly = delivery != null && target === delivery;
   const setTarget = (x: CartTarget) => setPicked(x.code);
   const copy = async () => {
     const text = items.map((i) => `${i.name} — ${i.qty}`).join("\n");
@@ -106,6 +108,11 @@ export function CartSheet({ open, onClose, planId, storeCart, storeCode, storeNa
         </div>
       )}
       {target?.affiliate && <p className="partner__note">{t("partner.ad")}</p>}
+      {target && websiteOnly && (
+        <a className="btn btn-soft" href={target.url} target="_blank" rel="sponsored noopener" onClick={() => track("cart_open", { store: target.code, place: "cart" })}>
+          {t("offer.open")} · {target.name} <ExternalLink size={14} aria-hidden />
+        </a>
+      )}
       {offer && <OfferCard offer={offer} compact />}
       <ul className="cart__list">
         {items.map((i) => (
@@ -113,7 +120,7 @@ export function CartSheet({ open, onClose, planId, storeCart, storeCode, storeNa
             <span className="cart__name">
               {i.name} <small className="num">{i.qty}</small>
             </span>
-            {target && (
+            {target && !websiteOnly && (
               <a className="btn btn-soft btn-sm" href={searchURL(target, i.name)} target="_blank" rel={target.affiliate ? "sponsored nofollow noopener" : "noopener"} onClick={() => track("cart_open", { store: target.code })}>
                 {t("cart.find")} <ExternalLink size={14} aria-hidden />
               </a>
@@ -126,9 +133,9 @@ export function CartSheet({ open, onClose, planId, storeCart, storeCode, storeNa
         <button type="button" className={storeCart ? "btn btn-soft" : "btn btn-primary"} onClick={copy} disabled={items.length === 0}>
           <Copy size={16} aria-hidden /> {t("cart.copy")}
         </button>
-        <span className="cart__hint">
+        {!websiteOnly && <span className="cart__hint">
           <ShoppingCart size={14} aria-hidden /> {t("cart.hint")}
-        </span>
+        </span>}
       </div>
     </Sheet>
   );

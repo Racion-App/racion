@@ -1,5 +1,17 @@
 [
  {
+  "version": "1.29",
+  "date": "2026-12-08",
+  "title": {
+   "ru": "Доставка продуктов в Татарстане",
+   "en": "Grocery delivery in Tatarstan"
+  },
+  "items": {
+   "ru": ["Если выбрать Казань, Зеленодольск или Иннополис, из списка покупок можно перейти в «Кладовую». Список можно скопировать в разделе «Собрать корзину»."],
+   "en": ["Choose Kazan, Zelenodolsk or Innopolis to find Kladovaya delivery on your shopping list. Open the cart to copy your list."]
+  }
+ },
+ {
   "version": "1.28",
   "date": "2026-11-26",
   "title": {

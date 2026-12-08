@@ -4,6 +4,18 @@
 
 export type CartTarget = { code: string; name: string; url: string; affiliate?: boolean };
 
+// Коды городов из справочника регионов: Казань, Зеленодольск, Иннополис.
+const KLADOVAYA_CITIES = new Set(["92401000000", "92420000000", "92220509000"]);
+const KLADOVAYA: CartTarget = {
+  code: "kladovaya",
+  name: "Кладовая",
+  url: "https://kladovaya.ru/?utm_source=racion&utm_medium=referral",
+};
+
+export function localGroceryDelivery(country: string, region: string): CartTarget | undefined {
+  if (country === "RU" && KLADOVAYA_CITIES.has(region)) return KLADOVAYA;
+}
+
 const STORE_SEARCH: Record<string, string> = {
   pyaterochka: "https://5ka.ru/search/?text={q}",
   perekrestok: "https://www.perekrestok.ru/cat/search?search={q}",

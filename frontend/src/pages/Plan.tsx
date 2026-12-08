@@ -7,6 +7,7 @@ import { OfferCard, useOffer } from "../components/OfferCard";
 import { TopBar } from "../components/TopBar";
 import { RecipeSheet } from "../components/RecipeSheet";
 import { CartSheet } from "../components/CartSheet";
+import { localGroceryDelivery } from "../lib/cart";
 import { flushChecks, pendingCount, queueCheck } from "../lib/offline";
 import { api, type ApiError } from "../lib/api";
 import { haptic, inMiniApp, miniInitData, miniPlatform, openInMessenger } from "../lib/miniapp";
@@ -486,6 +487,8 @@ export function Plan() {
   }
 
   const dishCount = plan.days.reduce((n, d) => n + d.dishes.filter((x) => !x.leftover).length, 0);
+  const region = plan.params.region || plan.priceSource.regionCode;
+  const delivery = localGroceryDelivery(plan.country.code, region);
 
   // меню только для детей: взрослых нет, семейных блюд нет — взрослые цифры (цель, ккал, минуты у плиты) не показываем
 
@@ -857,8 +860,13 @@ export function Plan() {
               {plan.totals.items} {tn("items", plan.totals.items)}
             </small>
           </h2>
-          {plan.bots && (plan.bots.telegram || plan.bots.max) && (
+          {(delivery || plan.bots?.telegram || plan.bots?.max) && (
             <div className="list__bots">
+              {delivery && (
+                <a className="btn btn-soft btn-sm" href={delivery.url} target="_blank" rel="sponsored noopener" onClick={() => track("cart_open", { store: delivery.code, place: "shopping_list" })}>
+                  <ShoppingCart size={14} aria-hidden /> {t("partner.where")} · {delivery.name}
+                </a>
+              )}
               {(["telegram", "max"] as const).map((p) => {
                 const href = plan.bots?.[p];
                 if (!href) return null;
@@ -1062,7 +1070,7 @@ export function Plan() {
       )}
       <RecipeSheet recipeId={recipeId} portions={dishServings ?? plan.portions} country={plan.country.code} onClose={() => { setRecipeId(null); setDishServings(undefined); }} />
       {user && <PlanChat planId={plan.id} open={chatOpen} onClose={() => setChatOpen(false)} onPlan={(p) => { setPlan(p); setToast(t("chat.applied")); }} />}
-      <CartSheet open={cartOpen} onClose={() => setCartOpen(false)} planId={plan.id} storeCart={!!plan.priceSource.store} storeCode={plan.store.code} storeName={plan.store.name} country={plan.country.code} region={plan.priceSource.regionCode || undefined} items={cartItems} onToast={setToast} />
+      <CartSheet open={cartOpen} onClose={() => setCartOpen(false)} planId={plan.id} storeCart={!!plan.priceSource.store} storeCode={plan.store.code} storeName={plan.store.name} country={plan.country.code} region={region || undefined} delivery={delivery} items={cartItems} onToast={setToast} />
 
       <div className="actionbar">
         <div className="actionbar__inner">
