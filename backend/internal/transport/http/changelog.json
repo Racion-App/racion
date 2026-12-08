@@ -4,8 +4,8 @@
   "date": "2026-12-08",
   "title": {"ru": "Управление рекламой Яндекса", "en": "Yandex ad settings"},
   "items": {
-   "ru": ["Администраторы могут найти аккаунт по имени, нику или ID и отключить для него рекламу Яндекса. Рекламу также можно отключить для всех пользователей с выбранной ролью."],
-   "en": ["Admins can find accounts by name, nickname or ID and turn off Yandex ads for an account or a role."]
+   "ru": ["Администраторы могут найти аккаунт по имени, нику или ID и отключить для него рекламу Яндекса. Рекламу также можно отключить для всех пользователей с выбранной ролью.", "Из подвала сайта убрали значок Product Radar."],
+   "en": ["Admins can find accounts by name, nickname or ID and turn off Yandex ads for an account or a role.", "Removed the Product Radar badge from the site footer."]
   }
  },
  {
