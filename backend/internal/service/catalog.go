@@ -42,7 +42,7 @@ func (c *Catalog) Sample(country planner.Country, lang i18n.Lang) *Sample {
 	}
 	var store planner.Store
 	for _, st := range cat.StoreList {
-		if st.Country == country.Code {
+		if st.Country == country.Code && len(st.Regions) == 0 {
 			store = st
 			break
 		}

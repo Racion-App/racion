@@ -58,11 +58,11 @@ export function StoreMark({ code, name }: { code: string; name: string }) {
       </span>
     );
   }
-  // Азбука Вкуса: официальный знак — квадратная иконка без названия, поэтому рядом пишем название, как у монограмм.
-  if (code === "azbukavkusa") {
+  // У квадратного знака подпись с названием сети идёт рядом.
+  if (code === "azbukavkusa" || code === "kladovaya") {
     return (
       <span className="store-logo store-logo--drawn" aria-hidden="true">
-        <img className="store-logo__icon" src="/logos/azbukavkusa.svg" alt="" draggable={false} width={26} height={26} />
+        <img className="store-logo__icon" src={`/logos/${code}.svg`} alt="" draggable={false} width={26} height={26} />
         <span className="store-logo__text">{name}</span>
       </span>
     );

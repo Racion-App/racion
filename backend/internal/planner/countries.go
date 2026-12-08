@@ -79,11 +79,11 @@ func (c Country) RoundMoney(v float64) float64 {
 	return math.Round(v*p) / p
 }
 
-// StoresOf — магазины страны в порядке sort.
+// StoresOf — магазины для показа без выбора города, в порядке sort.
 func (c *Catalog) StoresOf(country string) []Store {
 	var out []Store
 	for _, s := range c.StoreList {
-		if s.Country == country {
+		if s.Country == country && len(s.Regions) == 0 {
 			out = append(out, s)
 		}
 	}

@@ -7,8 +7,8 @@
    "en": "Grocery delivery in Tatarstan"
   },
   "items": {
-   "ru": ["Если выбрать Казань, Зеленодольск или Иннополис, из списка покупок можно перейти в «Кладовую». Список можно скопировать в разделе «Собрать корзину»."],
-   "en": ["Choose Kazan, Zelenodolsk or Innopolis to find Kladovaya delivery on your shopping list. Open the cart to copy your list."]
+   "ru": ["В Казани, Зеленодольске и Иннополисе «Кладовую» можно выбрать на первом шаге анкеты. Меню рассчитывается по средним ценам региона. Из списка покупок можно перейти в «Кладовую», а в разделе «Собрать корзину» — скопировать список."],
+   "en": ["In Kazan, Zelenodolsk and Innopolis you can choose Kladovaya on the first step of the questionnaire. Menu estimates use regional prices. Open Kladovaya from your shopping list, or open the cart to copy the list."]
   }
  },
  {

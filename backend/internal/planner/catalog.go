@@ -82,13 +82,13 @@ func loadCatalog(ctx context.Context, pool *pgxpool.Pool, prices *priceStore) (*
 		c.RecipeByID[c.Recipes[i].ID] = c.Recipes[i]
 	}
 
-	rows, err = pool.Query(ctx, `SELECT code, country, name, kind, price_index, sort FROM stores ORDER BY sort`)
+	rows, err = pool.Query(ctx, `SELECT code, country, name, kind, price_index, sort, regions FROM stores ORDER BY sort`)
 	if err != nil {
 		return nil, err
 	}
 	for rows.Next() {
 		var s Store
-		if err := rows.Scan(&s.Code, &s.Country, &s.Name, &s.Kind, &s.PriceIndex, &s.Sort); err != nil {
+		if err := rows.Scan(&s.Code, &s.Country, &s.Name, &s.Kind, &s.PriceIndex, &s.Sort, &s.Regions); err != nil {
 			rows.Close()
 			return nil, err
 		}

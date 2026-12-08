@@ -19,7 +19,7 @@ import { readDraft } from "../lib/draft";
 import { approx, money, weekRange } from "../lib/format";
 import { lastWeekSummary, nextWeekStart } from "../lib/weeks";
 import type { Child, Member, Meta, OccasionView, Params, PlanSummary } from "../lib/types";
-import { APPETITES, MOM_STATES } from "../lib/types";
+import { APPETITES, MOM_STATES, storesForRegion } from "../lib/types";
 import { useAuth } from "../lib/auth";
 import { intlLocale, langCountry, useT, type Lang } from "../i18n";
 import { ageOptions, feedingOptions, formulaMlByAge, grownKids, kidId, medicalFormula, ymNow } from "../lib/kids";
@@ -386,7 +386,12 @@ export function Quiz() {
   const set = (patch: Partial<Params>) => setP((prev) => ({ ...prev, ...patch }));
 
   const country = useMemo(() => meta?.countries.find((c) => c.code === p.country), [meta, p.country]);
-  const stores = useMemo(() => meta?.stores.filter((s) => s.country === p.country) ?? [], [meta, p.country]);
+  const stores = useMemo(() => storesForRegion(meta?.stores ?? [], p.country, p.region), [meta, p.country, p.region]);
+  useEffect(() => {
+    if (meta && p.store && !stores.some((s) => s.code === p.store)) {
+      setP((prev) => prev.store === p.store ? { ...prev, store: "" } : prev);
+    }
+  }, [meta, stores, p.store]);
   // Семья: список едоков; adults и goal хранятся для совместимости и выводятся из списка.
   const setMembers = (members: Member[]) => set({ members, adults: members.length, goal: members[0]?.goal ?? p.goal });
   const updateMember = (i: number, patch: Partial<Member>) => setMembers(p.members.map((m, j) => (j === i ? { ...m, ...patch } : m)));
@@ -429,7 +434,7 @@ export function Quiz() {
   const canNext = useMemo(() => {
     switch (step) {
       case 1:
-        return p.store !== "";
+        return stores.some((s) => s.code === p.store);
       case 2:
         return p.members.length + p.kids.length > 0;
       case 3:
@@ -441,7 +446,7 @@ export function Quiz() {
       default:
         return true;
     }
-  }, [step, p]);
+  }, [step, p, stores]);
 
   // startDate — для «Собрать следующую неделю»: неделя сразу после последней, а не та же самая
   const submit = async (startDate?: string) => {

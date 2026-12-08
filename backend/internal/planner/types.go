@@ -175,6 +175,7 @@ func (r Recipe) Text(l i18n.Lang) RecipeText {
 func (r Recipe) LocalTitle(l i18n.Lang) string { return r.Text(l).Title }
 
 type Store struct {
+	Regions    []string `json:"regions,omitempty"` // пусто — по всей стране
 	Code       string  `json:"code"`
 	Country    string  `json:"country"`
 	Name       string  `json:"name"`

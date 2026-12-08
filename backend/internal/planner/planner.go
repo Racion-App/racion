@@ -89,17 +89,17 @@ func (c *Catalog) Normalize(p Params) Params {
 	if _, ok := countryBy[p.Country]; !ok {
 		p.Country = "RU"
 	}
-	if st, ok := c.Stores[p.Store]; !ok || st.Country != p.Country {
-		p.Store = ""
-		if list := c.StoresOf(p.Country); len(list) > 0 {
-			p.Store = list[0].Code
-		}
-	}
 	if p.Country != "RU" {
 		p.Region = ""
 	} else if pb := c.PriceBook(); pb != nil {
 		if _, ok := pb.RegionBy[p.Region]; !ok {
 			p.Region = "643"
+		}
+	}
+	if st, ok := c.Stores[p.Store]; !ok || st.Country != p.Country || (len(st.Regions) > 0 && !slices.Contains(st.Regions, p.Region)) {
+		p.Store = ""
+		if list := c.StoresOf(p.Country); len(list) > 0 {
+			p.Store = list[0].Code
 		}
 	}
 	// без взрослых можно, только если есть дети: «меню только для ребёнка»

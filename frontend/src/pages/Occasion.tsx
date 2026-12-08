@@ -8,6 +8,7 @@ import { StoreMark } from "../components/StoreMark";
 import { api } from "../lib/api";
 import { track } from "../lib/analytics";
 import { clearDraftLimits, readDraft } from "../lib/draft";
+import { storesForRegion } from "../lib/types";
 import type { Meta, OccasionView, Params } from "../lib/types";
 import { langCountry, useT, useLang } from "../i18n";
 
@@ -48,7 +49,7 @@ export function Occasion() {
   useEffect(() => {
     api.meta(country).then((m) => {
       setMeta(m);
-      const own = m.stores.filter((s) => s.country === country);
+      const own = storesForRegion(m.stores, country, draft.region);
       if (!own.some((s) => s.code === store)) setStore(own[0]?.code ?? "");
     }).catch(() => setMeta(null));
   }, [country]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -83,7 +84,7 @@ export function Occasion() {
     }
   };
   // магазины только выбранной страны, как в квизе
-  const stores = (meta?.stores ?? []).filter((s) => s.country === country);
+  const stores = storesForRegion(meta?.stores ?? [], country, draft.region);
   // Ограничения из анкеты действуют и на праздничный стол — показываем, чтобы было ясно, почему нет блинов или мяса
   const limits: string[] = [
     ...(meta?.excludePresets ?? []).filter((x) => (x.kind === "tag" ? draft.excludeTags?.includes(x.id) : draft.exclude?.includes(x.id))).map((x) => x.label),

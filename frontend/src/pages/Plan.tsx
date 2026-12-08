@@ -627,10 +627,10 @@ export function Plan() {
                   {t("plan.src.official", { source: plan.priceSource.name, region: plan.priceSource.region, period: plan.priceSource.period })}
                   {plan.priceSource.weeklyDate && <> {t("plan.src.trend", { date: plan.priceSource.weeklyDate })}</>}
                 </span>
-                <span>{t("plan.src.index", { store: plan.store.name, pct: Math.round(plan.priceSource.coverage * 100) })}</span>
+                {plan.store.priceIndex > 0 && <span>{t("plan.src.index", { store: plan.store.name, pct: Math.round(plan.priceSource.coverage * 100) })}</span>}
               </>
             ) : (
-              <span>{t("plan.src.estimate", { store: plan.store.name })}</span>
+              <span>{plan.store.priceIndex > 0 ? t("plan.src.estimate", { store: plan.store.name }) : plan.priceSource.name}</span>
             )}
           </div>
         </header>
@@ -1039,7 +1039,7 @@ export function Plan() {
             <span className="num">{t("totals.macros", { kcal: plan.totals.kcalPerDay, p: plan.totals.proteinPerDay, f: plan.totals.fatPerDay, c: plan.totals.carbPerDay })}</span>
           </div>
           <p className="totals__note">
-            {plan.priceSource.store
+            {plan.store.priceIndex <= 0 ? null : plan.priceSource.store
               ? t("totals.note.store", {
                   store: plan.priceSource.store,
                   date: plan.priceSource.storeDate ?? "",

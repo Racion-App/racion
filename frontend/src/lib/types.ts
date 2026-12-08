@@ -1,7 +1,11 @@
 import { tStatic } from "../i18n";
 export type Labeled = { id: string; label: string };
 
-export type Store = { code: string; country: string; name: string; kind: string; priceIndex: number; note: string; sort: number };
+export type Store = { code: string; country: string; name: string; kind: string; priceIndex: number; note: string; sort: number; regions?: string[] };
+
+export function storesForRegion(stores: Store[], country: string, region = "") {
+  return stores.filter((s) => s.country === country && (!s.regions?.length || s.regions.includes(region)));
+}
 
 export type Country = {
   code: string;

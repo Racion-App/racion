@@ -10,6 +10,7 @@ import { track } from "../lib/analytics";
 import { readDraft } from "../lib/draft";
 import { clearTable, readTable, setServings, toggleTable, type TableItem } from "../lib/table";
 import { approx } from "../lib/format";
+import { storesForRegion } from "../lib/types";
 import type { Meta, Params, Recipe } from "../lib/types";
 import { langCountry, useLang, useT } from "../i18n";
 
@@ -34,7 +35,7 @@ export function Table() {
   useEffect(() => {
     api.meta(country).then((m) => {
       setMeta(m);
-      const own = m.stores.filter((s) => s.country === country);
+      const own = storesForRegion(m.stores, country, draft.region);
       if (!own.some((s) => s.code === store)) setStore(own[0]?.code ?? "");
     }).catch(() => setMeta(null));
     setRecipes({}); // цены рецептов зависят от страны: при смене перезапрашиваем
@@ -54,8 +55,8 @@ export function Table() {
     return () => { alive = false; };
   }, [items, country]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const stores = useMemo(() => (meta?.stores ?? []).filter((s) => s.country === country), [meta, country]);
-  const cy = useMemo(() => meta?.countries.find((c) => c.code === country), [meta, country]);
+  const stores = useMemo(() => storesForRegion(meta?.stores ?? [], country, draft.region), [meta, country, draft.region]);
+  const cy = useMemo(() => meta?.countries.find((c) => c.code === country), [meta, country, draft.region]);
   // грубая прикидка до сборки: цена порции × порции. Точную даёт сервер, он же округляет до упаковок.
   const rough = useMemo(
     () => items.reduce((sum, x) => sum + (recipes[x.id]?.cost ?? 0) * (x.servings || guests), 0),
