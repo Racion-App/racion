@@ -329,7 +329,8 @@ export type MetrikaDay = {
   goals: { key: string; name: string; visits: number; reaches: number }[];
 };
 export type AdminMetrika = { enabled: boolean; today?: string; day?: MetrikaDay };
-export type AdminUser = { id: string; email: string; name: string; createdAt: string; plans: number; lastSeen?: string; role: string };
+export type AdminUser = { id: string; email: string; name: string; nick: string; createdAt: string; plans: number; lastSeen?: string; role: string; rsyaDisabled: boolean };
+export type RSYAGroup = "user" | "moderator" | "admin";
 export type AdminRecipe = { id: string; title: string; description: string; slot: string; timeMin: number; batch: boolean; equipment: string[]; tags: string[]; steps: string[]; ingredients: OwnIngredient[]; image: string; hidden?: boolean };
 export type CatalogRecipeInput = Omit<AdminRecipe, "id"> & { id: string };
 export type ModerationItem = AdminRecipe & { author?: string; status?: string; note?: string; submittedAt?: string };

@@ -150,9 +150,14 @@ func (r *Admin) Errors(ctx context.Context, limit int) ([]domain.AdminError, err
 }
 
 // Users — последние аккаунты: почта, имя, когда пришли, сколько недель.
-func (r *Admin) Users(ctx context.Context, limit int) ([]domain.AdminUser, error) {
+func (r *Admin) Users(ctx context.Context, search string, limit int) ([]domain.AdminUser, error) {
 	rows, err := r.pool.Query(ctx, `SELECT u.id, u.email, u.name, u.created_at, (SELECT count(*) FROM plans p WHERE p.user_id = u.id),
-		(SELECT max(created_at) FROM sessions s WHERE s.user_id = u.id), u.role FROM users u ORDER BY u.created_at DESC LIMIT $1`, limit)
+		(SELECT max(created_at) FROM sessions s WHERE s.user_id = u.id), u.role, coalesce(u.nick, ''), u.rsya_disabled
+		FROM users u WHERE $2 = '' OR NOT EXISTS (
+			SELECT 1 FROM unnest(string_to_array(lower($2), ' ')) AS word
+			WHERE strpos(lower(u.name), word) = 0)
+		OR strpos(lower(u.nick), lower($2)) > 0 OR starts_with(u.id::text, lower($2))
+		ORDER BY ($2 <> '' AND coalesce(lower(u.nick) = lower($2), false)) DESC, u.created_at DESC, u.id LIMIT $1`, limit, search)
 	if err != nil {
 		return nil, wrap("admin.users", err)
 	}
@@ -162,7 +167,7 @@ func (r *Admin) Users(ctx context.Context, limit int) ([]domain.AdminUser, error
 		var x domain.AdminUser
 		var created time.Time
 		var seen *time.Time
-		if err := rows.Scan(&x.ID, &x.Email, &x.Name, &created, &x.Plans, &seen, &x.Role); err != nil {
+		if err := rows.Scan(&x.ID, &x.Email, &x.Name, &created, &x.Plans, &seen, &x.Role, &x.Nick, &x.RSYADisabled); err != nil {
 			return nil, wrap("admin.users", err)
 		}
 		x.CreatedAt = created.UTC().Format(time.RFC3339)
@@ -172,6 +177,47 @@ func (r *Admin) Users(ctx context.Context, limit int) ([]domain.AdminUser, error
 		out = append(out, x)
 	}
 	return out, wrap("admin.users", rows.Err())
+}
+
+func (r *Admin) RSYAGroups(ctx context.Context) (map[string]bool, error) {
+	rows, err := r.pool.Query(ctx, "SELECT role, disabled FROM rsya_groups")
+	if err != nil {
+		return nil, wrap("rsya.groups", err)
+	}
+	defer rows.Close()
+	out := map[string]bool{}
+	for rows.Next() {
+		var role string
+		var disabled bool
+		if err := rows.Scan(&role, &disabled); err != nil {
+			return nil, err
+		}
+		out[role] = disabled
+	}
+	return out, rows.Err()
+}
+
+func (r *Admin) SetUserRSYA(ctx context.Context, id string, disabled bool) error {
+	tag, err := r.pool.Exec(ctx, "UPDATE users SET rsya_disabled=$2 WHERE id::text=$1", id, disabled)
+	if err == nil && tag.RowsAffected() == 0 {
+		return domain.ErrNotFound
+	}
+	return wrap("rsya.user", err)
+}
+
+func (r *Admin) SetGroupRSYA(ctx context.Context, group string, disabled bool) error {
+	tag, err := r.pool.Exec(ctx, "UPDATE rsya_groups SET disabled=$2 WHERE role=$1", group, disabled)
+	if err == nil && tag.RowsAffected() == 0 {
+		return domain.ErrNotFound
+	}
+	return wrap("rsya.group", err)
+}
+
+func (r *Admin) RSYADisabled(ctx context.Context, id, group string) (bool, error) {
+	var disabled bool
+	err := r.pool.QueryRow(ctx, `SELECT u.rsya_disabled OR g.disabled FROM users u
+		JOIN rsya_groups g ON g.role=$2 WHERE u.id=$1`, id, group).Scan(&disabled)
+	return disabled, wrap("rsya.policy", err)
 }
 
 func deref(s *string) string {

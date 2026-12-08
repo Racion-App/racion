@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import { api } from "./api";
+import { useRSYA } from "./rsya";
 import { inMiniApp, miniInitData, miniPlatform } from "./miniapp";
 import type { User } from "./types";
 
@@ -27,6 +28,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [links, setLinks] = useState<string[]>([]);
   const [tg, setTg] = useState<TgState | null>(null);
   const [loading, setLoading] = useState(true);
+  useRSYA(loading, user?.id);
   const refresh = useCallback(async () => {
     try {
       const r = await api.me();

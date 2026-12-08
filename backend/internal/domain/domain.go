@@ -444,13 +444,15 @@ type AdminError struct {
 }
 
 type AdminUser struct {
-	ID        string `json:"id"`
-	Email     string `json:"email"`
-	Name      string `json:"name"`
-	CreatedAt string `json:"createdAt"`
-	Plans     int    `json:"plans"`
-	LastSeen  string `json:"lastSeen,omitempty"`
-	Role      string `json:"role"`
+	Nick         string `json:"nick"`
+	RSYADisabled bool   `json:"rsyaDisabled"`
+	ID           string `json:"id"`
+	Email        string `json:"email"`
+	Name         string `json:"name"`
+	CreatedAt    string `json:"createdAt"`
+	Plans        int    `json:"plans"`
+	LastSeen     string `json:"lastSeen,omitempty"`
+	Role         string `json:"role"`
 }
 
 // Localized — копия подборки с названием и описанием на языке lang (если перевода нет — как есть).

@@ -24,6 +24,10 @@ func (s *Server) withUser(next http.Handler) http.Handler {
 		if c, err := r.Cookie(sessionCookie); err == nil && c.Value != "" {
 			if u, err := s.svc.Accounts.UserByToken(r.Context(), c.Value); err == nil && u != nil {
 				r = r.WithContext(context.WithValue(r.Context(), userKey, u))
+			} else if err != nil && r.URL.Path == "/api/rsya" {
+				w.Header().Set("Cache-Control", "private, no-store")
+				s.fail(w, r, err)
+				return
 			}
 		} else if h := r.Header.Get("Authorization"); strings.HasPrefix(h, "Bearer ") {
 			// ключ API (скрипты, помощники): те же права, что у владельца ключа

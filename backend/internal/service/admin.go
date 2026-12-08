@@ -15,7 +15,11 @@ type AdminRepo interface {
 	Events(ctx context.Context, days int) ([]domain.AdminEvent, error)
 	Top(ctx context.Context) (domain.AdminTop, error)
 	Errors(ctx context.Context, limit int) ([]domain.AdminError, error)
-	Users(ctx context.Context, limit int) ([]domain.AdminUser, error)
+	Users(ctx context.Context, search string, limit int) ([]domain.AdminUser, error)
+	RSYAGroups(ctx context.Context) (map[string]bool, error)
+	SetGroupRSYA(ctx context.Context, group string, disabled bool) error
+	SetUserRSYA(ctx context.Context, id string, disabled bool) error
+	RSYADisabled(ctx context.Context, id, group string) (bool, error)
 }
 
 // Права: admin — всё; moderator — обзор, рецепты базы, модерация, ошибки. Роли и логи — только admin.
@@ -135,10 +139,37 @@ func (a *Admin) Errors(ctx context.Context) ([]domain.AdminError, error) {
 	return out, err
 }
 
-func (a *Admin) Users(ctx context.Context) ([]domain.AdminUser, error) {
-	out, err := a.repo.Users(ctx, 100)
+func (a *Admin) Users(ctx context.Context, search string) ([]domain.AdminUser, error) {
+	search = strings.Join(strings.Fields(strings.TrimPrefix(strings.TrimSpace(search), "@")), " ")
+	out, err := a.repo.Users(ctx, search, 100)
+	for i := range out {
+		out[i].Role = a.Role(&domain.User{Email: out[i].Email, Role: out[i].Role})
+	}
 	if out == nil {
 		out = []domain.AdminUser{}
 	}
 	return out, err
+}
+
+func (a *Admin) RSYAGroups(ctx context.Context) (map[string]bool, error) {
+	return a.repo.RSYAGroups(ctx)
+}
+
+func (a *Admin) SetGroupRSYA(ctx context.Context, group string, disabled bool) error {
+	return a.repo.SetGroupRSYA(ctx, group, disabled)
+}
+
+func (a *Admin) SetUserRSYA(ctx context.Context, id string, disabled bool) error {
+	return a.repo.SetUserRSYA(ctx, id, disabled)
+}
+
+func (a *Admin) RSYADisabled(ctx context.Context, u *domain.User) (bool, error) {
+	if u == nil {
+		return false, nil
+	}
+	group := a.Role(u)
+	if group == "" {
+		group = "user"
+	}
+	return a.repo.RSYADisabled(ctx, u.ID, group)
 }

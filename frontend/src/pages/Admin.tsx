@@ -8,14 +8,15 @@ import { AdminAds } from "../components/AdminAds";
 import { AdminApi } from "../components/AdminApi";
 import { AdminMetrika } from "../components/AdminMetrika";
 import { EmptyState } from "../components/EmptyState";
-import { ABar, AList, ARow, Monogram } from "../components/AdminList";
+import { ABar } from "../components/AdminList";
+import { AdminUsers } from "../components/AdminUsers";
 import { TopBar } from "../components/TopBar";
 import { Select } from "../components/Select";
 import { BarChart } from "../components/BarChart";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { dateShort } from "../lib/format";
-import type { AdminError, AdminLog, AdminOverview, AdminUser, Meta } from "../lib/types";
+import type { AdminError, AdminLog, AdminOverview, Meta } from "../lib/types";
 import { useT } from "../i18n";
 
 // Панель администратора: числа, динамика по дням, события аналитики, аккаунты, ошибки браузера и лог сервера.
@@ -46,7 +47,6 @@ export function Admin() {
   const [days, setDays] = useState("14");
   const [ov, setOv] = useState<AdminOverview | null>(null);
   const [ai, setAI] = useState<{ name: string; model: string; today: number; perDay: number; ok: number; failed: number; resting: boolean }[]>([]);
-  const [users, setUsers] = useState<AdminUser[] | null>(null);
   const [errors, setErrors] = useState<AdminError[] | null>(null);
   const [logs, setLogs] = useState<AdminLog[] | null>(null);
   const [level, setLevel] = useState("info");
@@ -59,9 +59,8 @@ export function Admin() {
   }, [admin, days]);
   useEffect(() => {
     if (!admin) return;
-    if (tab === "users" && users === null) api.adminUsers().then(setUsers).catch((e: Error) => setErr(e.message));
     if (tab === "errors" && errors === null) api.adminErrors().then(setErrors).catch((e: Error) => setErr(e.message));
-  }, [admin, tab, users, errors]);
+  }, [admin, tab, errors]);
   useEffect(() => {
     if (!admin || tab !== "logs") return;
     api.adminLogs(level).then(setLogs).catch((e: Error) => setErr(e.message));
@@ -222,47 +221,7 @@ export function Admin() {
           </section>
         )}
 
-        {tab === "users" && (
-          <section className="admin__section">
-            <p className="admin__hint">{t("admin.users.hint")}</p>
-            <AList empty={users?.length === 0 && <EmptyState icon={<Users size={20} />} text={t("admin.logs.empty")} />}>
-              {users?.map((u) => (
-                <ARow
-                  key={u.id}
-                  media={<Monogram text={u.name || u.email} />}
-                  title={
-                    <>
-                      {u.name || u.email.split("@")[0]}
-                      {u.role && <span className={"badge badge--" + u.role}>{u.role === "admin" ? t("admin.role.admin") : t("admin.role.moderator")}</span>}
-                    </>
-                  }
-                  meta={`${u.email} · ${t("admin.joined")} ${dateShort(u.createdAt.slice(0, 10), lang)}${u.lastSeen ? ` · ${t("admin.seen")} ${dateShort(u.lastSeen.slice(0, 10), lang)}` : ""}`}
-                  right={
-                    <span className="alist__num">
-                      <b className="num">{u.plans}</b>
-                      <small>{t("admin.plans").toLowerCase()}</small>
-                    </span>
-                  }
-                  actions={
-                    can("roles") &&
-                    (u.id === user.id ? (
-                      <span className="admin__me">{t("admin.role.you")}</span>
-                    ) : (
-                      <Select
-                        aria-label={t("admin.role")}
-                        value={u.role}
-                        onChange={(v) => {
-                          api.adminSetRole(u.id, v).then(() => { setUsers((users ?? []).map((x) => (x.id === u.id ? { ...x, role: v } : x))); setToast(t("admin.role.saved")); }).catch((e: Error) => setToast(e.message));
-                        }}
-                        options={[{ value: "", label: t("admin.role.user") }, { value: "moderator", label: t("admin.role.moderator") }, { value: "admin", label: t("admin.role.admin") }]}
-                      />
-                    ))
-                  }
-                />
-              ))}
-            </AList>
-          </section>
-        )}
+        {tab === "users" && can("users") && <AdminUsers actorID={user.id} canSetRoles={can("roles")} onToast={setToast} />}
 
         {tab === "errors" && (
           <section className="admin__section">
