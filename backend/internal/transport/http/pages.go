@@ -642,6 +642,13 @@ func (s *Server) recipesPage(w http.ResponseWriter, r *http.Request) {
 	metaDesc := i18n.T(pl.L, "catalog.meta", total, i18n.Plural(pl.L, total, "catalog.recipe"))
 	cocktailCategory := pl.L == i18n.RU && activeCount == 1 && active.Has("slot", "cocktail") && q == ""
 	const cocktailHeading = "Рецепты коктейлей в домашних условиях"
+	batchCategory := pl.L == i18n.RU && len(active) == 1 && len(active["tag"]) == 1 && active.Has("tag", "batch") && q == ""
+	const batchHeading = "Что приготовить на несколько дней"
+	const batchDescription = "Индейку с корнеплодами удобно запечь на несколько обедов. Если нужен завтрак на всю семью, выберите пирог или запеканку. В каждом рецепте есть вес продуктов и цена порции."
+	if batchCategory {
+		title = batchHeading + " — Рацион"
+		metaDesc = batchDescription
+	}
 	if cocktailCategory {
 		title = cocktailHeading + " — Рацион"
 		metaDesc = "Алкогольные и безалкогольные коктейли с фото, составом и пропорциями. Выберите напиток на Новый год, Рождество, Хэллоуин, день рождения или вечер пятницы."
@@ -677,9 +684,15 @@ func (s *Server) recipesPage(w http.ResponseWriter, r *http.Request) {
 		"Prev": "", "Next": "",
 	}
 	if cocktailCategory {
-		data["CocktailHeading"] = cocktailHeading
+		data["CatalogHeading"] = cocktailHeading
 		if page == 1 {
 			data["CocktailGuides"] = cocktailGuides
+		}
+	}
+	if batchCategory {
+		data["CatalogHeading"] = batchHeading
+		if page == 1 {
+			data["CatalogIntro"] = batchDescription
 		}
 	}
 	if page > 1 {

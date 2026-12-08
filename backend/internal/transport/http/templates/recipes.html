@@ -1,5 +1,6 @@
 {{template "head" .}}
-<h1 class="pages__title">{{if .CocktailHeading}}{{.CocktailHeading}}{{else}}{{t .L "catalog.title"}}{{end}}</h1>
+<h1 class="pages__title">{{if .CatalogHeading}}{{.CatalogHeading}}{{else}}{{t .L "catalog.title"}}{{end}}</h1>
+{{with .CatalogIntro}}<p class="pages__lead">{{.}}</p>{{end}}
 <p class="pages__lead">{{t .L "catalog.lead" .Total (plural .L .Total "catalog.recipe")}} <a class="pages__country" href="#country">{{t .L "catalog.prices.for" .CountryLabel .Country.Symbol}}</a></p>
 <form class="pages__search search" action="{{.P}}/recipes" method="get" role="search">
   {{range .Hidden}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}

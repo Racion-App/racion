@@ -149,6 +149,7 @@
 {{if .Menus}}
 <section class="rpage__section" aria-labelledby="menus">
   <div class="rpage__section-head"><h2 id="menus">{{t .L "coll.menus"}}</h2></div>
+  {{if and (eq .L "ru") (eq .Col.Slug "new-year-table")}}<p class="agesec__lead">Планируете ещё и Рождество? Выберите <a href="/collection/christmas-table#menus">постное меню на Сочельник или праздничный обед на Рождество</a>.</p>{{end}}
   <div class="menus">
     {{range .Menus}}<article class="menu">
       <header class="menu__head">

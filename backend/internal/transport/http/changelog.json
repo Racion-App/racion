@@ -1,5 +1,14 @@
 [
  {
+  "version": "1.31",
+  "date": "2026-12-08",
+  "title": {"ru": "От новогоднего стола к рождественскому", "en": "Christmas menus and drinks"},
+  "items": {
+   "ru": ["Из меню на Новый год можно перейти к блюдам на Сочельник и Рождество. В рецептах утки с яблоками, кутьи, кулебяки и медовой коврижки появились ссылки на рождественские меню и напитки."],
+   "en": ["The Russian New Year menu now links to Christmas Eve and Christmas menus. Recipes for roast duck, kutia, fish pie and honey spice cake also link to Christmas menus and drinks."]
+  }
+ },
+ {
   "version": "1.30",
   "date": "2026-12-08",
   "title": {"ru": "Меню для «Чижика»", "en": "Meal plans for Chizhik"},
