@@ -23,13 +23,12 @@ frontend_port() {
 }
 
 switch_frontend() {
-  local port=$1 workers pending previous backup i
+  local port=$1 workers pending previous i
   curl -fsS --max-time 5 -o /dev/null "http://127.0.0.1:$port/healthz" || return 1
   workers=$(pgrep -d, -P "$(cat /run/nginx.pid)" -f '^nginx: worker process') || return 1
   previous=$(cat "$active_conf") || return 1
   pending=$(mktemp "${active_conf}.XXXXXX") || return 1
-  if [[ "$port" == 8090 ]]; then backup=8091; else backup=8090; fi
-  printf 'server 127.0.0.1:%s;\nserver 127.0.0.1:%s backup;\n' "$port" "$backup" > "$pending"
+  printf 'server 127.0.0.1:%s;\n' "$port" > "$pending"
   chmod 644 "$pending"
   mv -f "$pending" "$active_conf"
   if ! nginx -t || ! systemctl reload nginx; then
