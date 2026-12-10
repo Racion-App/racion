@@ -128,6 +128,18 @@ export function Quiz() {
 
   const [meta, setMeta] = useState<Meta | null>(null);
   const [metaError, setMetaError] = useState<string | null>(null);
+  const [storePickerVariant] = useState(() => {
+    try {
+      const key = "racion.store-picker.variant";
+      const saved = localStorage.getItem(key);
+      if (saved === "full" || saved === "short") return saved;
+      const variant = Math.random() < 0.5 ? "full" : "short";
+      localStorage.setItem(key, variant);
+      return variant;
+    } catch { return "full"; }
+  });
+  const [storePickerExpanded, setStorePickerExpanded] = useState(false);
+  const storePickerExposure = useRef(false);
   const [p, setP] = useState<Params>(() => {
     const stored = readDraft();
     const init = { ...DEFAULTS, country: langCountry(lang), ...stored };
@@ -387,6 +399,14 @@ export function Quiz() {
 
   const country = useMemo(() => meta?.countries.find((c) => c.code === p.country), [meta, p.country]);
   const stores = useMemo(() => storesForRegion(meta?.stores ?? [], p.country, p.region), [meta, p.country, p.region]);
+  const hasStorePickerTest = step === 1 && stores.length > 6;
+  const compactStores = hasStorePickerTest && storePickerVariant === "short" && !storePickerExpanded;
+  const selectedOutsideFirstSix = stores.findIndex((s) => s.code === p.store) >= 6;
+  useEffect(() => {
+    if (!hasStorePickerTest || storePickerExposure.current || !window.matchMedia("(max-width: 600px)").matches) return;
+    storePickerExposure.current = true;
+    track("quiz_store_picker_view", { variant: storePickerVariant });
+  }, [hasStorePickerTest, storePickerVariant]);
   useEffect(() => {
     if (meta && p.store && !stores.some((s) => s.code === p.store)) {
       setP((prev) => prev.store === p.store ? { ...prev, store: "" } : prev);
@@ -580,10 +600,12 @@ export function Quiz() {
               </label>
               <Select id="country" value={p.country} onChange={setCountry} searchable options={(meta?.countries ?? []).map((c) => ({ value: c.code, label: `${c.label} · ${c.symbol}` }))} />
             </div>
-            <div className="tiles" role="radiogroup" aria-label={t("quiz.store")}>
+            <div id="quiz-stores" className="tiles" role="radiogroup" aria-label={t("quiz.store")}>
               {meta
-                ? stores.map((s) => (
-                    <button key={s.code} type="button" role="radio" aria-checked={p.store === s.code} className={"tile" + (p.store === s.code ? " is-on" : "")} onClick={() => set({ store: s.code })}>
+                ? stores.map((s, index) => (
+                    <button key={s.code} type="button" role="radio" aria-checked={p.store === s.code}
+                      className={"tile" + (p.store === s.code ? " is-on" : "") + (compactStores && index >= (selectedOutsideFirstSix ? 5 : 6) && p.store !== s.code ? " quiz__store-extra" : "")}
+                      onClick={() => set({ store: s.code })}>
                       <span className={"tile__logo" + (WITH_LOGO.has(s.code) ? " tile__logo--plate" : "")}>
                         <StoreMark code={s.code} name={s.name} />
                       </span>
@@ -595,6 +617,15 @@ export function Quiz() {
                   ))
                 : Array.from({ length: 9 }, (_, i) => <div key={i} className="skeleton" style={{ minHeight: 88 }} />)}
             </div>
+            {hasStorePickerTest && storePickerVariant === "short" && (
+              <button type="button" className="btn btn-soft quiz__store-toggle" aria-controls="quiz-stores"
+                aria-expanded={storePickerExpanded} onClick={() => {
+                  if (!storePickerExpanded) track("quiz_store_picker_expand");
+                  setStorePickerExpanded(!storePickerExpanded);
+                }}>
+                {t(storePickerExpanded ? "quiz.stores.fewer" : "quiz.stores.all")}
+              </button>
+            )}
             {country?.hasRegions && (
             <div className="quiz__group">
               <label className="quiz__label" htmlFor="region-search">
@@ -1083,7 +1114,12 @@ export function Quiz() {
             </button>
           )}
           {step < STEPS ? (
-            <button type="button" className="btn btn-primary" disabled={!canNext || !meta} onClick={() => go(nextStep)}>
+            <button type="button" className="btn btn-primary" disabled={!canNext || !meta} onClick={() => {
+              if (step === 1 && storePickerExposure.current && window.matchMedia("(max-width: 600px)").matches) {
+                track("quiz_store_picker_next", { variant: storePickerVariant });
+              }
+              go(nextStep);
+            }}>
               {t("next")}
               <ArrowRight size={18} aria-hidden />
             </button>

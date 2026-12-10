@@ -1052,6 +1052,8 @@
   "quiz.slots.min": "Pick at least one meal.",
   "quiz.step": "Step {n} of {total}",
   "quiz.store": "Store",
+  "quiz.stores.all": "Show all stores",
+  "quiz.stores.fewer": "Collapse the store list",
   "quiz.submit": "Build the week",
   "quiz.wants": "Craving this week",
   "quiz.wants.hint": "Products the planner will try to put on the menu, even if they cost more than the target.",

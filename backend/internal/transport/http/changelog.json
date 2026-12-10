@@ -1,5 +1,14 @@
 [
  {
+  "version": "1.33",
+  "date": "2026-12-10",
+  "title": {"ru": "Следующая неделя из списка покупок", "en": "Plan next week from your shopping list"},
+  "items": {
+   "ru": ["Отметьте покупку в списке, чтобы собрать следующую неделю с теми же настройками или включить напоминание.", "Если фото продукта не загрузилось, меню продолжает работать.", "В детской подборке готовые меню по возрасту теперь видны сразу. С новогоднего стола можно перейти к рождественскому меню и напиткам."],
+   "en": ["Check off an item in your shopping list to plan next week with the same settings or set a reminder.", "Meal plans stay open if an ingredient photo fails to load.", "Ready-made menus by age appear first in the children's collection. The New Year and Christmas pages link to each other's menus and drinks."]
+  }
+ },
+ {
   "version": "1.32",
   "date": "2026-12-08",
   "title": {"ru": "Управление рекламой Яндекса", "en": "Yandex ad settings"},

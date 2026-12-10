@@ -6,6 +6,8 @@
     <h1 class="colhead__title">{{.Guide.Name}}</h1>
     <p class="colhead__lead">{{.Guide.Description}}</p>
     {{with .Guide.TableSlug}}<a href="/collection/{{.}}">{{$.Guide.TableName}}</a>{{end}}
+    {{if eq .Guide.Slug "new-year"}}<nav class="jarnav" aria-label="Другие праздничные напитки"><a class="chip" href="/collection/cocktails/christmas">Коктейли на Рождество</a></nav>{{end}}
+    {{if eq .Guide.Slug "christmas"}}<nav class="jarnav" aria-label="Другие праздничные напитки"><a class="chip" href="/collection/cocktails/new-year">Коктейли на Новый год</a></nav>{{end}}
   </div>
 </header>
 {{range .Sections}}<section class="rpage__section">

@@ -17,7 +17,8 @@ import { PlanChat } from "../components/PlanChat";
 import { IngredientPic } from "../components/IngredientPic";
 import { approx, dateShort, minutes, money, people, qty, weekRange } from "../lib/format";
 import { readJSON, writeJSON } from "../lib/storage";
-import { withNames } from "../lib/names";
+import { rememberNames, withNames } from "../lib/names";
+import { nextWeekStart } from "../lib/weeks";
 import { slotLabel, type Country, type Dish, type Extra, type Params, type Plan as PlanT, type Weaning } from "../lib/types";
 import { useAuth } from "../lib/auth";
 import { useT } from "../i18n";
@@ -32,6 +33,10 @@ const fmtPortions = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(
 
 export function Plan() {
   const { id = "" } = useParams();
+  return <PlanView key={id} id={id} />;
+}
+
+function PlanView({ id }: { id: string }) {
   const loc = useLocation();
   const nav = useNavigate();
   const [sp] = useSearchParams();
@@ -351,6 +356,8 @@ export function Plan() {
   // Ограничения анкеты (стоп-продукты, теги, аллергены) режут выбор — одной кнопкой снять их и собрать заново
   const hasLimits = !!plan && ((plan.params.excludeTags?.length ?? 0) + (plan.params.allergens?.length ?? 0) + (plan.params.exclude?.length ?? 0) > 0);
   const [rebuilding, setRebuilding] = useState(false);
+  const [nextWeekBusy, setNextWeekBusy] = useState(false);
+  const [nextWeekError, setNextWeekError] = useState("");
   const [chatOpen, setChatOpen] = useState(false);
   // помощник по неделе показывается, если на сервере есть нейросети (meta.ai); тянем один раз для вошедшего
   const [aiOn, setAiOn] = useState(false);
@@ -376,6 +383,25 @@ export function Plan() {
       setToast((e as Error).message);
     } finally {
       setRebuilding(false);
+    }
+  };
+
+  const createNextWeek = async () => {
+    if (!plan || !plan.days.length || nextWeekBusy) return;
+    setNextWeekBusy(true);
+    setNextWeekError("");
+    try {
+      const startDate = nextWeekStart(plan.days[0].date);
+      const members = (plan.params.members ?? []).map((member, index) => ({ ...member, name: plan.members?.[index]?.name ?? member.name }));
+      const next = await api.createPlan({ ...plan.params, members, startDate });
+      rememberNames(next);
+      track("plan_created", { id: next.id, cost: next.totals.cost, source: "shopping_list" });
+      track("next_week_from_list_created", { account: !!user });
+      nav(`/plan/${next.id}`, { state: { plan: next } });
+    } catch (e) {
+      setNextWeekError((e as Error).message);
+    } finally {
+      setNextWeekBusy(false);
     }
   };
 
@@ -833,7 +859,6 @@ export function Plan() {
             })}
           </section>
         ))}
-        {!storeMode && !plan.occasion && !plan.basket && !inMiniApp() && <RemindCard planId={plan.id} telegram={plan.bots?.telegram} max={plan.bots?.max} onToast={setToast} />}
 
         </div>
 
@@ -983,6 +1008,15 @@ export function Plan() {
           </div>
         </section>
 
+        {!storeMode && !plan.occasion && !plan.basket && bought.n > 0 && plan.days.length > 0 && (
+          <div className="list__next">
+            <button type="button" className="btn btn-soft" onClick={() => void createNextWeek()} disabled={!online || nextWeekBusy} aria-busy={nextWeekBusy}>
+              <CalendarPlus size={16} aria-hidden /> {t(nextWeekBusy ? "quiz.busy" : "quick.next")}
+            </button>
+            {nextWeekError && <p className="error-inline" role="alert">{nextWeekError}</p>}
+            {!inMiniApp() && <RemindCard key={plan.id} planId={plan.id} telegram={plan.bots?.telegram} max={plan.bots?.max} onToast={setToast} />}
+          </div>
+        )}
         <footer className="totals">
           <div className="totals__row totals__row--main">
             <span>{t("totals.total")}</span>
