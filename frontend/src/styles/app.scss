@@ -426,9 +426,14 @@ a { text-underline-offset: 3px; }
   display: grid;
   justify-items: start;
   gap: 8px;
-  padding: 10px 20px 16px;
+  margin: 8px 0;
   > .btn { min-height: 44px; }
-  > .remind { width: 100%; margin: 0; }
+  @media print { display: none; }
+}
+.list__reminder {
+  padding: 0 20px 12px;
+  > .remind { margin: 0; }
+  &:empty { display: none; }
   @media print { display: none; }
 }
 .item {

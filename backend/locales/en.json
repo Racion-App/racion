@@ -1877,6 +1877,8 @@
   "features.faq.5.a": "Yes. Allergens and foods you don't eat are removed from every dish. For kids, dishes and portions are chosen by age, from first foods to teenagers.",
   "kidpage.eyebrow": "Kids' menu",
   "kidpage.cta": "Build a week for your child",
+  "kidpage.bought": "Groceries for this example week cost about {0}.",
+  "kidpage.jump": "Jump to a menu section",
   "kidpage.foot": "Kids' menu by age",
   "kidpage.fact.week": "eaten in a week",
   "kidpage.fact.day": "a day",

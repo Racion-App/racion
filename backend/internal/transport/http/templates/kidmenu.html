@@ -14,8 +14,12 @@
   <div class="agetop__side">
     <ul class="norms" aria-label="{{t .L "kidpage.rules.title" .Age}}">{{range .Norms}}<li><b><span class="num">{{.Value}}</span>{{if .Unit}} <small>{{.Unit}}</small>{{end}}</b><span>{{.Label}}</span></li>{{end}}</ul>
     <div class="ctapanel">
-      <p>{{t .L "agepage.cta.kid"}}</p>
+      {{if .Groups}}<p>{{t .L "kidpage.bought" .Bought}}</p>{{end}}
       <a class="btn btn-primary" href="{{.PlanHref}}">{{t .L "kidpage.cta"}}</a>
+      <nav class="agescale" aria-label="{{t .L "kidpage.jump"}}">
+        <a href="#week">{{t .L "menu.jump"}}</a>
+        {{if .Groups}}<a href="#list">{{t .L "list.title"}}</a>{{end}}
+      </nav>
     </div>
     <div class="agetop__lead">{{range .Intro}}<p>{{.}}</p>{{end}}{{if .Norm}}<p>{{.Norm}}</p>{{end}}</div>
   </div>

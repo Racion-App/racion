@@ -105,6 +105,19 @@ export function Quiz() {
   const { user } = useAuth();
   const { t, tn, lang } = useT();
   const [sp, setSp] = useSearchParams();
+  const [kidEntry] = useState(() => {
+    const source = sp.get("source");
+    const age = Number(sp.get("kid"));
+    return sp.has("kid") && Number.isInteger(age) && age >= 0 && age <= 204 && (source === "kid_menu" || source === "kid_collection")
+      ? { source, age }
+      : null;
+  });
+  const kidEntrySeen = useRef(false);
+  useEffect(() => {
+    if (!kidEntry || kidEntrySeen.current) return;
+    kidEntrySeen.current = true;
+    track("kid_quiz_entry", kidEntry);
+  }, [kidEntry]);
   const [budgetEntry] = useState(() => readBudgetEntry(sp));
   const [budgetVariant] = useState(() => {
     if (lang !== "ru") return null;
@@ -172,7 +185,7 @@ export function Quiz() {
   // Пришли с выбранным возрастом (?kid= со страницы «Меню ребёнка в N лет» или из детской подборки): на шаге
   // «Кто ест?» ребёнок стоит под взрослыми, за краем экрана. Прокручиваем к нему и подсвечиваем карточку,
   // иначе кажется, что нажатие на возраст ничего не сделало.
-  const kidParam = sp.has("kid") ? Number(sp.get("kid")) : null;
+  const kidParam = kidEntry?.age ?? (sp.has("kid") ? Number(sp.get("kid")) : null);
   const [focusKid, setFocusKid] = useState<number | null>(null);
   const kidShown = useRef(false);
   const [busy, setBusy] = useState(false);
@@ -482,7 +495,7 @@ export function Quiz() {
       const plan = await api.createPlan(startDate ? { ...p, startDate } : p);
       if (startDate) track("quick_rebuild_created", { account: !!user });
       rememberNames(plan);
-      track("plan_created", { id: plan.id, cost: plan.totals.cost });
+      track("plan_created", { id: plan.id, cost: plan.totals.cost, ...(kidEntry && { source: kidEntry.source, age: kidEntry.age }) });
       if (user) api.updateMe({ defaults: p }).catch(() => {});
       nav(`/plan/${plan.id}`, { state: { plan } });
     } catch (e) {

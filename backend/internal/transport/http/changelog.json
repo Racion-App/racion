@@ -4,8 +4,8 @@
   "date": "2026-12-10",
   "title": {"ru": "Следующая неделя из списка покупок", "en": "Plan next week from your shopping list"},
   "items": {
-   "ru": ["Отметьте покупку в списке, чтобы собрать следующую неделю с теми же настройками или включить напоминание.", "Если фото продукта не загрузилось, меню продолжает работать.", "В детской подборке готовые меню по возрасту теперь видны сразу. С новогоднего стола можно перейти к рождественскому меню и напиткам."],
-   "en": ["Check off an item in your shopping list to plan next week with the same settings or set a reminder.", "Meal plans stay open if an ingredient photo fails to load.", "Ready-made menus by age appear first in the children's collection. The New Year and Christmas pages link to each other's menus and drinks."]
+   "ru": ["После первой отметки кнопка «Собрать следующую неделю» появляется вверху списка покупок. Внизу можно включить напоминание.", "Если фото продукта не загрузилось, меню продолжает работать.", "На страницах детских меню видна примерная сумма покупок на неделю. Из шапки можно перейти к блюдам или списку продуктов. С новогоднего стола можно перейти к рождественскому меню и напиткам."],
+   "en": ["After you check off the first item, Plan next week appears at the top of the shopping list. Set a reminder at the bottom.", "Meal plans stay open if an ingredient photo fails to load.", "Children’s menus show the estimated grocery cost for the week, with links to the meals and grocery list. The New Year and Christmas pages link to each other's menus and drinks."]
   }
  },
  {

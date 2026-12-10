@@ -390,6 +390,7 @@ function PlanView({ id }: { id: string }) {
     if (!plan || !plan.days.length || nextWeekBusy) return;
     setNextWeekBusy(true);
     setNextWeekError("");
+    track("next_week_from_list_start", { storeMode });
     try {
       const startDate = nextWeekStart(plan.days[0].date);
       const members = (plan.params.members ?? []).map((member, index) => ({ ...member, name: plan.members?.[index]?.name ?? member.name }));
@@ -513,6 +514,7 @@ function PlanView({ id }: { id: string }) {
   }
 
   const dishCount = plan.days.reduce((n, d) => n + d.dishes.filter((x) => !x.leftover).length, 0);
+  const canPlanNextWeek = !plan.occasion && !plan.basket && bought.n > 0 && plan.days.length > 0;
   const region = plan.params.region || plan.priceSource.regionCode;
   const delivery = localGroceryDelivery(plan.country.code, region);
 
@@ -885,6 +887,15 @@ function PlanView({ id }: { id: string }) {
               {plan.totals.items} {tn("items", plan.totals.items)}
             </small>
           </h2>
+          {canPlanNextWeek && (
+            <div className="list__next">
+              <button type="button" className="btn btn-soft" onClick={() => void createNextWeek()}
+                disabled={!online || nextWeekBusy} aria-busy={nextWeekBusy}>
+                <CalendarPlus size={16} aria-hidden /> {t(nextWeekBusy ? "quiz.busy" : "quick.next")}
+              </button>
+              {nextWeekError && <p className="error-inline" role="alert">{nextWeekError}</p>}
+            </div>
+          )}
           {(delivery || plan.bots?.telegram || plan.bots?.max) && (
             <div className="list__bots">
               {delivery && (
@@ -1008,13 +1019,9 @@ function PlanView({ id }: { id: string }) {
           </div>
         </section>
 
-        {!storeMode && !plan.occasion && !plan.basket && bought.n > 0 && plan.days.length > 0 && (
-          <div className="list__next">
-            <button type="button" className="btn btn-soft" onClick={() => void createNextWeek()} disabled={!online || nextWeekBusy} aria-busy={nextWeekBusy}>
-              <CalendarPlus size={16} aria-hidden /> {t(nextWeekBusy ? "quiz.busy" : "quick.next")}
-            </button>
-            {nextWeekError && <p className="error-inline" role="alert">{nextWeekError}</p>}
-            {!inMiniApp() && <RemindCard key={plan.id} planId={plan.id} telegram={plan.bots?.telegram} max={plan.bots?.max} onToast={setToast} />}
+        {!storeMode && canPlanNextWeek && !inMiniApp() && (
+          <div className="list__reminder">
+            <RemindCard key={plan.id} planId={plan.id} telegram={plan.bots?.telegram} max={plan.bots?.max} onToast={setToast} />
           </div>
         )}
         <footer className="totals">

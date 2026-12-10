@@ -38,7 +38,7 @@ type kidAgeLink struct{ Label, Href string }
 func kidAgeLinks(slug, colID string, pl pageLocale) (ages, examples []kidAgeLink) {
 	for _, m := range collectionKidAges[slug] {
 		label := planner.Child{AgeMonths: m}.AgeLabel(pl.L)
-		ages = append(ages, kidAgeLink{label, pl.P + "/?s=2&kid=" + strconv.Itoa(m) + "&collection=" + colID})
+		ages = append(ages, kidAgeLink{label, pl.P + "/?s=2&kid=" + strconv.Itoa(m) + "&collection=" + colID + "&source=kid_collection"})
 		if !topicLang(pl.L) {
 			continue
 		}
