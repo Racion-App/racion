@@ -161,8 +161,9 @@ func homePath(l i18n.Lang) string {
 // каноническим адресом. Яндекс от этого спасала Clean-param, остальные роботы перебирали всё подряд.
 func (s *Server) robots(w http.ResponseWriter, r *http.Request) {
 	base := s.baseURL(r)
+	// /me без границы закрывает и /menu. Для кабинета закрываем адрес, параметры и подпути отдельно.
 	closed := "Allow: /api/recipes\nAllow: /api/collections\nAllow: /api/meta\nAllow: /api/occasions\nAllow: /api/ingredients\n" +
-		"Disallow: /api/\nDisallow: /plan/\nDisallow: /event/\nDisallow: /cook/\nDisallow: /table\nDisallow: /me\nDisallow: /login\nDisallow: /admin\nDisallow: /og/\nDisallow: /*?*q=\nDisallow: /*?*country=\nDisallow: /*recipes?*&\n"
+		"Disallow: /api/\nDisallow: /plan/\nDisallow: /event/\nDisallow: /cook/\nDisallow: /table\nDisallow: /me$\nDisallow: /me?\nDisallow: /me/\nDisallow: /login\nDisallow: /admin\nDisallow: /og/\nDisallow: /*?*q=\nDisallow: /*?*country=\nDisallow: /*recipes?*&\n"
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	w.Header().Set("Cache-Control", "public, max-age=3600")
 	fmt.Fprintf(w, "User-agent: *\nAllow: /\n%s\nUser-agent: Yandex\nAllow: /\n%s%sClean-param: country&pmin&price /recipes\n%s\nSitemap: %s/sitemap.xml\n", closed, closed, yandexClosedLangs(), yandexCleanParams, base)
