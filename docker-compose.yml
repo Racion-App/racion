@@ -1,3 +1,9 @@
+x-app-logging: &app-logging
+  driver: local
+  options:
+    max-size: "50m"
+    max-file: "4"
+
 services:
   db:
     image: postgres:17-alpine
@@ -17,6 +23,7 @@ services:
     restart: unless-stopped
 
   backend:
+    logging: *app-logging
     build: ./backend
     environment:
       DATABASE_URL: postgres://${POSTGRES_USER:-racion}:${POSTGRES_PASSWORD:-racion}@db:5432/${POSTGRES_DB:-racion}?sslmode=disable
@@ -100,6 +107,7 @@ services:
     restart: unless-stopped
 
   frontend:
+    logging: *app-logging
     build:
       context: ./frontend
       args:

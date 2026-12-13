@@ -90,5 +90,6 @@ roll() {
 for svc in $SERVICES; do roll "$svc"; done
 docker compose up -d --remove-orphans >/dev/null
 docker image prune -f >/dev/null
+docker builder prune -f --keep-storage 8GB >/dev/null || echo "deploy: could not prune build cache" >&2
 sleep 2
 curl -fsS -o /dev/null "$HEALTH_URL" && echo "healthz ok"
