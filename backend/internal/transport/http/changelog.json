@@ -1,5 +1,14 @@
 [
  {
+  "version": "1.34",
+  "date": "2026-12-13",
+  "title": {"ru": "Сотрудничество с Рационом", "en": "Partner with Racion"},
+  "items": {
+   "ru": ["В подвале сайта появилась ссылка «Сотрудничество». Через форму можно предложить совместный проект и приложить документы. Для ответа укажите контакт в Telegram, WhatsApp или MAX."],
+   "en": ["Use the Partnerships link in the footer to propose a project and attach documents. Leave a Telegram, WhatsApp or MAX contact for our reply."]
+  }
+ },
+ {
   "version": "1.33",
   "date": "2026-12-10",
   "title": {"ru": "Следующая неделя из списка покупок", "en": "Plan next week from your shopping list"},

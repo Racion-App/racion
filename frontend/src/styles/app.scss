@@ -2733,6 +2733,71 @@ button.fastcal__day { width: 100%; padding: 0; font: inherit; color: inherit; cu
 // линия отрыва без перетаскивания: в неделе её тянут, здесь она только рисует край чека
 .tear--static { cursor: default; touch-action: auto; user-select: auto; }
 
+.partnership {
+  width: min(100%, 1000px); margin: 0 auto; padding: 8px 0 32px;
+  &__layout { display: grid; align-items: start; gap: 24px; margin-top: 12px; }
+  &__intro h1 { margin: 0; font-size: clamp(30px, 4vw, 46px); line-height: 1.1; letter-spacing: -0.035em; text-wrap: balance; }
+  &__lead { margin: 14px 0 0; line-height: 1.55; color: var(--ds-label-secondary); }
+  &__ideas {
+    margin: 20px 0 0;
+    div { padding: 12px 0; border-top: 1px solid var(--ds-separator); }
+    dt { font-weight: 650; }
+    dd { margin: 3px 0 0; font-size: 14px; color: var(--ds-label-secondary); }
+  }
+  &__notice { padding: 12px 14px; margin: 10px 0 0; border-radius: var(--ds-radius-md); background: var(--ds-fill-4); font-size: 14px; }
+  &__card {
+    min-width: 0; padding: clamp(16px, 3vw, 28px); scroll-margin-top: 16px;
+    border: 1px solid var(--ds-separator); border-radius: var(--ds-radius-xl); background: var(--ds-bg-elevated); box-shadow: var(--ds-shadow-sm);
+    h2 { margin: 0 0 14px; font-size: clamp(19px, 3vw, 24px); letter-spacing: -0.02em; }
+  }
+  &__form {
+    display: grid; gap: 16px;
+    label, legend { font-size: 14px; font-weight: 600; }
+    label { display: block; min-width: 0; }
+    .form-control { margin-top: 5px; }
+    fieldset { min-width: 0; }
+    legend { margin-bottom: 5px; }
+    small { display: block; margin-top: 4px; font-size: 13px; font-weight: 400; color: var(--ds-label-secondary); }
+    p { margin: 0; }
+    [type="submit"] { justify-self: start; }
+  }
+  &__names { display: grid; gap: 12px; }
+  &__channels {
+    display: flex; flex-wrap: wrap; gap: 6px;
+    label { position: relative; cursor: pointer; }
+    input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+    span { display: block; padding: 8px 12px; border: 1px solid var(--ds-separator); border-radius: var(--ds-radius-md); }
+    input:checked + span { background: var(--ds-blue-tint); color: var(--ds-blue); border-color: var(--ds-blue); }
+    input:focus-visible + span { box-shadow: var(--ds-shadow-focus); }
+  }
+  &__documents label span { margin-left: 4px; font-size: 13px; font-weight: 400; color: var(--ds-label-secondary); }
+  &__picker.is-enhanced {
+    position: relative; display: inline-flex; margin-top: 6px;
+    input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+    input:focus-visible + span { box-shadow: var(--ds-shadow-focus); }
+  }
+  &__files {
+    margin: 8px 0 0; padding: 0; list-style: none;
+    li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 5px 0; font-size: 13px; }
+    span { overflow-wrap: anywhere; }
+    button { flex-shrink: 0; }
+  }
+  &__privacy { font-size: 13px; color: var(--ds-label-secondary); }
+  @media (min-width: 540px) { &__names { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (min-width: 800px) { &__layout { grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr); gap: clamp(24px, 6vw, 64px); } }
+}
+
+.partnership-inbox {
+  display: grid; gap: 10px;
+  details { padding: 12px 16px; }
+  summary { cursor: pointer; font-weight: 650; overflow-wrap: anywhere; }
+  summary time { margin-left: 8px; font-size: 13px; font-weight: 400; color: var(--ds-label-secondary); }
+  &__contact { margin-top: 12px; overflow-wrap: anywhere; }
+  &__proposal { white-space: pre-wrap; overflow-wrap: anywhere; }
+  &__documents { display: grid; gap: 4px; padding-left: 20px; margin-bottom: 0; overflow-wrap: anywhere; }
+  &__pages { display: flex; flex-wrap: wrap; gap: 8px; }
+}
+
 // ── Готовое меню на неделю (/menu/*, menu.html) ─────────────────────────────
 // Шапка: слева заголовок, текст и действие, справа чек недели — отделы магазина с суммами, линия отрыва,
 // итог зелёным. Чек «печатается» строками при загрузке: единственное движение страницы.

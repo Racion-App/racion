@@ -1,0 +1,65 @@
+{{template "head" .}}
+<article class="partnership">
+  <nav class="crumbs" aria-label="{{t .L "crumbs"}}"><a href="/">Рацион</a><span aria-hidden="true">›</span><span>Сотрудничество</span></nav>
+  <div class="partnership__layout">
+    <div class="partnership__intro">
+      <h1>Сотрудничество с Рационом</h1>
+      <p class="partnership__lead">Рацион открыт к сотрудничеству с магазинами, сервисами доставки, производителями продуктов и другими компаниями, которые помогают людям готовить дома.</p>
+      <dl class="partnership__ideas">
+        <div><dt>Цены и покупка продуктов</dt><dd>Обсудим, как показывать актуальные цены и собирать корзину по списку покупок из Рациона.</dd></div>
+        <div><dt>Совместные подборки</dt><dd>Можем собрать меню с вашими продуктами или придумать рецепты для совместного проекта.</dd></div>
+      </dl>
+      <p class="partnership__notice"><strong>Сейчас набор в команду закрыт.</strong> Пожалуйста, воздержитесь от отправки резюме.</p>
+    </div>
+
+    <section class="partnership__card" id="proposal" aria-labelledby="proposal-title">
+      {{if .Sent}}
+      <h2 id="proposal-title">Предложение отправлено</h2>
+      <p>Если сможем обсудить проект, напишем в указанный мессенджер.</p>
+      <a class="btn btn-outline-primary" href="/partnership#proposal">Отправить ещё одно предложение</a>
+      {{else}}
+      <h2 id="proposal-title">Предложить сотрудничество</h2>
+      <form class="partnership__form" action="/partnership#proposal" method="post" enctype="multipart/form-data" data-partnership-form>
+        <input type="hidden" name="request_id" value="{{.Form.ID}}">
+        <div hidden><label>Ваш сайт <input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
+
+        <div class="partnership__names">
+          <label>Компания<input class="form-control" name="company" autocomplete="organization" maxlength="160" value="{{.Form.Company}}" required></label>
+          <label>Ваше имя<input class="form-control" name="name" autocomplete="name" maxlength="120" value="{{.Form.Name}}" required></label>
+        </div>
+        <fieldset>
+          <legend>Куда вам ответить?</legend>
+          <div class="partnership__channels">
+            <label><input type="radio" name="messenger" value="telegram" data-contact-hint="Например, @username или ссылка t.me" {{if eq .Form.Messenger "telegram"}}checked{{end}} required> <span>Telegram</span></label>
+            <label><input type="radio" name="messenger" value="whatsapp" data-contact-hint="Например, +7 900 000-00-00 или ссылка wa.me" {{if eq .Form.Messenger "whatsapp"}}checked{{end}} required> <span>WhatsApp</span></label>
+            <label><input type="radio" name="messenger" value="max" data-contact-hint="Номер телефона или ссылка на ваш профиль в MAX" {{if eq .Form.Messenger "max"}}checked{{end}} required> <span>MAX</span></label>
+          </div>
+        </fieldset>
+        <label>Контакт в мессенджере
+          <input class="form-control" name="contact" maxlength="240" spellcheck="false" autocapitalize="none" value="{{.Form.Contact}}" aria-describedby="partnership-contact-hint" required>
+          <small id="partnership-contact-hint">Ник, номер телефона или ссылка на профиль</small>
+        </label>
+        <label>Ваше предложение
+          <textarea class="form-control" name="proposal" rows="4" maxlength="4000" placeholder="Расскажите, что хотите сделать вместе с Рационом" required>{{.Form.Proposal}}</textarea>
+        </label>
+        <div class="partnership__documents">
+          <label for="partnership-documents">Документы <span>по желанию</span></label>
+          <small id="partnership-documents-hint">До 3 файлов, суммарно до 10 МБ. PDF, DOCX, XLSX, PPTX.</small>
+          <div class="partnership__picker" data-file-picker>
+            <input class="form-control" type="file" name="documents" id="partnership-documents" accept=".pdf,.docx,.xlsx,.pptx" aria-describedby="partnership-documents-hint" multiple>
+            <span class="btn btn-outline-secondary" aria-hidden="true" hidden data-file-label>Прикрепить документы</span>
+          </div>
+          <ul class="partnership__files" data-files-list aria-label="Выбранные документы" hidden></ul>
+          <p class="error-inline" data-files-error role="alert" hidden></p>
+          <button type="button" class="btn btn-sm btn-outline-secondary" data-files-dismiss hidden>Продолжить с выбранными файлами</button>
+        </div>
+        <p class="partnership__privacy">Используем эти данные, чтобы рассмотреть предложение и ответить вам. <a href="/privacy">Политика конфиденциальности</a></p>
+        <p class="error-inline" data-partnership-error role="alert" tabindex="-1" {{if not .Error}}hidden{{end}}>{{.Error}}{{if .Error}} Если вы приложили документы, выберите их снова.{{end}}</p>
+        <button class="btn btn-primary" type="submit">Отправить предложение</button>
+      </form>
+      <script src="/partnership.js" defer></script>
+      {{end}}
+    </section>
+  </div>
+</article>
+{{template "foot" .}}

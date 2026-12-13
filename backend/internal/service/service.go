@@ -129,6 +129,8 @@ type Repos struct {
 	Offers      OfferRepo
 	APIKeys     APIKeyRepo
 	Pages       PageVersionRepo
+
+	Partnerships PartnershipRepo
 }
 
 // Services — набор сценариев; транспорт получает его целиком.
@@ -152,6 +154,7 @@ type Services struct {
 	Subs         *Substitutes
 	Collections  *Collections
 	Partners     *Partners
+	Partnerships *PartnershipRequests
 	Offers       *Offers
 	Ads          *Ads
 	IndexNow     *IndexNow
@@ -184,5 +187,7 @@ func New(repos Repos, catalog *planner.CatalogRef, subscriber, baseURL string) *
 		Pages:       NewPageVersions(repos.Pages, index, zap.L().Named("pages")),
 		APIKeys:     NewAPIKeys(repos.APIKeys),
 		AI:          NewAssistant(nil),
+
+		Partnerships: &PartnershipRequests{repo: repos.Partnerships},
 	}
 }

@@ -72,6 +72,8 @@ type limits struct {
 	build  *limiter // сборка недели и замены: 60 в минуту
 	events *limiter // аналитика: 60 пачек в минуту
 	write  *limiter // свои рецепты, товары, отметки: 120 в минуту
+
+	partnership *limiter // форма сотрудничества: 2 попытки в минуту
 }
 
 func newLimits() *limits {
@@ -82,6 +84,8 @@ func newLimits() *limits {
 		build:  newLimiter(60, 20),
 		events: newLimiter(60, 30),
 		write:  newLimiter(120, 40),
+
+		partnership: newLimiter(2, 4),
 	}
 }
 

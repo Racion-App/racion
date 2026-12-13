@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react";
 import { Navigate, useNavigate, useParams } from "react-router-dom";
-import { Activity, AlertTriangle, BookOpen, ChartLine, FolderOpen, KeyRound, ScrollText, ShieldCheck, Store, Users } from "lucide-react";
+import { Activity, AlertTriangle, BookOpen, ChartLine, FolderOpen, Handshake, KeyRound, ScrollText, ShieldCheck, Store, Users } from "lucide-react";
 import { AdminRecipes } from "../components/AdminRecipes";
 import { AdminModeration } from "../components/AdminModeration";
 import { AdminCollections } from "../components/AdminCollections";
 import { AdminAds } from "../components/AdminAds";
 import { AdminApi } from "../components/AdminApi";
 import { AdminMetrika } from "../components/AdminMetrika";
+import { AdminPartnerships } from "../components/AdminPartnerships";
 import { EmptyState } from "../components/EmptyState";
 import { ABar } from "../components/AdminList";
 import { AdminUsers } from "../components/AdminUsers";
@@ -22,7 +23,7 @@ import { useT } from "../i18n";
 // Панель администратора: числа, динамика по дням, события аналитики, аккаунты, ошибки браузера и лог сервера.
 // Открыта только почтам из ADMIN_EMAILS; остальным сервер отвечает 404, страница уводит на главную.
 
-type Tab = "overview" | "metrika" | "recipes" | "collections" | "moderation" | "users" | "errors" | "logs" | "partners" | "api";
+type Tab = "overview" | "metrika" | "recipes" | "collections" | "moderation" | "users" | "errors" | "logs" | "partners" | "partnerships" | "api";
 
 export function Admin() {
   const { t, lang } = useT();
@@ -31,7 +32,7 @@ export function Admin() {
   // вкладка и открытый рецепт живут в адресе: /admin/users, /admin/recipes/olivier — работают «назад» и обновление
   const nav = useNavigate();
   const params = useParams<{ tab?: string; id?: string }>();
-  const TABS: Tab[] = ["overview", "metrika", "recipes", "collections", "moderation", "users", "errors", "logs", "partners", "api"];
+  const TABS: Tab[] = ["overview", "metrika", "recipes", "collections", "moderation", "users", "errors", "logs", "partners", "partnerships", "api"];
   const tab: Tab = params.id ? "recipes" : TABS.includes(params.tab as Tab) ? (params.tab as Tab) : "overview";
   const setTab = (next: Tab) => nav(next === "overview" ? "/admin" : `/admin/${next}`);
   const [meta, setMeta] = useState<Meta | null>(null);
@@ -138,6 +139,11 @@ export function Admin() {
               <Store size={15} aria-hidden /> {t("admin.ads")}
             </button>
           )}
+          {can("partners") && (
+            <button type="button" role="tab" className="chip" aria-pressed={tab === "partnerships"} aria-selected={tab === "partnerships"} onClick={() => setTab("partnerships")}>
+              <Handshake size={15} aria-hidden /> {t("foot.partnership")}
+            </button>
+          )}
           {can("recipes") && (
             <button type="button" role="tab" className="chip" aria-pressed={tab === "api"} aria-selected={tab === "api"} onClick={() => setTab("api")}>
               <KeyRound size={15} aria-hidden /> API
@@ -154,6 +160,7 @@ export function Admin() {
         {tab === "moderation" && can("moderation") && <AdminModeration onToast={setToast} />}
         {tab === "collections" && can("recipes") && <AdminCollections photos={!!meta?.photos} onToast={setToast} />}
         {tab === "partners" && can("partners") && <AdminAds onToast={setToast} />}
+        {tab === "partnerships" && can("partners") && <AdminPartnerships />}
         {tab === "api" && can("recipes") && <AdminApi onToast={setToast} />}
         {err && <p className="error-inline">{err}</p>}
 

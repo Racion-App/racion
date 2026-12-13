@@ -265,6 +265,7 @@ type pageBase struct {
 	Alternates  []altLink // hreflang
 	NoIndex     bool      // свой рецепт пользователя: поисковикам не показываем
 	User        bool      // есть сессия: иконка кабинета в шапке подсвечена, как в приложении
+	NoTracking  bool      // на страницах с контактами не подключаем внешние скрипты
 }
 
 type altLink struct {

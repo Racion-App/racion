@@ -38,6 +38,8 @@ type Server struct {
 	pages     *pageCache // микрокэш готовых страниц каталога
 	quota     APIQuota   // квота стороннего API (quota.go)
 	stats     *metrika.Client
+
+	partnershipSlots chan struct{}
 }
 
 // Deps — всё, что нужно транспорту от приложения.
@@ -79,6 +81,7 @@ func New(d Deps) http.Handler {
 		return out
 	}
 	s := &Server{svc: d.Services, catalog: d.Services.Catalog.Base(), log: d.Log, geo: d.Geo, health: d.Health, monitor: d.Monitor, lim: newLimits(), publicURL: strings.TrimRight(d.BaseURL, "/"), logs: d.Logs, oauth: d.OAuth, pages: newPageCache(), quota: d.Quota, stats: d.Stats}
+	s.partnershipSlots = make(chan struct{}, 4)
 	go s.pagesLoop()
 	mux := http.NewServeMux()
 	// Публичные методы, описанные в openapi.json, вызываются в том числе из браузера: без CORS
@@ -150,6 +153,8 @@ func New(d Deps) http.Handler {
 	mux.HandleFunc("GET /.well-known/ard.json", s.ardManifest)
 	mux.HandleFunc("GET /.well-known/ai-catalog.json", s.ardManifest)
 	mux.HandleFunc("GET /api/admin/partners", s.adminPartners)
+	mux.HandleFunc("GET /api/admin/partnerships", s.adminPartnerships)
+	mux.HandleFunc("GET /api/admin/partnerships/{id}/documents/{number}", s.adminPartnershipDocument)
 	mux.HandleFunc("POST /api/admin/partners", s.limited(s.lim.write, s.adminSavePartner))
 	mux.HandleFunc("DELETE /api/admin/partners/{code}", s.adminDeletePartner)
 	mux.HandleFunc("GET /api/offers", s.offers)
@@ -299,6 +304,8 @@ func New(d Deps) http.Handler {
 	mux.HandleFunc("GET /developers", s.devPage)
 	mux.HandleFunc("GET /changelog", s.changelogPage)
 	mux.HandleFunc("GET /features", s.featuresPage)
+	mux.HandleFunc("GET "+partnershipPath, s.partnershipPage)
+	mux.HandleFunc("POST "+partnershipPath, s.submitPartnership)
 	mux.HandleFunc("GET /terms", s.legalPage)
 	mux.HandleFunc("GET /privacy", s.legalPage)
 	mux.HandleFunc("GET /status", s.statusPage)

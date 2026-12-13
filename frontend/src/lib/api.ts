@@ -1,5 +1,5 @@
 import type { AdminError, AdminLog, AdminMetrika, AdminOverview, AdminRecipe, AdminUser, Collection, OccasionView, SubRow, CatalogRecipeInput, ModerationItem, BudgetReport, Child, Comment, Extra, Family, Favorite, Member, IngredientRef, ImportDraft, Meta, NotifySettings, RecipeStats, OwnRecipe, OwnRecipeInput, Params, Plan, PlanSummary, Purchase, Recipe, StoreCart, User, TranslationStatus, Partner, PartnerView, ApiKey, Offer } from "./types";
-import type { RSYAGroup } from "./types";
+import type { PartnershipRequest, RSYAGroup } from "./types";
 import { getLang, tStatic } from "../i18n";
 
 export class ApiError extends Error {
@@ -84,6 +84,7 @@ export const api = {
   adminOverview: (days: number) => request<AdminOverview>(`/api/admin/overview?days=${days}`),
   adminMetrika: (date?: string) => request<AdminMetrika>(`/api/admin/metrika${date ? `?date=${date}` : ""}`),
   adminUsers: (q: string) => request<AdminUser[]>(`/api/admin/users?q=${encodeURIComponent(q)}`),
+  adminPartnerships: (page: number) => request<{ items: PartnershipRequest[]; hasNext: boolean }>(`/api/admin/partnerships?page=${page}`),
   rsya: () => request<{ enabled: boolean }>("/api/rsya", { cache: "no-store" }),
   adminRSYAGroups: () => request<Record<RSYAGroup, boolean>>("/api/admin/rsya/groups"),
   adminSetGroupRSYA: (role: RSYAGroup, disabled: boolean) => request<void>(`/api/admin/rsya/groups/${encodeURIComponent(role)}`, { method: "PUT", body: JSON.stringify({ disabled }) }),
