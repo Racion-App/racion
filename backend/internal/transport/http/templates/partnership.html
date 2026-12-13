@@ -44,11 +44,20 @@
         </label>
         <div class="partnership__documents">
           <label for="partnership-documents">Документы <span>по желанию</span></label>
-          <small id="partnership-documents-hint">До 3 файлов, суммарно до 10 МБ. PDF, DOCX, XLSX, PPTX.</small>
           <div class="partnership__picker" data-file-picker>
             <input class="form-control" type="file" name="documents" id="partnership-documents" accept=".pdf,.docx,.xlsx,.pptx" aria-describedby="partnership-documents-hint" multiple>
-            <span class="btn btn-outline-secondary" aria-hidden="true" hidden data-file-label>Прикрепить документы</span>
+            <div class="partnership__drop" aria-hidden="true" hidden data-file-label>
+              <span class="partnership__drop-icon">
+                <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4m-5 5 5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
+              </span>
+              <span class="partnership__drop-text">
+                <strong>Выбрать файлы</strong>
+                <span>или перетащить их сюда</span>
+              </span>
+            </div>
           </div>
+          <small id="partnership-documents-hint">До 3 файлов, суммарно до 10 МБ. PDF, DOCX, XLSX, PPTX.</small>
+          <div class="visually-hidden" role="status" data-files-status></div>
           <ul class="partnership__files" data-files-list aria-label="Выбранные документы" hidden></ul>
           <p class="error-inline" data-files-error role="alert" hidden></p>
           <button type="button" class="btn btn-sm btn-outline-secondary" data-files-dismiss hidden>Продолжить с выбранными файлами</button>

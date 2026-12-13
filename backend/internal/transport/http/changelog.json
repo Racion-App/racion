@@ -1,5 +1,14 @@
 [
  {
+  "version": "1.35",
+  "date": "2026-12-13",
+  "title": {"ru": "Перетаскивание документов", "en": "Drag and drop documents"},
+  "items": {
+   "ru": ["Документы можно перетащить в форму сотрудничества. Перед отправкой заявки видны имена и размеры файлов. Лишний файл можно убрать."],
+   "en": ["Drag documents into the partnership form. You can see file names and sizes and remove any file before submitting."]
+  }
+ },
+ {
   "version": "1.34",
   "date": "2026-12-13",
   "title": {"ru": "Сотрудничество с Рационом", "en": "Partner with Racion"},
