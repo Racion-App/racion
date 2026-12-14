@@ -102,6 +102,11 @@ func New(d Deps) http.Handler {
 		}
 	}
 	mux.HandleFunc("GET /healthz", s.healthz)
+	mux.HandleFunc("GET /api/potlucks/preview", s.limited(s.lim.build, s.startPotluck))
+	mux.HandleFunc("POST /api/potlucks", s.limited(s.lim.build, s.startPotluck))
+	mux.HandleFunc("GET /api/potlucks/{id}", s.potluck)
+	mux.HandleFunc("PUT /api/potlucks/{id}", s.limited(s.lim.write, s.potluck))
+	mux.HandleFunc("GET /og/potluck/{id}", s.ogPotluck)
 	mux.HandleFunc("OPTIONS /api/plans", cors(nil))
 	mux.HandleFunc("OPTIONS /api/baskets", cors(nil))
 	mux.HandleFunc("OPTIONS /api/occasions/{id}", cors(nil))

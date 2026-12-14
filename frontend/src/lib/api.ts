@@ -40,7 +40,17 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return (await res.json()) as T;
 }
 
+export type PotluckDish = { title: string; recipeId?: string; image?: string; servings?: number; name?: string; mine: boolean };
+export type PotluckItem = { id: string; name: string; unit: string; amount: number; pantry?: boolean };
+export type PotluckBoard = { id: string; version: number; title: string; guests: number; host: boolean; dishes: PotluckDish[]; shopping: PotluckItem[] };
+export type PotluckChange = { action: "add" | "release" | "claim" | "remove"; index?: number; name?: string };
+
 export const api = {
+  previewPotluck: (source: string) => request<PotluckBoard>(`/api/potlucks/preview?${source}`),
+  createPotluck: (source: string) => request<PotluckBoard>(`/api/potlucks?${source}`, { method: "POST" }),
+  potluck: (id: string) => request<PotluckBoard>(`/api/potlucks/${encodeURIComponent(id)}`),
+  changePotluck: (id: string, version: number, change: PotluckChange) =>
+    request<PotluckBoard>(`/api/potlucks/${encodeURIComponent(id)}`, { method: "PUT", body: JSON.stringify({ ...change, version }) }),
   meta: (country?: string) => request<Meta>(`/api/meta${country ? `?country=${country}` : ""}`),
   createPlan: (params: Params) => request<Plan>("/api/plans", { method: "POST", body: JSON.stringify(params) }),
   planChat: (id: string, message: string) => request<{ reply: string; applied: string[]; plan: Plan; model?: string }>(`/api/plans/${encodeURIComponent(id)}/chat`, { method: "POST", body: JSON.stringify({ message }) }),

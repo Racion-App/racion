@@ -1,5 +1,14 @@
 [
  {
+  "version": "1.36",
+  "date": "2026-12-14",
+  "title": {"ru": "Кто что несёт?", "en": "Who’s bringing what?"},
+  "items": {
+   "ru": ["Открой праздничное меню или собери свой стол. Нажми «Кто что несёт?», создай общий стол и отправь ссылку друзьям.", "Гости выбирают блюда без регистрации. Рядом с каждым блюдом видно, кто его принесёт. У каждого гостя свой список покупок."],
+   "en": ["Open a holiday menu or put together your own. Select “Who’s bringing what?”, create a shared table and send the link to friends.", "Guests can claim dishes without signing up. Everyone can see who’s bringing each dish and gets their own shopping list."]
+  }
+ },
+ {
   "version": "1.35",
   "date": "2026-12-13",
   "title": {"ru": "Перетаскивание документов", "en": "Drag and drop documents"},

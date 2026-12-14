@@ -124,6 +124,14 @@
   const mainButton = document.querySelector("[data-share-page]");
   if (!mainButton) return;
   const feast = document.querySelector(".feast");
+  // Общий стол рисуется после загрузки меню. При переходе из готовой
+  // подборки браузеру ещё нечего показывать во втором кадре анимации.
+  if (feast) window.addEventListener("pageswap", function (event) {
+    const url = event.activation?.entry?.url;
+    if (!event.viewTransition || !url || !new URL(url).pathname.endsWith("/potluck/new")) return;
+    event.viewTransition.ready.catch(() => {}); // skipTransition отклоняет ready
+    event.viewTransition.skipTransition();
+  });
   function openSharedTable() {
     if (!feast) return;
     const radio = document.getElementById(location.hash.slice(1));

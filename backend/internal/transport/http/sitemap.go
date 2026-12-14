@@ -165,7 +165,7 @@ func homePath(l i18n.Lang) string {
 func (s *Server) robots(w http.ResponseWriter, r *http.Request) {
 	base := s.baseURL(r)
 	// /me без границы закрывает и /menu. Для кабинета закрываем адрес, параметры и подпути отдельно.
-	closed := "Allow: /api/recipes\nAllow: /api/collections\nAllow: /api/meta\nAllow: /api/occasions\nAllow: /api/ingredients\n" +
+	closed := "Disallow: /potluck/\nDisallow: /*/potluck/\nAllow: /api/recipes\nAllow: /api/collections\nAllow: /api/meta\nAllow: /api/occasions\nAllow: /api/ingredients\n" +
 		"Disallow: /api/\nDisallow: /plan/\nDisallow: /event/\nDisallow: /cook/\nDisallow: /table\nDisallow: /me$\nDisallow: /me?\nDisallow: /me/\nDisallow: /login\nDisallow: /admin\nDisallow: /og/\nDisallow: /*?*q=\nDisallow: /*?*country=\nDisallow: /*recipes?*&\n"
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	w.Header().Set("Cache-Control", "public, max-age=3600")

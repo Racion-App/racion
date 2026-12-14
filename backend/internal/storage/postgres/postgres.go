@@ -38,6 +38,7 @@ type Store struct {
 	Translations   *Translations
 	Partners       *Partners
 	Partnerships   *PartnershipRequests
+	Potlucks       *Potlucks
 	Offers         *Offers
 	APIKeys        *APIKeys
 	Collections    *Collections
@@ -52,6 +53,7 @@ func New(pool *pgxpool.Pool) *Store {
 		PlanMembers: &PlanMembers{pool}, Push: &Push{pool}, Messenger: &Messenger{pool}, StorePrices: &StorePrices{pool}, APIUsage: &APIUsage{pool}, Settings: &Settings{pool}, Social: &Social{pool}, Households: &Households{pool}, Admin: &Admin{pool}, CatalogRecipes: &CatalogRecipes{pool}, Collections: &Collections{pool}, Translations: &Translations{pool}, Partners: &Partners{pool}, Offers: &Offers{pool}, APIKeys: &APIKeys{pool},
 		PageVersions: &PageVersions{pool},
 		Partnerships: &PartnershipRequests{pool},
+		Potlucks: &Potlucks{pool},
 		pool:         pool,
 	}
 }

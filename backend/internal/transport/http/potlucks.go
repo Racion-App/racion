@@ -1,0 +1,121 @@
+package http
+
+import (
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/hex"
+	"net/http"
+	"strings"
+
+	"racion/internal/domain"
+	"racion/internal/i18n"
+	"racion/internal/planner"
+	"racion/internal/service"
+)
+
+// В общей ссылке только id стола. Ключ участника остаётся в HttpOnly cookie,
+// в базе храним хеш, а другим участникам отдаём только имя.
+func potluckActor(w http.ResponseWriter, r *http.Request, issue bool) string {
+	const key = "racion_potluck"
+	cookie, err := r.Cookie(key)
+	var token string
+	if err == nil && len(cookie.Value) == 64 {
+		if _, err := hex.DecodeString(cookie.Value); err == nil {
+			token = cookie.Value
+		}
+	}
+	if token == "" {
+		if !issue {
+			return ""
+		}
+		var secret [32]byte
+		rand.Read(secret[:])
+		token = hex.EncodeToString(secret[:])
+		http.SetCookie(w, &http.Cookie{Name: key, Value: token, Path: "/api/potlucks", HttpOnly: true,
+			Secure:   r.TLS != nil || strings.EqualFold(r.Header.Get("X-Forwarded-Proto"), "https"),
+			SameSite: http.SameSiteLaxMode, MaxAge: 180 * 24 * 60 * 60})
+	}
+	sum := sha256.Sum256([]byte(token))
+	return hex.EncodeToString(sum[:])
+}
+
+func (s *Server) potluckMenu(r *http.Request) (planner.PotluckMenu, error) {
+	q := r.URL.Query()
+	lang := i18n.FromRequest(r)
+	if id := q.Get("plan"); id != "" {
+		return s.svc.Plans.PotluckMenu(r.Context(), id, lang)
+	}
+	country, ok := countryValid(q.Get("country"))
+	if !ok {
+		country = planner.CountryOf(langCountry(lang))
+	}
+	for _, v := range feastVariants {
+		if q.Get("variant") != v.Key {
+			continue
+		}
+		plan, ok := s.feastPlan(v, pageLocale{L: lang, P: prefix(lang), Country: country})
+		if !ok {
+			break
+		}
+		menu, ok := s.catalog.PotluckMenu(plan, lang)
+		if ok {
+			return menu, nil
+		}
+	}
+	return planner.PotluckMenu{}, domain.ErrBadInput
+}
+
+func (s *Server) startPotluck(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "private, no-store")
+	menu, err := s.potluckMenu(r)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	var actor string
+	status := 200
+	if r.Method == http.MethodPost {
+		if !strings.HasPrefix(r.Header.Get("Content-Type"), "application/json") {
+			writeErr(w, 415, "json required")
+			return
+		}
+		actor = potluckActor(w, r, true)
+		status = 201
+	}
+	board, err := s.svc.Potlucks.Start(r.Context(), menu, actor)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	writeJSON(w, status, board)
+}
+
+func (s *Server) potluck(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "private, no-store")
+	var change *service.PotluckChange
+	if r.Method == http.MethodPut {
+		change = &service.PotluckChange{}
+		if !decode(w, r, 2048, change) {
+			return
+		}
+	}
+	actor := potluckActor(w, r, change == nil)
+	board, err := s.svc.Potlucks.Board(r.Context(), r.PathValue("id"), actor, change)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	writeJSON(w, 200, board)
+}
+
+func (s *Server) ogPotluck(w http.ResponseWriter, r *http.Request) {
+	l := i18n.FromRequest(r)
+	id := r.PathValue("id")
+	if !service.IsPlanID(id) {
+		http.NotFound(w, r)
+		return
+	}
+	base := s.baseURL(r)
+	s.writeOG(w, ogData{Lang: string(l), Locale: ogLocale(l), Brand: i18n.T(l, "page.brand"), Title: i18n.T(l, "potluck.title"),
+		Description: i18n.T(l, "potluck.invite"), URL: base + "/potluck/" + id, Image: brandOG(base, l)})
+}

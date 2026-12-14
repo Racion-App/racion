@@ -136,6 +136,7 @@ func main() {
 		PlanMembers: store.PlanMembers, Push: store.Push, Settings: store.Settings, Social: store.Social, Households: store.Households, Admin: store.Admin, Collections: store.Collections, Partners: store.Partners, Offers: store.Offers, APIKeys: store.APIKeys,
 		Pages:        store.PageVersions,
 		Partnerships: store.Partnerships,
+		Potlucks: store.Potlucks,
 	}, catalogRef, cfg.PushContact, cfg.BaseURL)
 	services.Admin = service.NewAdmin(store.Admin, store.Users, cfg.AdminEmails)
 	// письма: восстановление пароля; без MAIL_HOST письмо только в логе (локальный стенд)

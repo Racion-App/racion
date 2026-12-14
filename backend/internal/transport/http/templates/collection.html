@@ -109,6 +109,7 @@
         <li><b class="num">{{.Dishes}}</b><span>{{t $.L "feast.norm.dishes" .DishesWord}}</span></li>
         <li><b class="num">{{.Items}}</b><span>{{t $.L "feast.norm.items"}}</span></li>
       </ul>
+      <a class="btn btn-primary" href="{{$.P}}/potluck/new?variant={{.Key}}&amp;country={{$.Country.Code}}">{{t $.L "potluck.title"}}</a>
     </div>
     {{with .Extras}}<div class="feast__extras">
       <h4>{{t $.L "feast.extras"}}</h4>

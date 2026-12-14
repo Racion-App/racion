@@ -605,6 +605,11 @@ function PlanView({ id }: { id: string }) {
               </span>
             )}
           </div>
+          {plan.occasion && (
+            <Link className="btn btn-soft potluck-start" to={`/potluck/new?plan=${encodeURIComponent(plan.id)}`}>
+              <Users size={18} aria-hidden /> {t("potluck.title")}
+            </Link>
+          )}
           {family && (
             <ul className="eaters" aria-label={t("plan.members")}>
               {family.map((m, i) => (
