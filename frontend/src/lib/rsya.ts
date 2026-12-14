@@ -5,7 +5,7 @@ let started = false;
 
 export function useRSYA(loading: boolean, userID?: string) {
   useEffect(() => {
-    if (loading) return;
+    if (loading || document.querySelector('meta[name="private-table"]')) return;
     let active = true;
     let version = 0;
     async function check() {
