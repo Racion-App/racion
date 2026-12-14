@@ -3,6 +3,7 @@
 
 const SID_KEY = "racion.sid";
 const METRIKA_ID = import.meta.env.VITE_METRIKA_ID as string | undefined;
+const privateTable = !!document.querySelector('meta[name="private-table"]');
 
 type Ev = { name: string; props?: Record<string, unknown>; ts: number };
 
@@ -55,7 +56,7 @@ type Ym = (id: number, method: string, ...args: unknown[]) => void;
 const pendingYm: unknown[][] = [];
 let ymWait = 0;
 function metrika(method: string, ...args: unknown[]) {
-  if (!METRIKA_ID) return;
+  if (!METRIKA_ID || privateTable) return;
   const ym = (window as unknown as { ym?: Ym }).ym;
   if (ym) {
     ym(Number(METRIKA_ID), method, ...args);
@@ -87,7 +88,7 @@ function metrika(method: string, ...args: unknown[]) {
 // Шум, а не ошибки: браузер пропустил view transition (React запускает их сам при смене шага), сеть оборвалась
 const NOISE = [/Transition was skipped/i, /Failed to fetch/i, /Load failed/i, /NetworkError/i, /AbortError/i];
 function reportError(message: string, stack?: string) {
-  if (NOISE.some((re) => re.test(message))) return;
+  if (privateTable || NOISE.some((re) => re.test(message))) return;
   track("js_error", { message: message.slice(0, 300), stack: (stack ?? "").slice(0, 1500), url: location.pathname + location.search, ua: navigator.userAgent.slice(0, 200) });
 }
 

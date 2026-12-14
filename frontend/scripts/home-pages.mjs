@@ -153,9 +153,25 @@ function render(lang, withShell) {
   return html;
 }
 
+// В приглашении есть адрес стола и имена гостей. Для него собираем отдельную
+// оболочку без сторонних счётчиков, включая пиксели для браузеров без JS.
+function sharedTable(html) {
+  const page = html
+    .replace("<head>", '<head>\n    <meta name="referrer" content="no-referrer" />\n    <meta name="robots" content="noindex,nofollow" />\n    <meta name="private-table" content="1" />')
+    .replace(/<!-- Google Tag Manager[^>]*-->[\s\S]*?<!-- End Google Tag Manager[^>]*-->/g, "")
+    .replace(/<!-- Yandex\.Metrika counter -->[\s\S]*?<!-- \/Yandex\.Metrika counter -->/, "")
+    .replace(/<noscript><div><img src="https:\/\/mc\.yandex\.ru\/watch\/[^"]+"[^>]*><\/div><\/noscript>/, "");
+  if (!page.includes('name="private-table"') || /googletagmanager\.com|mc\.yandex\.ru/.test(page)) {
+    throw new Error("home-pages: проверьте счётчики на странице приглашения");
+  }
+  return page;
+}
+
 for (const lang of langs) {
   if (lang === "ru") {
-    fs.writeFileSync(path.join(dist, "index.html"), render(lang, false)); // оболочка всех страниц приложения
+    const app = render(lang, false);
+    fs.writeFileSync(path.join(dist, "index.html"), app);
+    fs.writeFileSync(path.join(dist, "shared-table.html"), sharedTable(app));
     fs.writeFileSync(path.join(dist, "home.html"), render(lang, true)); // главная: nginx отдаёт её на «/»
     continue;
   }

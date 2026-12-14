@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 import { ArrowLeft, ArrowRight, Check, ChevronDown, Copy, Link2, Plus, Share2, ShoppingBasket, Trash2, Users, Utensils, X } from "lucide-react";
 import { SiteFooter } from "../components/SiteFooter";
 import { TopBar } from "../components/TopBar";
@@ -29,7 +29,6 @@ export function Potluck() {
 function Board({ id, source, plan }: { id: string; source: string; plan: string | null }) {
   const { t, lang } = useT();
   const confirm = useConfirm();
-  const navigate = useNavigate();
   const preview = id === "new";
   const prefix = lang === "ru" ? "" : "/" + lang;
   const path = (key: string) => prefix + "/potluck/" + encodeURIComponent(key);
@@ -126,10 +125,12 @@ function Board({ id, source, plan }: { id: string; source: string; plan: string 
       const result = await api.createPotluck(source);
       writeJSON(recentKey, result.id);
       track("potluck_created", { guests: result.guests, dishes: result.dishes.length });
-      navigate(path(result.id), { replace: true });
-      window.scrollTo(0, 0);
-    } catch { setOffline(true); }
-    finally { setBusy(false); }
+      // Загружаем отдельный документ, чтобы не переносить скрипты публичной страницы в приглашение.
+      window.location.replace(path(result.id));
+    } catch {
+      setOffline(true);
+      setBusy(false);
+    }
   }
 
   async function change(action: PotluckChange, expected = version) {
@@ -200,7 +201,7 @@ function Board({ id, source, plan }: { id: string; source: string; plan: string 
         <p>{t(preview ? "potluck.intro" : "potluck.invite")}</p>
         <div className="pt-actions">
           {preview ? <>
-            {recent && <Link className="btn btn-primary" to={path(recent)}>{t("potluck.reopen")}</Link>}
+            {recent && <button type="button" className="btn btn-primary" onClick={() => window.location.assign(path(recent))}>{t("potluck.reopen")}</button>}
             <button type="button" className={"btn " + (recent ? "btn-soft" : "btn-primary")} disabled={busy} onClick={create}>
               {t(recent ? "potluck.another" : "potluck.create")} <ArrowRight size={18} />
             </button>
