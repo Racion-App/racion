@@ -21,6 +21,7 @@
 @import "design-system/apple-components";
 @import "design-system/apple-utilities";
 @import "potluck";
+@import "promotion";
 
 // ── Шрифты: свои файлы, полная кириллица, «₽» и «≈» в обоих начертаниях ───────
 // optional, а не swap: Inter предзагружается и обычно успевает к первому кадру; не успел — заход идёт

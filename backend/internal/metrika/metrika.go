@@ -26,10 +26,12 @@ type Client struct {
 	http           *http.Client
 	sem            chan struct{} // Метрика отвечает 429, если у пользователя больше трёх запросов одновременно
 
-	mu      sync.Mutex
-	days    map[string]cachedDay // дата|язык
-	goals   []goalDef
-	goalsAt time.Time
+	mu         sync.Mutex
+	days       map[string]cachedDay // дата|язык
+	promotion  map[int]*Promotion   // за 7, 14 или 30 полных дней
+	postTitles map[string]string
+	goals      []goalDef
+	goalsAt    time.Time
 }
 
 type cachedDay struct {

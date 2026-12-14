@@ -136,7 +136,7 @@ func main() {
 		PlanMembers: store.PlanMembers, Push: store.Push, Settings: store.Settings, Social: store.Social, Households: store.Households, Admin: store.Admin, Collections: store.Collections, Partners: store.Partners, Offers: store.Offers, APIKeys: store.APIKeys,
 		Pages:        store.PageVersions,
 		Partnerships: store.Partnerships,
-		Potlucks: store.Potlucks,
+		Potlucks:     store.Potlucks,
 	}, catalogRef, cfg.PushContact, cfg.BaseURL)
 	services.Admin = service.NewAdmin(store.Admin, store.Users, cfg.AdminEmails)
 	// письма: восстановление пароля; без MAIL_HOST письмо только в логе (локальный стенд)
@@ -293,6 +293,12 @@ func main() {
 	monitor.AddStatic("push", services.Notify.PublicKey() != "", "")
 	monitor.AddStatic("search", services.IndexNow != nil && services.IndexNow.Key(ctx) != "", "")
 	go monitor.Run(ctx)
+	stats := metrika.New(cfg.MetrikaID, cfg.MetrikaToken)
+	if cfg.PromoTitles != "" {
+		if err := stats.LoadPostTitles(cfg.PromoTitles); err != nil {
+			log.Warn("invalid PROMOTION_TITLES", zap.Error(err))
+		}
+	}
 	srv := &http.Server{
 		Addr: cfg.HTTPAddr,
 		Handler: transport.New(transport.Deps{
@@ -302,7 +308,7 @@ func main() {
 			OAuth:   oauthReg,
 			BaseURL: cfg.BaseURL,
 			Metrika: cfg.MetrikaID, Contact: cfg.LegalEmail, Images: cfg.ImagesDir,
-			Logs: ring, Quota: store.APIUsage, Stats: metrika.New(cfg.MetrikaID, cfg.MetrikaToken),
+			Logs: ring, Quota: store.APIUsage, Stats: stats,
 		}),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
