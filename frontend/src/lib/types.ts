@@ -329,6 +329,11 @@ export type MetrikaDay = {
   goals: { key: string; name: string; visits: number; reaches: number }[];
 };
 export type AdminMetrika = { enabled: boolean; today?: string; day?: MetrikaDay };
+export type PromotionMetrics = { visits: number; returning: number; bounces: number; plans: number; tables: number };
+export type PromotionRow = PromotionMetrics & { source: string; campaign?: string; content?: string; title?: string };
+export type AdminPromotion = { enabled: false } | { enabled: true; report: {
+  from: string; to: string; hasPlans: boolean; hasTables: boolean; partial: boolean; rows: PromotionRow[];
+} };
 export type AdminUser = { id: string; email: string; name: string; nick: string; createdAt: string; plans: number; lastSeen?: string; role: string; rsyaDisabled: boolean };
 export type PartnershipRequest = {
   id: string;

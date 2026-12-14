@@ -33,6 +33,7 @@ services:
       BASE_URL: ${BASE_URL:-}
       METRIKA_ID: ${VITE_METRIKA_ID:-}
       METRIKA_TOKEN: ${METRIKA_TOKEN:-}
+      PROMOTION_TITLES: ${PROMOTION_TITLES:-}
       LEGAL_EMAIL: ${LEGAL_EMAIL:-}
       IMAGES_DIR: /images
       GEO_DIR: /geo
