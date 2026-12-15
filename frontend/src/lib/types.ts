@@ -123,6 +123,7 @@ export type MemberView = { name: string; goal: string; goalLabel: string; kcal: 
 export const APPETITES = ["small", "normal", "big"] as const;
 
 export type Dish = {
+  picked?: boolean;
   drinkMl?: number;
   kidNote?: string; // как подать малышу, который ест с общего стола: «виноград — на четвертинки»
   kidPortion?: string; // сколько положить детям: «2 года — суп 150–180 г» (СанПиН 2.3/2.4.4282-26)

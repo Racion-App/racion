@@ -390,6 +390,10 @@ func budgetMode(perDay float64, cy Country) (economy, premium bool) {
 	return perDay <= cy.Presets[0]*1.1, perDay >= cy.Presets[3]*0.9
 }
 
+func specialDish(r Recipe) bool {
+	return slices.Contains(r.Tags, "festive") || slices.Contains(r.Tags, "filling") || slices.Contains(r.Tags, "side") || slices.Contains(r.Tags, "sauce")
+}
+
 // pick выбирает лучший рецепт для ячейки.
 func (c *Catalog) pick(pool []Recipe, day int, slot string, portions float64, pr pricer,
 	tg targets, used map[string]int, dayMains map[int][]string, ct *cart, rng *rand.Rand) (scored, bool) {
@@ -453,7 +457,7 @@ func (c *Catalog) pick(pool []Recipe, day int, slot string, portions float64, pr
 		}
 		// праздничное (торт, кулич, начинки к блинам) и гарниры (запечённая картошка, пюре, соусы): сами по себе
 		// это не приём пищи — в обычную неделю не берём, только события, коллекции и «хочется»
-		if (slices.Contains(r.Tags, "festive") || slices.Contains(r.Tags, "filling") || slices.Contains(r.Tags, "side") || slices.Contains(r.Tags, "sauce")) && !slices.Contains(tg.coll, r.ID) && s.wanted == "" {
+		if specialDish(r) && !slices.Contains(tg.coll, r.ID) && s.wanted == "" {
 			continue
 		}
 		// своё блюдо: человек его добавил сам, значит хочет видеть в неделе
@@ -755,7 +759,7 @@ func (c *Catalog) Localize(plan Plan, l i18n.Lang) Plan {
 func (c *Catalog) Build(p Params) Plan {
 	p = c.Normalize(p)
 	seed := Seed(p)
-	return c.build(p, seed, 0)
+	return c.build(p, seed, 0, nil)
 }
 
 func (c *Catalog) budget(p Params, portions float64) Budget {
@@ -796,7 +800,7 @@ func (c *Catalog) pricerFor(p Params) pricer {
 	return pricer{pb: c.PriceBook(), local: c.LocalPrices(p.Country), store: c.StorePrices(p.Store), region: p.Region, idx: idx, country: CountryOf(p.Country), lang: i18n.Lang(p.Lang)}
 }
 
-func (c *Catalog) build(p Params, seed int64, swaps int) Plan {
+func (c *Catalog) build(p Params, seed int64, swaps int, picks map[string]bool) Plan {
 	rng := rand.New(rand.NewSource(seed + int64(swaps)*7919))
 	e := c.effective(p)
 	store := c.Stores[p.Store]
@@ -824,6 +828,9 @@ func (c *Catalog) build(p Params, seed int64, swaps int) Plan {
 	for _, s := range famSlots {
 		for _, r := range c.Recipes {
 			if r.Slot == s && !isKidRecipe(r) && !IsSide(r) && c.allowed(r, e) {
+				if yes, seen := picks[r.ID]; seen && !yes {
+					continue
+				}
 				pools[s] = append(pools[s], r)
 			}
 		}
@@ -856,6 +863,7 @@ func (c *Catalog) build(p Params, seed int64, swaps int) Plan {
 				continue
 			}
 			pool := prepPool(p.Prep, pools[slot], d)
+			pool = preferredPool(pool, picks, used)
 			if len(pool) == 0 {
 				continue
 			}
@@ -881,6 +889,7 @@ func (c *Catalog) build(p Params, seed int64, swaps int) Plan {
 			used[r.ID]++
 			dayMains[d] = append(dayMains[d], mainIngredient(r))
 			dish := c.dish(r, slot, pr)
+			dish.Picked = picks[r.ID]
 			if portionsHere != perSlot[slot] {
 				dish.Portions = portionsHere
 			}
@@ -888,7 +897,7 @@ func (c *Catalog) build(p Params, seed int64, swaps int) Plan {
 				dish.Prep = &pi
 			}
 			mult := 1.0
-			if batchDay && r.Batch {
+			if batchDay && r.Batch && !dish.Picked {
 				dish.Batch = true
 				mult = 2
 				if leftover[d+1] == nil {

@@ -1,5 +1,14 @@
 [
  {
+  "version": "1.37",
+  "date": "2026-12-15",
+  "title": {"ru": "Меню по лайкам", "en": "Menu by likes"},
+  "items": {
+   "ru": ["Выбирай блюда по фото. Смахни вправо, если хочешь приготовить блюдо, или влево, чтобы пропустить. Нажми «Собрать неделю», и «Рацион» составит меню и список покупок.", "Можно выбирать вдвоём. Отправь приглашение, отметьте блюда каждый у себя и сравните вкусы. Когда оба подтвердите выбор, увидите совпадения. У каждого будет свой план с учётом анкеты."],
+   "en": ["Swipe right on dishes you want to cook or left to pass. Select “Build my week” to get a menu and shopping list.", "Invite someone to choose with you. You’ll see the same photos and pick separately. Once both of you confirm, you’ll see your matches. Each of you can build a week using your own preferences."]
+  }
+ },
+ {
   "version": "1.36",
   "date": "2026-12-14",
   "title": {"ru": "Кто что несёт?", "en": "Who’s bringing what?"},
