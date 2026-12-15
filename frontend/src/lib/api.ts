@@ -45,7 +45,16 @@ export type PotluckItem = { id: string; name: string; unit: string; amount: numb
 export type PotluckBoard = { id: string; version: number; title: string; guests: number; host: boolean; dishes: PotluckDish[]; shopping: PotluckItem[] };
 export type PotluckChange = { action: "add" | "release" | "claim" | "remove"; index?: number; name?: string };
 
+export type TasteCard = { id: string; title: string; image: string; slot: string; timeMin: number; kcal: number; ingredients: string[] };
+export type TasteRoom = { id: string; cards: TasteCard[]; host: boolean; voted: boolean; otherVoted: boolean; matches?: string[] };
+
 export const api = {
+  tasteDeck: (params: Params, previous: string[]) => request<TasteCard[]>("/api/taste/deck", { method: "POST", body: JSON.stringify({ params, previous }) }),
+  tasteInvite: (deck: string[]) => request<{ id: string }>("/api/taste/pairs", { method: "POST", body: JSON.stringify({ deck }) }),
+  tasteRoom: (id: string) => request<TasteRoom>(`/api/taste/pairs/${encodeURIComponent(id)}`),
+  tasteVote: (id: string, likes: string[]) => request<TasteRoom>(`/api/taste/pairs/${encodeURIComponent(id)}`, { method: "PUT", body: JSON.stringify({ likes }) }),
+  tastePlan: (params: Params, likes: string[], passes: string[], pair: string) =>
+    request<Plan>("/api/taste/plan", { method: "POST", body: JSON.stringify({ params, likes, passes, pair }) }),
   previewPotluck: (source: string) => request<PotluckBoard>(`/api/potlucks/preview?${source}`),
   createPotluck: (source: string) => request<PotluckBoard>(`/api/potlucks?${source}`, { method: "POST" }),
   potluck: (id: string) => request<PotluckBoard>(`/api/potlucks/${encodeURIComponent(id)}`),

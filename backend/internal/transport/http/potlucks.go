@@ -16,7 +16,10 @@ import (
 // В общей ссылке только id стола. Ключ участника остаётся в HttpOnly cookie,
 // в базе храним хеш, а другим участникам отдаём только имя.
 func potluckActor(w http.ResponseWriter, r *http.Request, issue bool) string {
-	const key = "racion_potluck"
+	return participant(w, r, issue, "racion_potluck", "/api/potlucks", 180)
+}
+
+func participant(w http.ResponseWriter, r *http.Request, issue bool, key, path string, days int) string {
 	cookie, err := r.Cookie(key)
 	var token string
 	if err == nil && len(cookie.Value) == 64 {
@@ -31,9 +34,9 @@ func potluckActor(w http.ResponseWriter, r *http.Request, issue bool) string {
 		var secret [32]byte
 		rand.Read(secret[:])
 		token = hex.EncodeToString(secret[:])
-		http.SetCookie(w, &http.Cookie{Name: key, Value: token, Path: "/api/potlucks", HttpOnly: true,
+		http.SetCookie(w, &http.Cookie{Name: key, Value: token, Path: path, HttpOnly: true,
 			Secure:   r.TLS != nil || strings.EqualFold(r.Header.Get("X-Forwarded-Proto"), "https"),
-			SameSite: http.SameSiteLaxMode, MaxAge: 180 * 24 * 60 * 60})
+			SameSite: http.SameSiteLaxMode, MaxAge: days * 24 * 60 * 60})
 	}
 	sum := sha256.Sum256([]byte(token))
 	return hex.EncodeToString(sum[:])

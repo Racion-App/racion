@@ -314,6 +314,7 @@ func (p Plan) DishCount() int {
 
 // Dish — одна ячейка недели.
 type Dish struct {
+	Picked   bool      `json:"picked,omitempty"`
 	Slot     string    `json:"slot"`
 	RecipeID string    `json:"recipeId"`
 	Title    string    `json:"title"`

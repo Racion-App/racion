@@ -35,6 +35,12 @@ type Plans struct {
 // Create собирает план по ответам квиза. Нелюбимые рецепты берутся только из аккаунта,
 // что бы ни прислал клиент; свои рецепты владельца подмешиваются в каталог.
 func (p *Plans) Create(ctx context.Context, params planner.Params, lang i18n.Lang, user *domain.User) (planner.Plan, error) {
+	params, ownerID := p.weekParams(ctx, params, lang, user)
+	plan := p.recipes.CatalogFor(ctx, ownerID).Build(params)
+	return p.saveWeek(ctx, plan, ownerID)
+}
+
+func (p *Plans) weekParams(ctx context.Context, params planner.Params, lang i18n.Lang, user *domain.User) (planner.Params, *string) {
 	params.Lang = string(lang)
 	params.ExcludeRecipes = nil
 	params.Favorites = nil
@@ -55,7 +61,10 @@ func (p *Plans) Create(ctx context.Context, params planner.Params, lang i18n.Lan
 		}
 		params.CollectionIDs = p.collections.IDs(ctx, uid, params.Collection)
 	}
-	plan := p.recipes.CatalogFor(ctx, ownerID).Build(params)
+	return params, ownerID
+}
+
+func (p *Plans) saveWeek(ctx context.Context, plan planner.Plan, ownerID *string) (planner.Plan, error) {
 	id, err := p.plans.Insert(ctx, plan, ownerID)
 	if err != nil {
 		return plan, err

@@ -39,6 +39,7 @@ type Store struct {
 	Partners       *Partners
 	Partnerships   *PartnershipRequests
 	Potlucks       *Potlucks
+	TastePairs     *TastePairs
 	Offers         *Offers
 	APIKeys        *APIKeys
 	Collections    *Collections
@@ -53,7 +54,8 @@ func New(pool *pgxpool.Pool) *Store {
 		PlanMembers: &PlanMembers{pool}, Push: &Push{pool}, Messenger: &Messenger{pool}, StorePrices: &StorePrices{pool}, APIUsage: &APIUsage{pool}, Settings: &Settings{pool}, Social: &Social{pool}, Households: &Households{pool}, Admin: &Admin{pool}, CatalogRecipes: &CatalogRecipes{pool}, Collections: &Collections{pool}, Translations: &Translations{pool}, Partners: &Partners{pool}, Offers: &Offers{pool}, APIKeys: &APIKeys{pool},
 		PageVersions: &PageVersions{pool},
 		Partnerships: &PartnershipRequests{pool},
-		Potlucks: &Potlucks{pool},
+		Potlucks:     &Potlucks{pool},
+		TastePairs:   &TastePairs{pool},
 		pool:         pool,
 	}
 }
@@ -67,6 +69,11 @@ func (s *Store) Cleanup(ctx context.Context, keepEvents time.Duration) (int64, e
 	if err != nil {
 		return 0, wrap("cleanup.sessions", err)
 	}
+	expired, err := s.pool.Exec(ctx, `DELETE FROM taste_pairs WHERE expires_at < now()`)
+	if err != nil {
+		return total, wrap("cleanup.taste", err)
+	}
+	total += expired.RowsAffected()
 	total += tag.RowsAffected()
 	tag, err = s.pool.Exec(ctx, `DELETE FROM messenger_links WHERE expires_at < now()`)
 	if err != nil {

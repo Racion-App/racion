@@ -1210,6 +1210,7 @@ function DishRow({ dish, cy, fresh, busy, anyBusy, onOpen, onSwap, onOpenSide, o
       <button type="button" className="dish__main" onClick={onOpen} aria-label={t("dish.open", { title: dish.title })}>
         <div className="dish__title">
           {dish.title}
+          {dish.picked && <span className="taste-picked">♥ {t("taste.selected")}</span>}
           {dish.own && <span className="dish__own">{t("own.badge")}</span>}
         </div>
         <div className="dish__why">
