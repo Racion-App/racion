@@ -1,6 +1,6 @@
 import { Select } from "../components/Select";
 import { useEffect, useState, type FormEvent } from "react";
-import { ArrowRight, CalendarDays, ChartNoAxesColumn, PersonStanding, Check, ChevronLeft, ChevronRight, Clock3, Dumbbell, Footprints, Link2, LockKeyhole, Pencil, Plus, RefreshCw, ShoppingBasket, Timer, Trophy, Utensils } from "lucide-react";
+import { ArrowRight, CalendarDays, ChartNoAxesColumn, PersonStanding, Check, ChevronLeft, ChevronRight, Clock3, Dumbbell, Footprints, Link2, LockKeyhole, Pencil, Plus, RefreshCw, ShoppingBasket, Search as SearchIcon, Timer, Trophy, Utensils } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
 import { Training } from "./Training";
 import { ResultView, workoutName } from "./WorkoutPlayer";
@@ -109,14 +109,19 @@ function Search({ choose }: { choose: (food: Food) => void }) {
     finally { wait(false); }
   }
   return <div className="fit-search">
-    <input type="search" maxLength={80} aria-label={t("fit.search")} placeholder={t("fit.query")} value={q} onChange={e => query(e.target.value)} />
-    {error ? <p role="alert">{t("fit.error")} <button type="button" onClick={() => retry(x => x + 1)}>{t("fit.retry")}</button></p>
-      : !results || busy ? <p role="status">{t("fit.loading")}</p>
-      : !results.length ? <p>{t("fit.nothing")}</p>
-      : results.map(r => <button key={r.ID} type="button" onClick={() => pick(r.ID)}>
-        <img src={r.Image} alt="" width="50" height="50" loading="lazy" />
-        <span>{r.Title}<small>{round(r.Kcal)} {t("kcal")} · {t("fit.per")}</small></span><ChevronRight size={17}/>
-      </button>)}
+    <div className="fit-search-field">
+      <SearchIcon size={18} aria-hidden />
+      <input type="search" maxLength={80} aria-label={t("fit.search")} placeholder={t("fit.query")} value={q} onChange={e => query(e.target.value)} />
+    </div>
+    <div className="fit-results" key={q}>
+      {error ? <p role="alert">{t("fit.error")} <button type="button" onClick={() => retry(x => x + 1)}>{t("fit.retry")}</button></p>
+        : !results || busy ? <p role="status">{t("fit.loading")}</p>
+        : !results.length ? <p>{t("fit.nothing")}</p>
+        : results.map(r => <button key={r.ID} type="button" onClick={() => pick(r.ID)}>
+          <img src={r.Image} alt="" width="50" height="50" loading="lazy" />
+          <span>{r.Title}<small>{round(r.Kcal)} {t("kcal")} · {t("fit.per")}</small></span><ChevronRight size={17}/>
+        </button>)}
+    </div>
   </div>;
 }
 
