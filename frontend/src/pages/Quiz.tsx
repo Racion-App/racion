@@ -4,6 +4,7 @@ import { AlertCircle, ArrowLeft, ArrowRight, Baby, CalendarDays, Check, ChefHat,
 import { Link } from "react-router-dom";
 import { OccasionIcon } from "./Occasion";
 import { SiteFooter } from "../components/SiteFooter";
+import { SocialChannels } from "../components/SocialChannels";
 import { InstallNudge } from "../components/InstallSheet";
 import { TopBar } from "../components/TopBar";
 import { Select } from "../components/Select";
@@ -1160,6 +1161,7 @@ export function Quiz() {
           )}
         </div>
       </div>
+      {step === 1 && !eventPreset && <SocialChannels placement="home" />}
       {/* Праздничный стол — отдельный сценарий, а не вопрос анкеты: стоит под «Дальше», чипы ведут
           на другую страницу и помечены стрелкой, чтобы не читаться как варианты ответа. */}
       {step === 1 && occasions.length > 0 && !eventPreset && (
@@ -1175,7 +1177,7 @@ export function Quiz() {
         </section>
       )}
       {step === 1 && !eventPreset && <HomeFeatures country={country} />}
-      <SiteFooter />
+      <SiteFooter showSocialChannels={step !== 1 || !!eventPreset} />
     </div>
   );
 }

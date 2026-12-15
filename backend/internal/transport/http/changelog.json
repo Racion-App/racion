@@ -1,5 +1,14 @@
 [
  {
+  "version": "1.44",
+  "date": "2026-12-15",
+  "title": {"ru": "«Рацион» в соцсетях", "en": "Racion on social media"},
+  "items": {
+   "ru": ["На главной и внизу страниц появились ссылки на наши каналы. Смотри 3D-шоу «Нас опять нет», угадывай блюда по чеку и выбирай рецепты на ужин."],
+   "en": ["Find our channels on the home page and at the bottom of other pages. Watch our 3D series, guess dishes from grocery receipts and find dinner recipes. The videos are in Russian."]
+  }
+ },
+ {
   "version": "1.43",
   "date": "2026-12-15",
   "title": {"ru": "Поиск рецептов в дневнике", "en": "Recipe search in the diary"},
