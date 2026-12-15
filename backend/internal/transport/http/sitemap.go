@@ -66,6 +66,17 @@ func (s *Server) sitemapLang(w http.ResponseWriter, r *http.Request) {
 	b.WriteString("<changefreq>weekly</changefreq><priority>1.0</priority></url>\n")
 	url("/recipes", "weekly", "0.8")
 	url("/collections", "weekly", "0.8")
+	for _, tool := range publicTools(l) {
+		if !strings.HasPrefix(tool.Path, "/fitness") {
+			url(tool.Path, "weekly", "0.8")
+			continue
+		}
+		fmt.Fprintf(&b, "<url><loc>%s%s%s</loc>", base, p, tool.Path)
+		for _, al := range []i18n.Lang{i18n.RU, i18n.EN} {
+			fmt.Fprintf(&b, `<xhtml:link rel="alternate" hreflang="%s" href="%s%s%s"/>`, al, base, prefix(al), tool.Path)
+		}
+		fmt.Fprintf(&b, `<xhtml:link rel="alternate" hreflang="x-default" href="%s%s"/></url>`+"\n", base, tool.Path)
+	}
 	for _, g := range service.CatalogFilters[:3] {
 		for _, o := range g.Options {
 			url("/recipes?"+g.Param+"="+o, "weekly", "0.6")
@@ -165,11 +176,19 @@ func homePath(l i18n.Lang) string {
 func (s *Server) robots(w http.ResponseWriter, r *http.Request) {
 	base := s.baseURL(r)
 	// /me без границы закрывает и /menu. Для кабинета закрываем адрес, параметры и подпути отдельно.
-	closed := "Disallow: /potluck/\nDisallow: /*/potluck/\nAllow: /api/recipes\nAllow: /api/collections\nAllow: /api/meta\nAllow: /api/occasions\nAllow: /api/ingredients\n" +
+	closed := "Disallow: /potluck/\nDisallow: /*/potluck/\nDisallow: /taste/\nDisallow: /*/taste/\nAllow: /api/recipes\nAllow: /api/collections\nAllow: /api/meta\nAllow: /api/occasions\nAllow: /api/ingredients\n" +
 		"Disallow: /api/\nDisallow: /plan/\nDisallow: /event/\nDisallow: /cook/\nDisallow: /table\nDisallow: /me$\nDisallow: /me?\nDisallow: /me/\nDisallow: /login\nDisallow: /admin\nDisallow: /og/\nDisallow: /*?*q=\nDisallow: /*?*country=\nDisallow: /*recipes?*&\n"
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	w.Header().Set("Cache-Control", "public, max-age=3600")
-	fmt.Fprintf(w, "User-agent: *\nAllow: /\n%s\nUser-agent: Yandex\nAllow: /\n%s%sClean-param: country&pmin&price /recipes\n%s\nSitemap: %s/sitemap.xml\n", closed, closed, yandexClosedLangs(), yandexCleanParams, base)
+	var all, yandex strings.Builder
+	for _, l := range i18n.Langs {
+		rule := "Allow: " + prefix(l) + "/potluck/new$\n"
+		all.WriteString(rule)
+		if yandexOpenLangs[l] {
+			yandex.WriteString(rule)
+		}
+	}
+	fmt.Fprintf(w, "User-agent: *\nAllow: /\n%s\nUser-agent: Yandex\nAllow: /\n%s%sClean-param: country&pmin&price /recipes\n%s\nSitemap: %s/sitemap.xml\n", closed+all.String(), closed+yandex.String(), yandexClosedLangs(), yandexCleanParams, base)
 }
 
 // Параметры, которые не меняют страницу: шаг квиза и возраст ребёнка из ссылок детских подборок (/?s=2&kid=12…),

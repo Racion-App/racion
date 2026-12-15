@@ -30,7 +30,10 @@ type IndexNow struct {
 	timer   *time.Timer
 }
 
-const indexNowKeySetting = "indexnow.key"
+const (
+	indexNowKeySetting = "indexnow.key"
+	indexNowBatchSize  = 10000
+)
 
 func NewIndexNow(settings SettingsRepo, base string, log *zap.Logger) *IndexNow {
 	return &IndexNow{settings: settings, base: strings.TrimRight(base, "/"), log: log, client: &http.Client{Timeout: 15 * time.Second}, pending: map[string]struct{}{}}
@@ -97,19 +100,23 @@ func (x *IndexNow) flush() {
 	if len(urls) == 0 {
 		return
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-	defer cancel()
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	key := x.Key(ctx)
+	cancel()
 	if key == "" {
 		return
 	}
 	host, _ := url.Parse(x.base)
-	// не больше 10 000 адресов за запрос по протоколу
-	if len(urls) > 10000 {
-		urls = urls[:10000]
+	for len(urls) > 0 {
+		n := min(len(urls), indexNowBatchSize)
+		x.sendBatch(host.Host, key, urls[:n])
+		urls = urls[n:]
 	}
-	body, _ := json.Marshal(map[string]any{"host": host.Host, "key": key, "keyLocation": x.base + "/" + key + ".txt", "urlList": urls})
-	req, _ := http.NewRequestWithContext(ctx, "POST", "https://api.indexnow.org/indexnow", bytes.NewReader(body))
+}
+
+func (x *IndexNow) sendBatch(host, key string, urls []string) {
+	body, _ := json.Marshal(map[string]any{"host": host, "key": key, "keyLocation": x.base + "/" + key + ".txt", "urlList": urls})
+	req, _ := http.NewRequest("POST", "https://api.indexnow.org/indexnow", bytes.NewReader(body))
 	req.Header.Set("Content-Type", "application/json; charset=utf-8")
 	res, err := x.client.Do(req)
 	if err != nil {
@@ -121,5 +128,5 @@ func (x *IndexNow) flush() {
 		x.log.Warn("indexnow", zap.Int("status", res.StatusCode), zap.Int("urls", len(urls)))
 		return
 	}
-	x.log.Info("indexnow sent", zap.Int("urls", len(urls)))
+	x.log.Info("indexnow sent", zap.Int("status", res.StatusCode), zap.Int("urls", len(urls)))
 }

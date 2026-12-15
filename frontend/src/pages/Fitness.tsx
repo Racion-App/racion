@@ -236,6 +236,13 @@ function Diary({ account }: { account: string }) {
   const training = params.has("workout");
   const tab = params.get("workout") || "1";
   const view = ["courses", "moves", "progress"].includes(tab) ? tab : "1";
+  const tool = training ? (view === "1" ? "workouts" : view) : (params.get("game") === "1" ? "game" : "fitness");
+  const titleKey = tool === "progress" ? "studio.progress" : "seo." + tool + ".title";
+  useEffect(() => {
+    const original = document.title;
+    document.title = t(titleKey) + " · " + t("brand");
+    return () => { document.title = original; };
+  }, [t, titleKey]);
   const section = (sport: boolean | string) => {
     const next = new URLSearchParams(params);
     next.delete("game");
@@ -423,14 +430,9 @@ function Diary({ account }: { account: string }) {
 }
 
 export function Fitness() {
-  const { lang, t } = useT();
+  const { lang } = useT();
   const { user, loading } = useAuth();
   const account = user?.id ?? "guest";
-  useEffect(() => {
-    const original = document.title;
-    document.title = t("fit.title") + " · " + t("brand");
-    return () => { document.title = original; };
-  }, [t]);
   return <div className="shell fit-shell">
     <TopBar/>
     {!loading && <Diary account={account} key={lang + account}/>}

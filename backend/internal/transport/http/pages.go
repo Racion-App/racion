@@ -948,6 +948,9 @@ func (s *Server) openapiJSON(w http.ResponseWriter, r *http.Request) {
 func (s *Server) llmsFeatures(w io.Writer, base string) {
 	section := func(l i18n.Lang, head, page, stores string) {
 		fmt.Fprintf(w, "## %s\n\n%s\n\n", head, i18n.T(l, "features.lead"))
+		for _, row := range publicTools(l) {
+			fmt.Fprintf(w, "- [%s](%s%s%s) — %s\n", row.Title, base, prefix(l), row.Path, row.Text)
+		}
 		for i := 1; i <= featureCount; i++ {
 			n := strconv.Itoa(i)
 			fmt.Fprintf(w, "- **%s**: %s\n", i18n.T(l, "features."+n+".t"), i18n.T(l, "features."+n+".d", stores))
