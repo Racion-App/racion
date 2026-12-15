@@ -1,10 +1,10 @@
 import { Select } from "../components/Select";
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import { ArrowRight, CalendarDays, Check, ChevronLeft, ChevronRight, CirclePlay, LockKeyhole, Plus } from "lucide-react";
 import { useConfirm } from "../components/Confirm";
 import { useT } from "../i18n";
 import { dayKey, fields, shiftDay, totals, type Day } from "../lib/fitness";
-import { calendarFor, clock, courses, duration, exercises, gear, programs, steps, type Move, type Routine, type SetLog } from "../lib/workouts";
+import { calendarFor, clock, courses, cover, duration, equipment, exercises, gear, longestCourseDays, patterns, planHorizon, programs, routineMoves, steps, type Move, type Routine, type SetLog } from "../lib/workouts";
 import { Demo } from "./WorkoutDemo";
 import { workoutName } from "./WorkoutPlayer";
 
@@ -20,7 +20,23 @@ export function GearPicker({ value, select }: { value: string; select: (gear: st
       ({ value: key, label: t("work." + key) }))]}/>;
 }
 
-function Courses({ get, date, scheduleAt, open, visit }: Props) {
+// Считаем только занятия, оставшиеся в плане после ручных замен и конфликтов дат.
+function scheduledCourses(get: Props["get"], now: Date) {
+  const batches = new Map<string, { dates: Date[]; logged: number; total: number }>();
+  for (let i = -longestCourseDays; i <= planHorizon; i++) {
+    const d = shiftDay(now, i);
+    const { plan, entries } = get(d);
+    if (!plan?.batch) continue;
+    const batch = batches.get(plan.batch) ?? { dates: [], logged: 0, total: 0 };
+    batch.total++;
+    if (entries.some(e => e.type === "sport" && e.result?.routine.id === plan.id)) batch.logged++;
+    else if (i >= 0) batch.dates.push(d);
+    batches.set(plan.batch, batch);
+  }
+  return Array.from(batches).filter(([, batch]) => batch.dates.length > 0);
+}
+
+function Courses({ get, date, scheduleAt, open }: Props) {
   const { t, lang } = useT();
   const confirm = useConfirm();
   const now = new Date();
@@ -28,35 +44,58 @@ function Courses({ get, date, scheduleAt, open, visit }: Props) {
   const max = dayKey(shiftDay(now, 28));
   const [first, setFirst] = useState(dayKey(date) >= today && dayKey(date) <= max ? dayKey(date) : today);
   const [current, pick] = useState("");
+  const [spacing, selectSpacing] = useState(0);
   const [message, notify] = useState("");
   const course = courses.find(c => c.id === current);
-  const pending = new Map<string, Date[]>();
-  for (let i = 0; i <= 56; i++) {
-    const d = shiftDay(now, i);
-    const day = get(d);
-    const batch = day.plan?.batch;
-    if (batch && !day.entries.some(e => e.type === "sport")) {
-      if (!pending.has(batch)) pending.set(batch, []);
-      pending.get(batch)!.push(d);
-    }
-  }
   const short = (d: Date) => d.toLocaleDateString(lang, { day: "numeric", month: "short" });
-  const upcoming = Array.from(pending).map(([id, dates]) => <div key={id} className="fit-card studio-booked">
-    <div><small>{t("studio.scheduled")} · {dates.length}</small>
-      <h3>{t("course." + id.split(":")[0])}</h3>
-      <button className="work-text" onClick={() => visit(dates[0], "1")}>{short(dates[0])} – {short(dates[dates.length - 1])}<ArrowRight size={17}/></button>
-    </div>
-    <button className="work-text" onClick={async () => {
-      if (!await confirm({ title: t("studio.removeTitle"), text: t("studio.removeHint"), ok: t("studio.remove"), danger: true })) return;
-      dates.forEach(d => scheduleAt(d));
-      notify(t("studio.removed"));
-    }}>{t("studio.remove")}</button>
-  </div>);
+  const upcoming = scheduledCourses(get, now).map(([id, { dates, logged, total }]) => {
+    const next = get(dates[0]).plan!;
+    return <section className="fit-card series-booking" key={id}>
+      <div className="studio-booked">
+        <div><small>{t("studio.scheduled")} · {dates.length}</small>
+          <h3>{t("course." + id.split(":")[0])}</h3>
+        </div>
+        <button className="work-text" onClick={async () => {
+          if (!await confirm({ title: t("studio.removeTitle"), text: t("studio.removeHint"), ok: t("studio.remove"), danger: true })) return;
+          dates.forEach(d => scheduleAt(d));
+          notify(t("studio.removed"));
+        }}>{t("studio.remove")}</button>
+      </div>
+      <label><small>{t("studio.done")} · {logged}/{total}</small><progress value={logged} max={total}/></label>
+      <button className="work-pick" onClick={() => open(next, dates[0])}>
+        <img src={"/fit/" + cover(next) + ".jpg"} alt="" width="50" height="50"/>
+        <span><small>{t("series.upNext")} · <time dateTime={dayKey(dates[0])}>{short(dates[0])}</time></small>
+          <strong>{workoutName(next,t)} · {clock(duration(next))}</strong></span>
+        <ChevronRight size={18}/>
+      </button>
+    </section>;
+  });
   const status = message && <p className="work-saved" role="status"><Check size={18}/>{message}</p>;
   if (!course) return <div className="studio-stack">
     <p>{t("studio.coursesHint")}</p>{status}{upcoming}
     <div className="studio-courses">{courses.map(c => {
-      const times = calendarFor(c, now).map(s => Math.ceil(duration(s.routine) / 60));
+      const sessions = calendarFor(c, now);
+      const times = sessions.map(s => Math.ceil(duration(s.routine) / 60));
+      if (c.id === "sixWeeks") return <button className="series-flagship" key={c.id}
+        onClick={() => { pick(c.id); notify(""); window.scrollTo(0,0); }}>
+        <span className="series-copy">
+          <small>{t("studio.weeks")} · {times.length/3}　{t("studio.workouts")} · {times.length}</small>
+          <strong>{t("course." + c.id)}</strong>
+          <span>{t("intro." + c.id)}</span>
+          <b>{t("series.explore")}<ArrowRight size={17}/></b>
+        </span>
+        <span className="series-chart" aria-hidden="true">
+          <span>{t("series.weeklyMax")}</span>
+          <span className="series-columns">
+            {times.map((_,i) => {
+              if (i % 3) return null;
+              const peak = Math.max(...times.slice(i,i+3));
+              return <span key={i}><b>{peak}</b><i style={{ "--minutes": peak } as CSSProperties}/><small>{i/3+1}</small></span>;
+            })}
+          </span>
+          <span>{t("studio.week")}</span>
+        </span>
+      </button>;
       return <button key={c.id} className="fit-card studio-option" onClick={() => { pick(c.id); notify(""); window.scrollTo(0,0); }}>
         <img src={"/fit/" + c.cover + ".jpg"} alt=""/>
         <span><small>{t("studio.weeks")} · {times.length/3}　 {t("studio.workouts")} · {times.length}</small>
@@ -70,13 +109,17 @@ function Courses({ get, date, scheduleAt, open, visit }: Props) {
   </div>;
   const start = new Date(first + "T12:00:00");
   const valid = first >= today && first <= max && dayKey(start) === first;
-  const batch = current + ":" + first;
-  const schedule = valid ? calendarFor(course, start).map(s => {
+  const batch = current + ":" + first + (spacing ? ":" + spacing : "");
+  const schedule = valid ? calendarFor(course, start, patterns[spacing]).map(s => {
     const d = get(s.date);
-    const done = d.entries.some(e => e.type === "sport");
-    return { ...s, flag: done ? "done" : d.plan?.batch === batch ? "scheduled" : d.plan ? "taken" : "" };
+    const done = d.entries.some(e => e.type === "sport" && e.result?.routine.id === s.routine.id);
+    const busy = d.plan || d.entries.some(e => e.type === "sport");
+    return { ...s, flag: done ? "done" : d.plan?.batch === batch ? "scheduled" : busy ? "taken" : "" };
   }) : [];
   const free = schedule.filter(x => !x.flag);
+  const kit = [...new Set(schedule.flatMap(s => equipment(s.routine)))];
+  const weekday = (n: number) => shiftDay(start,n).toLocaleDateString(lang,{weekday:"short"});
+  const booked = schedule.filter(s => s.flag === "scheduled").length;
   return <div className="studio-columns">
     <div className="studio-stack">
       <section className="fit-card studio-stack">
@@ -87,21 +130,36 @@ function Courses({ get, date, scheduleAt, open, visit }: Props) {
           <input type="date" min={today} max={max} value={first} onChange={e => { setFirst(e.target.value); notify(""); }}/>
         </label>
         {!valid && <small>{short(now)} – {short(shiftDay(now,28))}</small>}
-        {free.length < schedule.length && <small>{t("studio.conflicts")}</small>}
+        {valid && <>
+          <div className="series-days" role="group" aria-label={t("series.days")}>
+            {patterns.map((offsets,i) => <button key={i} aria-pressed={i===spacing}
+              onClick={() => { selectSpacing(i); notify(""); }}>{offsets.map(weekday).join(" · ")}</button>)}
+          </div>
+          <div className="series-facts">
+            <div><small>{t("studio.workouts")}</small><b>{schedule.length}</b></div>
+            <div><small>{t("series.end")}</small><b>{short(schedule[schedule.length - 1].date)}</b></div>
+            <div><small>{t("studio.filter")}</small><b>{kit.length ? kit.map(k => t("work." + k)).join(" · ") : t("work.none")}</b></div>
+          </div>
+        </>}
+        {schedule.some(s => s.flag === "taken" || s.flag === "done") && <small>{t("studio.conflicts")}</small>}
         <button className="fit-btn" disabled={!free.length} onClick={() => {
           free.forEach(x => scheduleAt(x.date, { ...x.routine, batch }));
           notify(t("studio.added") + " · " + free.length);
-        }}><Plus size={19}/>{t("studio.add")} · {free.length}</button>
+        }}>{free.length === 0 && booked ? <><Check size={18}/>{t("studio.scheduled")} · {booked}</> :
+          <><Plus size={19}/>{t("studio.add")} · {free.length}</>}</button>
         {status}
       </section>
       {upcoming}
     </div>
     <div className="studio-stack">{schedule.map((s, i) => i % 3 ? null :
       <section className="fit-card studio-week" key={dayKey(s.date)}>
-        <h3><CalendarDays size={18}/>{t("studio.week")} {1+i/3}</h3>
+        <h3><CalendarDays size={18}/>{t("studio.week")} {1+i/3}
+          <small className="series-total">{Math.round(schedule.slice(i,i+3).reduce((sum,s) => sum + duration(s.routine), 0) / 60)} {t("fit.min")}</small>
+        </h3>
         {schedule.slice(i, i+3).map(({ date: d, routine, flag }) =>
           <button key={dayKey(d)} className="work-history" onClick={() => open(routine,d)}>
-            <span>{short(d)}</span><span><b>{workoutName(routine,t)}</b><small>{clock(duration(routine))}{flag && " · " + t("studio." + flag)}</small></span><ChevronRight size={17}/>
+            <span>{short(d)}</span><img className="series-thumb" alt="" loading="lazy" src={"/fit/" + cover(routine) + ".jpg"} width="42" height="42"/>
+            <span><b>{workoutName(routine,t)}</b><small>{clock(duration(routine))}{flag && " · " + t("studio." + flag)}</small></span><ChevronRight size={17}/>
           </button>)}
       </section>)}</div>
   </div>;
@@ -122,7 +180,7 @@ function Guide({ open }: Props) {
     </div>
     <div className="fit-card">
       <h2>{t("studio.quick")}</h2>
-      {programs.filter(p => p.moves.includes(move)).map(r => <button key={r.id} className="work-pick" onClick={() => open(r)}>
+      {programs.filter(p => routineMoves(p).includes(move)).map(r => <button key={r.id} className="work-pick" onClick={() => open(r)}>
         <CirclePlay size={22}/><span><strong>{workoutName(r,t)}</strong><small>{clock(duration(r))}</small></span><ChevronRight size={18}/>
       </button>)}
     </div>

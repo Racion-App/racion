@@ -3,10 +3,22 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, Check, ChevronLeft, Pause, Play, SkipForward, Volume2, VolumeX } from "lucide-react";
 import { useT } from "../i18n";
 import { useConfirm } from "../components/Confirm";
-import { advance, clock, seconds, steps, type Result, type Routine, type Run, type SetLog } from "../lib/workouts";
+import { advance, clock, duration, remainingTime, seconds, steps, type Result, type Routine, type Run, type SetLog } from "../lib/workouts";
 
 type Translate = ReturnType<typeof useT>["t"];
 export const workoutName = (r: Routine, t: Translate) => r.name || t("work." + r.id);
+
+function Summary({ result }: { result: Result }) {
+  const { t } = useT();
+  const list = steps(result.routine);
+  const rest = list.reduce((sum,s,i) => sum + (s.phase === "rest" ? result.spent[i] : 0), 0);
+  const activeSeconds = seconds(result) - Math.floor(rest / 1000);
+  return <div className="work-line series-result">
+    <span>{t("work.elapsed")}<b>{clock(seconds(result))}</b></span>
+    <span>{t("series.moving")}<b>{clock(activeSeconds)}</b></span>
+    <span>{t("work.rest")}<b>{clock(Math.floor(rest / 1000))}</b></span>
+  </div>;
+}
 
 function Sets({ result, edit }: { result: Result; edit?: (sets: SetLog[]) => void }) {
   const { t } = useT();
@@ -25,7 +37,8 @@ function Sets({ result, edit }: { result: Result; edit?: (sets: SetLog[]) => voi
       const fields = edit && step.phase === "work" && result.routine.activity === "gym";
       return <div className="work-set" key={index}>
         <div><strong>{t("move." + step.move)}</strong>
-          <small>{step.round ? t("work.round") + " " + step.round : t("work." + step.phase)} · {clock(Math.floor(ms / 1000))}</small>
+          <small>{result.routine.blocks?.[step.block] && t("block." + result.routine.blocks[step.block].focus) + " · "}
+            {step.round ? t("work.round") + " " + step.round : t("work." + step.phase)} · {clock(Math.floor(ms / 1000))}</small>
           {!edit && item && <small>{[item.reps ? item.reps + " " + t("work.reps") : "", item.kg ? item.kg.toLocaleString() + " " + t("work.kg") : ""].filter(Boolean).join(" · ")}</small>}
         </div>
         {fields && (["reps", "kg"] as const).map(f => <label key={f}>{t("work." + f)}
@@ -40,7 +53,7 @@ function Sets({ result, edit }: { result: Result; edit?: (sets: SetLog[]) => voi
 export function ResultView({ result, remove }: { result: Result; remove: () => void }) {
   const { t } = useT();
   return <div className="work-result">
-    <p>{t("work.elapsed")} · {clock(seconds(result))}</p>
+    <Summary result={result}/>
     <Sets result={result}/>
     <button className="fit-delete" onClick={remove}>{t("fit.remove")}</button>
   </div>;
@@ -76,6 +89,10 @@ export function Player({ initial, saveDraft, leave, finish, autoplay }: {
   const current = list[run.index];
   const next = list[run.index + 1];
   const elapsed = seconds(run);
+  const remaining = current ? Math.ceil(current.seconds - run.spent[run.index] / 1000) : 0;
+  const remainingAll = remainingTime(run, list);
+  const blocks = run.routine.blocks;
+  const block = current && blocks?.[current.block];
   const summary = review || !current;
   const previous = useRef(run.index);
   useEffect(() => {
@@ -111,6 +128,9 @@ export function Player({ initial, saveDraft, leave, finish, autoplay }: {
     if (previous.current !== run.index && sound && ctx.current) tone(ctx.current, !current ? 990 : current.phase === "rest" ? 440 : 740);
     previous.current = run.index;
   }, [run.index, sound, current]);
+  useEffect(() => {
+    if (sound && playing && !summary && remaining > 0 && remaining <= 3 && ctx.current) tone(ctx.current, 530);
+  }, [sound, playing, summary, remaining]);
   useEffect(() => () => { void ctx.current?.close(); }, []);
   const draft = { ...run, sets };
   // Контрольная точка раз в секунду и на границах шагов, восстановление всегда с паузы.
@@ -130,7 +150,6 @@ export function Player({ initial, saveDraft, leave, finish, autoplay }: {
     }
     enable(!sound);
   }
-  const remaining = current ? Math.ceil(current.seconds - run.spent[run.index] / 1000) : 0;
   const name = workoutName(run.routine, t);
   return <div className="work-player">
     <div className="fit-row">
@@ -142,8 +161,11 @@ export function Player({ initial, saveDraft, leave, finish, autoplay }: {
       e.preventDefault();
       if (elapsed > 0) { finish(draft); saveDraft(null); }
     }}>
-      <h2>{name}</h2><p>{t("work.elapsed")} · {clock(elapsed)}</p>
-      <Sets result={draft} edit={setSets}/>
+      <h2>{name}</h2><Summary result={draft}/>
+      {blocks ? <details className="series-log">
+        <summary>{t(run.routine.activity === "gym" ? "series.sets" : "work.exercises")}</summary>
+        <Sets result={draft} edit={setSets}/>
+      </details> : <Sets result={draft} edit={setSets}/>}
       <div className="work-actions">
         <button className="fit-btn" disabled={!elapsed}><Check size={18}/>{t("work.record")}</button>
         {current && <button type="button" className="fit-btn outline" onClick={() => setReview(false)}>{t("work.back")}</button>}
@@ -151,14 +173,18 @@ export function Player({ initial, saveDraft, leave, finish, autoplay }: {
       </div>
     </form> : <>
       <div className={"work-stage is-" + current.phase}>
-        <div className="fit-row"><span>{t("work." + current.phase)} {current.round ? " · " + t("work.round") + " " + current.round + "/" + run.routine.rounds : ""}</span>
-          <span>{run.index + 1} / {list.length}</span></div>
-        <div className="work-track"><i style={{width: 100 * (run.index + 1 - remaining / current.seconds) / list.length + "%"}}/></div>
+        <div className="fit-row series-position">
+          <span>{block && blocks ? t("series.block") + " " + (current.block + 1) + "/" + blocks.length : t("work." + current.phase)}
+            {current.rounds > 1 && " · " + t("work.round") + " " + current.round + "/" + current.rounds}
+            {block && <b>{t("block." + block.focus)}</b>}</span>
+          <span>{t("series.left")} {clock(remainingAll)}</span>
+        </div>
+        <div className="work-track"><i style={{width: 100 * (1 - remainingAll / duration(run.routine)) + "%"}}/></div>
         <h2 aria-live="polite">{t("move." + current.move)}</h2>
         <strong role="timer">{clock(remaining)}</strong>
         {current.move === "rest" ? <div className="studio-preview">{next ? <>
           <img width="100" height="100" src={"/fit/" + next.move + ".jpg"} alt=""/>
-          <span>{t("studio.next")}<b>{t("move." + next.move)}</b></span>
+          <span>{blocks && blocks[next.block] && next.block !== current.block ? t("block." + blocks[next.block].focus) : t("studio.next")}<b>{t("move." + next.move)}</b></span>
         </> : t("work.finish")}</div> : <Demo move={current.move} running={playing}/>}
         <div className="work-controls">
           <button onClick={() => play(!playing)}>{playing ? <Pause/> : <Play/>}{t(playing ? "fit.stop" : "work.resume")}</button>

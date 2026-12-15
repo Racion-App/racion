@@ -1,5 +1,20 @@
 [
  {
+  "version": "1.45",
+  "date": "2026-12-15",
+  "title": {"ru": "Тренировки от получаса до часа", "en": "Workouts from 30 to 60 minutes"},
+  "items": {
+   "ru": [
+    "В «Фитнесе» появились 18 тренировок и три программы. В программе «От получаса до часа» шесть недель, по три разных занятия в неделю. Можно выбрать дни и добавить занятия на свободные даты.",
+    "До старта посмотри упражнения и инвентарь. В конструкторе можно поменять блоки местами и настроить круги, время работы и отдыха. Таймер показывает текущий блок и время до конца занятия."
+   ],
+   "en": [
+    "Fitness has 18 new workouts and three new programs. The six-week program has three different workouts each week. Choose your training days and add sessions to free dates.",
+    "Preview the exercises and equipment before you start. In the builder, reorder blocks and set rounds, work and rest intervals. The timer shows your current block and time left in the workout."
+   ]
+  }
+ },
+ {
   "version": "1.44",
   "date": "2026-12-15",
   "title": {"ru": "«Рацион» в соцсетях", "en": "Racion on social media"},
