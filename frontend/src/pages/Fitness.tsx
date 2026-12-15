@@ -1,9 +1,9 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { ArrowRight, Check, ChevronLeft, ChevronRight, Clock3, Dumbbell, Footprints, Link2, LockKeyhole, Pencil, Plus, RefreshCw, ShoppingBasket, Timer, Trophy, Utensils } from "lucide-react";
+import { ArrowRight, CalendarDays, ChartNoAxesColumn, PersonStanding, Check, ChevronLeft, ChevronRight, Clock3, Dumbbell, Footprints, Link2, LockKeyhole, Pencil, Plus, RefreshCw, ShoppingBasket, Timer, Trophy, Utensils } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
 import { Training } from "./Training";
 import { ResultView, workoutName } from "./WorkoutPlayer";
-import { clock, seconds, type Result } from "../lib/workouts";
+import { clock, seconds, cover, programs, duration, type Result } from "../lib/workouts";
 import { Sheet } from "../components/Sheet";
 import { SiteFooter } from "../components/SiteFooter";
 import { TopBar } from "../components/TopBar";
@@ -15,6 +15,7 @@ import { readTable, TABLE_MAX, writeTable } from "../lib/table";
 import type { Recipe } from "../lib/types";
 import { useAuth } from "../lib/auth";
 import "../styles/fitness.scss";
+import "../styles/studio.scss";
 
 type Panel = { page: "game" } | { page: "result"; result: Result; id: string } | { page: "food"; food?: Food; id?: string } |
   { page: "sport"; activity?: string; minutes?: number; id?: string };
@@ -228,10 +229,12 @@ function Diary({ account }: { account: string }) {
   const { t, lang } = useT();
   const [params, setParams] = useSearchParams();
   const training = params.has("workout");
-  const section = (sport: boolean) => {
+  const tab = params.get("workout") || "1";
+  const view = ["courses", "moves", "progress"].includes(tab) ? tab : "1";
+  const section = (sport: boolean | string) => {
     const next = new URLSearchParams(params);
     next.delete("game");
-    if (sport) next.set("workout", "1");
+    if (sport) next.set("workout", sport === true ? "1" : sport);
     else next.delete("workout");
     setParams(next, { replace: true });
     show(null);
@@ -250,6 +253,7 @@ function Diary({ account }: { account: string }) {
   const get = (d: Date) => cache[keyOf(d)] ?? loadDay(keyOf(d), d);
   const key = keyOf(date);
   const day = get(date);
+  const suggested = day.plan ?? programs[0];
   const week = weekOf(date);
   const days = week.map(d => totals(get(d).entries));
   const sum = totals(day.entries);
@@ -326,15 +330,19 @@ function Diary({ account }: { account: string }) {
   const calendar = (d: Date) => d.toLocaleDateString(lang, { day: "numeric", month: "long", year: d.getFullYear() === new Date().getFullYear() ? undefined : "numeric" });
   return <main className="fitness ym-hide-content">
     <header>
-      <h1>{training ? t("work.title") : t("fit.title")}</h1>
+      <h1>{training ? t(view === "1" ? "work.title" : "studio." + view) : t("fit.title")}</h1>
       {!training && <button className="fit-game-link" onClick={() => show({ page: "game" })}><Trophy size={18}/>{t("fit.game")}<ArrowRight size={16}/></button>}
     </header>
     <nav className="fit-nav" aria-label={t("fit.name")}>
       <button aria-pressed={!training} onClick={() => section(false)}><Utensils size={17}/>{t("work.diary")}</button>
-      <button aria-pressed={training} onClick={() => section(true)}><Dumbbell size={19}/>{t("work.title")}</button>
+      <button aria-pressed={training && view === "1"} onClick={() => section(true)}><Dumbbell size={19}/>{t("work.title")}</button>
+      <button aria-pressed={training && view === "courses"} onClick={() => section("courses")}><CalendarDays size={18}/>{t("studio.courses")}</button>
+      <button aria-pressed={training && view === "moves"} onClick={() => section("moves")}><PersonStanding size={19}/>{t("studio.moves")}</button>
+      <button aria-pressed={training && view === "progress"} onClick={() => section("progress")}><ChartNoAxesColumn size={18}/>{t("studio.progress")}</button>
     </nav>
     {unsaved && <p role="alert">{t("fit.failed")}</p>}
-    {training ? <Training storage={prefixKey} date={date} get={get} change={change} schedule={plan => persist({ ...day, plan })}
+    {training ? <Training key={prefixKey + view} storage={prefixKey} view={view} goto={section}
+      scheduleAt={(d, plan) => persist({ ...get(d), plan }, keyOf(d))} date={date} get={get} change={change} schedule={plan => persist({ ...day, plan })}
       complete={complete} diary={() => section(false)} /> : <div className="fit-layout">
       <div className="fit-left">
         <section className="fit-card fit-days">
@@ -363,8 +371,9 @@ function Diary({ account }: { account: string }) {
           </div>
         </section>
         <button className="fit-training-link" onClick={() => section(true)}>
-          <Dumbbell size={23}/><span><strong>{day.plan ? workoutName(day.plan, t) : t("work.choose")}</strong>
-            <small>{day.plan ? calendar(date) : t("work.link")}</small></span><ChevronRight size={19}/>
+          <img src={"/fit/" + cover(suggested) + ".jpg"} alt="" width="68" height="68"/>
+          <span><small>{day.plan ? t("work.planned") : t("work.choose")} · {clock(duration(suggested))}</small>
+            <strong>{workoutName(suggested,t)}</strong></span><ChevronRight size={19}/>
         </button>
         <section className="fit-card fit-journal">
           <h2>{t("fit.journal")}</h2>
