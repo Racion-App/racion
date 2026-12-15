@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, ArrowRight, Check, ChevronDown, Clock, Copy, Heart, RefreshCw, RotateCcw, Share2, SlidersHorizontal, Users, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, ChevronRight, Clock, Copy, Flame, Heart, RefreshCw, RotateCcw, Share2, SlidersHorizontal, Users, X } from "lucide-react";
+import { Sheet } from "../components/Sheet";
 import { TopBar } from "../components/TopBar";
 import { SiteFooter } from "../components/SiteFooter";
 import { api, ApiError, type TasteCard, type TasteRoom } from "../lib/api";
@@ -58,13 +59,25 @@ function Round({ pair, account, defaults }: { pair: string; account?: string; de
   const [copied, setCopied] = useState(false);
   const [manual, setManual] = useState(false);
   const [recent] = useState(() => readJSON<{ id: string; until: number } | null>(recentKey, null));
-  const previous = useRef<string[]>([]);
+  const [filter, setFilter] = useState("");
+  const [exhausted, setExhausted] = useState(false);
+  const [priority, setPriority] = useState("");
   const waiting = !!room?.voted && !room.otherVoted;
   const finished = !!room?.voted && room.otherVoted;
   const shareUrl = location.origin + path + "/" + pair;
   const choice = answers.filter(a => a.yes).map(a => a.id);
-  const selected = (cards ?? []).filter(c => (finished ? room?.matches : choice)?.includes(c.id));
-  const current = cards?.[answers.length];
+  const byID = new Map(cards?.map(c => [c.id, c]));
+  const selected = (finished ? room?.matches ?? [] : [...choice].reverse())
+    .map(id => byID.get(id)).filter((c): c is TasteCard => !!c);
+  const seen = new Set(answers.map(a => a.id));
+  const pending = (cards ?? []).filter(c => !seen.has(c.id));
+  const slots = ["breakfast", "lunch", "dinner", "snack"].filter(slot => cards?.some(c => c.slot === slot));
+  const active = pending.some(c => c.slot === filter) ? filter : "";
+  const queue = active ? pending.filter(c => c.slot === active) : pending;
+  const current = queue.find(c => c.id === priority) ?? queue[0];
+  const next = queue.find(c => c !== current) ?? pending.find(c => c !== current);
+  const total = (cards ?? []).filter(c => !active || c.slot === active).length;
+  const overWeek = slots.some(slot => selected.filter(c => c.slot === slot).length > 7);
   const inReview = !current || review;
 
   useEffect(() => {
@@ -76,7 +89,7 @@ function Round({ pair, account, defaults }: { pair: string; account?: string; de
         setCards(r.cards);
         setRoom(r);
         const saved = readJSON<Answer[]>(voteKey(pair), []);
-        if (!r.voted && Array.isArray(saved) && saved.every((a, i) => a?.id === r.cards[i]?.id)) setAnswers(saved);
+        if (!r.voted && Array.isArray(saved) && saved.every(a => r.cards.some(c => c.id === a?.id))) setAnswers(saved);
         writeJSON(recentKey, { id: pair, until: Date.now() + 7 * 86400000 });
       }).catch(e => {
         if (!active) return;
@@ -90,17 +103,21 @@ function Round({ pair, account, defaults }: { pair: string; account?: string; de
         try {
           const saved = JSON.parse(sessionStorage.getItem(soloKey) ?? "null");
           if (saved?.until > Date.now() && Array.isArray(saved.cards) && Array.isArray(saved.answers) &&
-            saved.answers.every((a: Answer, i: number) => a.id === saved.cards[i]?.id)) {
+            saved.answers.every((a: Answer) => saved.cards.some((c: TasteCard) => c.id === a.id))) {
             setCards(saved.cards);
             setAnswers(saved.answers);
             setReview(saved.review);
+            setFilter(saved.filter ?? "");
+            setPriority(saved.priority ?? "");
+            setExhausted(!!saved.exhausted);
             return;
           }
         } catch { /* недоступно хранилище вкладки */ }
       }
-      api.tasteDeck(params, previous.current).then(deck => {
+      api.tasteDeck(params, []).then(deck => {
         if (!active) return;
         setCards(deck);
+        setExhausted(deck.length < 60);
         setAnswers([]);
         setReview(false);
         track("taste_open", { count: deck.length });
@@ -113,10 +130,10 @@ function Round({ pair, account, defaults }: { pair: string; account?: string; de
   useEffect(() => {
     if (pair || !cards) return;
     try {
-      if (answers.length) sessionStorage.setItem(soloKey, JSON.stringify({ cards, answers, review, until: Date.now() + 3600000 }));
+      if (answers.length || cards.length > 60) sessionStorage.setItem(soloKey, JSON.stringify({ cards, answers, review, filter, priority, exhausted, until: Date.now() + 3600000 }));
       else sessionStorage.removeItem(soloKey);
     } catch { /* в приватной вкладке можно выбирать и без хранилища */ }
-  }, [cards, answers, review, soloKey, pair]);
+  }, [cards, answers, review, filter, priority, exhausted, soloKey, pair]);
 
   // Пока идёт выбор, хранится только мой черновик. Сервер получает подтверждённый ответ один раз.
   useEffect(() => {
@@ -126,7 +143,7 @@ function Round({ pair, account, defaults }: { pair: string; account?: string; de
   }, [answers, pair, room]);
 
   useEffect(() => {
-    if (!waiting) return;
+    if (!waiting || missing) return;
     let active = true;
     async function refresh() {
       if (document.hidden) return;
@@ -145,7 +162,7 @@ function Round({ pair, account, defaults }: { pair: string; account?: string; de
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", refresh);
     };
-  }, [waiting, pair]);
+  }, [waiting, pair, missing]);
 
   const pause = async (fn: () => Promise<void>) => {
     if (busy) return;
@@ -159,21 +176,34 @@ function Round({ pair, account, defaults }: { pair: string; account?: string; de
     } finally { setBusy(false); }
   };
 
-  function nextSet() {
-    previous.current = (cards ?? []).map(c => c.id);
-    setCards(null);
-    setRetry(x => x + 1);
-    window.scrollTo(0, 0);
+  function more() {
+    if (!cards) return;
+    void pause(async () => {
+      const fresh = await api.tasteDeck(params, cards.map(c => c.id));
+      setExhausted(fresh.length < 60 || fresh.length + cards.length >= 240);
+      if (!fresh.length) return;
+      setCards([...cards.filter(c => seen.has(c.id)), ...fresh, ...pending]);
+      setFilter("");
+      setPriority("");
+      setReview(false);
+      if (inReview) window.scrollTo(0, 0);
+    });
   }
   function undo() {
+    const last = answers.at(-1);
+    if (!last || busy) return;
+    setPriority(last.id);
+    if (active && cards?.find(c => c.id === last.id)?.slot !== active) setFilter("");
     setAnswers(a => a.slice(0, -1));
     setReview(false);
     setError("");
   }
   function answer(yes: boolean) {
     if (!current || busy) return;
+    setPriority("");
+    if (queue.length === 1) setFilter("");
     setAnswers(a => [...a, { id: current.id, yes }]);
-    if (answers.length + 1 === cards?.length) window.scrollTo(0, 0);
+    if (pending.length === 1) window.scrollTo(0, 0);
   }
   function invite() {
     void pause(async () => {
@@ -213,12 +243,17 @@ function Round({ pair, account, defaults }: { pair: string; account?: string; de
     });
   }
 
-  const settingsLink = <Link to={prefix + "/?s=2"} className="taste-link"><SlidersHorizontal size={15}/>{t("taste.settings")}</Link>;
+  const settingsLink = <Link to={prefix + "/?s=2"} className="taste-link" title={t("taste.settings")} aria-label={t("taste.settings")}><SlidersHorizontal size={15}/>{t("taste.settings")}</Link>;
   const notice = error && <p className="error-inline" role="alert">{error}{" "}
     {!cards && <button className="btn btn-soft btn-sm" onClick={() => setRetry(i => i + 1)}>{t("offline.retry")}</button>}
   </p>;
   const restart = pair ? <a className="btn btn-soft" href={path}>{t("taste.again")}</a> :
-    <button className="taste-link" onClick={nextSet} disabled={busy}><RefreshCw size={15}/>{t("taste.again")}</button>;
+    !exhausted ? <button className="taste-link" onClick={more} disabled={busy}><RefreshCw size={16}/>{t("taste.more")}</button> :
+    inReview && !current ? <button className="taste-link" disabled={busy} onClick={() => {
+      setAnswers([]); setCards(null); setFilter(""); setPriority(""); setReview(false);
+      try { sessionStorage.removeItem(soloKey); } catch { /* без хранилища */ }
+      setRetry(x => x + 1);
+    }}><RefreshCw size={16}/>{t("plan.restart")}</button> : null;
   const invitation = room?.host && !finished && <div className="taste-invite">
     <strong><Users size={18}/>{t("taste.pair")}</strong>
     <p>{t("taste.pairInfo")}</p>
@@ -231,26 +266,34 @@ function Round({ pair, account, defaults }: { pair: string; account?: string; de
   </div>;
 
   const picks = <div className="taste-picks">
-    <h2><Heart size={20} fill="currentColor"/>{t(finished ? "taste.matches" : "taste.liked")} <b>{selected.length}</b></h2>
+    <div className="taste-picks-head">
+      <h2><Heart size={20} fill="currentColor"/>{t(finished ? "taste.matches" : "taste.liked")} <b>{selected.length}</b></h2>
+      {!inReview && !finished && <button className="taste-link" disabled={!answers.length || busy}
+        onClick={() => {setReview(true);window.scrollTo(0,0);}}>
+        {t("taste.review")}<ArrowRight size={17}/>
+      </button>}
+    </div>
     {selected.length > 0 ? <ul>
       {selected.map(c => <li key={c.id}><a href={prefix + "/recipe/" + encodeURIComponent(c.id)} target="_blank" rel="noopener noreferrer">
-        <img src={c.image} alt=""/><span>{c.title}<small>{t("slot." + c.slot)} · {c.timeMin} {t("min")}</small></span>
+        <img src={c.image} alt="" loading="lazy"/><span>{c.title}<small>{t("slot." + c.slot)} · {c.timeMin} {t("min")}</small></span>
       </a></li>)}
     </ul> : <p>{t(finished ? "taste.none" : inReview ? "taste.zero" : "taste.lead")}</p>}
     {inReview && !finished && answers.length > 0 && <button className="taste-link" disabled={busy} onClick={() => current ? setReview(false) : undo()}>
       <RotateCcw size={15}/>{t(current ? "taste.back" : "taste.undo")}</button>}
     {inReview && (!finished || selected.length > 0) && <>
+      {overWeek && <p>{t("taste.limit")}</p>}
       <p>{t(pair ? (finished ? "taste.joint" : "taste.confirmHint") : "taste.slots")}</p>
       {(selected.length > 0 || (pair && !finished)) &&
         <button className="btn btn-primary" onClick={submit} disabled={busy} aria-busy={busy}>
           {t(pair && !finished ? "taste.finish" : "taste.week")}<ArrowRight size={17}/></button>}
     </>}
+    {inReview && exhausted && !current && !pair && cards && cards.length < 240 && <p>{t("taste.exhausted")}</p>}
     {inReview && restart}
   </div>;
   return <main className="taste">
-    <div className="taste-nav"><a className="taste-link" href={prefix + "/"}><ArrowLeft size={16}/>{t("home")}</a>{settingsLink}</div>
     <header>
-      <h1>{t(pair ? "taste.pairTitle" : "taste.title")}</h1>
+      <div className="taste-heading"><a href={prefix + "/"} aria-label={t("home")}><ArrowLeft size={21}/></a>
+        <h1>{t(pair ? "taste.pairTitle" : "taste.title")}</h1></div>
       {!pair && cards && cards.length > 0 && <button className="btn btn-soft btn-sm" disabled={busy} onClick={invite}>
         <Users size={17}/>{t("taste.pair")}</button>}
       {room?.host && !finished && !waiting && <button className="btn btn-soft btn-sm taste-quick-share" onClick={() => void share(true)}>
@@ -260,60 +303,71 @@ function Round({ pair, account, defaults }: { pair: string; account?: string; de
     {manual && room?.host && !waiting && !finished && <input aria-label={t("potluck.copyHint")} autoFocus readOnly onFocus={e => e.currentTarget.select()} value={shareUrl}/>}
     {notice}
     {missing ? <div className="taste-box"><p>{t("taste.missing")}</p>{restart}</div> :
-      !cards ? !error && <div className="boot" role="status"><span className="boot__spin"/></div> :
+      !cards ? !error && <div key="loading" className="boot" role="status"><span className="boot__spin"/></div> :
       !cards.length ? <div className="taste-box"><p>{t("taste.empty")}</p>{settingsLink}</div> :
       waiting ? <div className="taste-box"><Check size={32}/><h2>{t("taste.waiting")}</h2><p>{t("taste.pending")}</p>{invitation}{restart}</div> :
       finished || inReview ? <div className="taste-box">{picks}{invitation}</div> :
-      current && <div className="taste-grid">
-        <div>
-          {room && !room.host && <p className="taste-warning">{t("taste.allergen")}</p>}
-          <SwipeCard key={current.id} card={current} next={cards[answers.length+1]}
-            count={cards.length} index={answers.length} busy={busy} undo={undo} answer={answer} />
-          <div className="taste-foot">
-            <button type="button" className="taste-link" disabled={!answers.length || busy} onClick={() => {setReview(true);window.scrollTo(0,0);}}>
-              {t("taste.review")} · {choice.length} <Heart size={15} fill="currentColor"/><ArrowRight size={16}/>
-            </button>
-            {!pair && !answers.length && restart}
-          </div>
+      current && <div key="deck" className="taste-grid">
+        {room && !room.host && <p className="taste-warning">{t("taste.allergen")}</p>}
+        <div className="taste-tools">
+          {slots.length > 1 && <div className="taste-tabs" role="group" aria-label={t("quiz.slots.aria")}>
+            {["", ...slots].map(slot => <button key={slot} aria-pressed={active === slot}
+              disabled={busy || (!!slot && !pending.some(c => c.slot === slot))}
+              onClick={() => { setPriority(""); setFilter(slot); }}>
+              {t(slot ? "filter.slot." + slot : "catalog.all")}
+            </button>)}
+          </div>}
+          {settingsLink}
         </div>
-        <aside>
-          {invitation}
-          {room?.otherVoted && <p>{t("taste.done")}</p>}
-          {picks}
-          {!pair && <p className="taste-info">{t("taste.settingsHint")}</p>}
-        </aside>
+        <SwipeCard card={current} next={next} count={total} index={total-queue.length}
+          busy={busy} canUndo={answers.length > 0} undo={undo} answer={answer} />
+        {picks}
+        {room?.otherVoted && <p>{t("taste.done")}</p>}
+        {invitation}
+        {!pair && <div className="taste-foot">{restart}<p>{t("taste.settingsHint")}</p></div>}
       </div>}
   </main>;
 }
 
-function SwipeCard({ card, next, count, index, busy, undo, answer }: {
+// Фото следующего блюда уже в DOM под текущим. При смене карточки остаются
+// на месте и сами кнопки, и фокус клавиатуры. Во время жеста React не перерисовывает страницу.
+function SwipeCard({ card, next, count, index, busy, canUndo, undo, answer }: {
   card: TasteCard; next?: TasteCard; count: number; index: number; busy: boolean;
-  undo: () => void; answer: (yes: boolean) => void;
+  canUndo: boolean; undo: () => void; answer: (yes: boolean) => void;
 }) {
   const { t } = useT();
+  const photo = useRef<HTMLDivElement>(null);
   const drag = useRef<{ pointer: number; start: number } | null>(null);
-  const leaving = useRef(false);
-  const timer = useRef<number | undefined>(undefined);
-  const [offset, setOffset] = useState(0);
-  const [moving, setMoving] = useState(false);
-  const [broken, setBroken] = useState(false);
-  useEffect(() => () => window.clearTimeout(timer.current), []);
-  useEffect(() => {
-    if (!next) return;
-    const image = new Image();
-    image.src = next.image;
-  }, [next]);
+  const flight = useRef<Animation | null>(null);
+  const [details, setDetails] = useState(false);
+
+  useEffect(() => () => {
+    flight.current?.cancel();
+    flight.current = null;
+    drag.current = null;
+  }, [card.id]);
+
   function choose(yes: boolean) {
-    if (busy || leaving.current) return;
-    leaving.current = true;
-    setMoving(false);
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) { answer(yes); return; }
-    setOffset(yes ? 560 : -560);
-    timer.current = window.setTimeout(() => answer(yes), 185);
+    const el = photo.current;
+    if (!el || busy || flight.current || details) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches || !el.animate) {
+      answer(yes);
+      return;
+    }
+    const sign = yes ? 1 : -1;
+    const move = el.animate([
+      {transform: getComputedStyle(el).transform},
+      {transform: "translate3d(" + sign * 105 + "%,0,0)"},
+    ], { duration: 205, easing: "cubic-bezier(.33,0,.2,1)", fill: "forwards" });
+    flight.current = move;
+    move.onfinish = () => {
+      if (flight.current === move) answer(yes);
+    };
   }
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.repeat || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.target instanceof HTMLInputElement) return;
+      if (e.repeat || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.target instanceof HTMLInputElement ||
+          e.defaultPrevented || document.querySelector("dialog[open]") || drag.current) return;
       if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
         e.preventDefault();
         choose(e.key === "ArrowRight");
@@ -323,43 +377,72 @@ function SwipeCard({ card, next, count, index, busy, undo, answer }: {
     return () => document.removeEventListener("keydown", onKey);
   });
   function start(e: PointerEvent<HTMLDivElement>) {
-    if (busy || leaving.current || e.button !== 0 || !e.isPrimary) return;
+    if (busy || flight.current || e.button !== 0 || !e.isPrimary || !photo.current) return;
     drag.current = { pointer: e.pointerId, start: e.clientX };
     e.currentTarget.setPointerCapture(e.pointerId);
-    setMoving(true);
+    photo.current.style.transition = "none";
+  }
+  function move(e: PointerEvent<HTMLDivElement>) {
+    if (drag.current?.pointer !== e.pointerId || !photo.current) return;
+    const dx = e.clientX - drag.current.start;
+    const el = photo.current;
+    el.style.transform = "translate3d(" + dx + "px,0,0)";
+    el.dataset.direction = Math.abs(dx) < 20 ? "" : dx > 0 ? "like" : "skip";
   }
   function stop(e: PointerEvent<HTMLDivElement>) {
-    if (drag.current?.pointer !== e.pointerId) return;
+    if (drag.current?.pointer !== e.pointerId || !photo.current) return;
     const dx = e.clientX - drag.current.start;
     drag.current = null;
-    setMoving(false);
-    if (e.type === "pointerup" && Math.abs(dx) >= Math.min(78, e.currentTarget.clientWidth * 0.21)) choose(dx > 0);
-    else setOffset(0);
+    const el = photo.current;
+    if (e.type === "pointerup" && Math.abs(dx) >= Math.min(78, el.clientWidth * .21)) choose(dx > 0);
+    else {
+      el.style.transition = "";
+      el.style.transform = "";
+      el.dataset.direction = "";
+    }
   }
-  const style = { transform: "translate3d(" + offset + "px,0,0) rotate(" + offset / 27 + "deg)", opacity: leaving.current ? 0 : 1 };
   return <section className="taste-swipe" aria-label={t("taste.title")}>
-    <div className="taste-progress"><progress value={index+1} max={count}/><span>{index+1} / {count}</span></div>
-    <div className="taste-stage">
-      <article className={"taste-card" + (moving ? " is-moving" : "")} style={style}>
-        <div className="taste-gesture" onPointerDown={start} onPointerUp={stop} onPointerCancel={stop}
-          onPointerMove={e => { if (drag.current?.pointer === e.pointerId) setOffset(e.clientX - drag.current.start); }}>
-          <div className="taste-photo">
-            {broken ? <span>{card.title}</span> : <img alt={card.title} src={card.image} draggable={false} onError={() => setBroken(true)}/>}
-            <b>{t("slot." + card.slot)}</b>
-            {Math.abs(offset) > 18 && <em className={offset > 0 ? "like" : "pass"}>{t(offset > 0 ? "taste.yes" : "taste.pass")}</em>}
-          </div>
-          <div className="taste-caption" aria-live="polite">
-            <h2>{card.title}</h2>
-            <div><Clock size={15}/>{card.timeMin} {t("min")} <span>·</span> {card.kcal} {t("kcal")} {t("taste.portion")}</div>
+    <article className="taste-card">
+      <div className="taste-stage" onPointerDown={start} onPointerUp={stop} onPointerMove={move}
+        onLostPointerCapture={stop} onPointerCancel={stop}>
+        {[next, card].map(c => c && <div key={c.id} ref={c === card ? photo : undefined}
+          className="taste-photo" aria-hidden={c !== card}>
+          <img alt={c.title} src={c.image} draggable={false} fetchPriority={c === card ? "high" : "auto"}
+            onError={e => { e.currentTarget.hidden = true; }} />
+          {c === card && <>
+            <em aria-hidden="true" className="like"><Heart fill="currentColor"/>{t("taste.yes")}</em>
+            <em aria-hidden="true" className="skip"><X/>{t("taste.pass")}</em>
+          </>}
+        </div>)}
+        <div className="taste-badges">
+          <b>{t("slot." + card.slot)}</b>
+          <span>{index + 1} / {count}</span>
+        </div>
+        <div className="taste-progress"><i style={{transform:"scaleX(" + (index + 1) / count + ")"}} /></div>
+      </div>
+      <div className="taste-panel">
+        <div className="taste-caption" aria-live="polite">
+          <h2 title={card.title} className={card.title.length > 47 ? "long extra" : card.title.length > 33 ? "long" : ""}>{card.title}</h2>
+          <div className="taste-facts">
+            <span><Clock size={17}/>{card.timeMin} {t("min")}</span>
+            <span><Flame size={17}/>{card.kcal} {t("kcal")} {t("taste.portion")}</span>
           </div>
         </div>
-        <details><summary>{t("taste.recipes")} <ChevronDown size={16}/></summary><p>{card.ingredients.join(", ")}</p></details>
-      </article>
-    </div>
-    <div className="taste-vote">
-      <button className="skip" disabled={busy} onClick={() => choose(false)}><X size={21}/>{t("taste.pass")}</button>
-      <button className="undo" aria-label={t("taste.undo")} title={t("taste.undo")} disabled={!index || busy} onClick={undo}><RotateCcw size={20}/></button>
-      <button className="like" disabled={busy} onClick={() => choose(true)}><Heart size={20} fill="currentColor"/>{t("taste.yes")}</button>
-    </div>
+        <button className="taste-ingredients" onClick={() => { if (!flight.current) setDetails(true); }} aria-haspopup="dialog">
+          <span><strong>{t("taste.recipes")}</strong><small>{card.ingredients.join(", ")}</small></span><ChevronRight size={19}/>
+        </button>
+        <div className="taste-vote">
+          <button className="skip" disabled={busy} onClick={() => choose(false)}><X size={20}/>{t("taste.pass")}</button>
+          <button className="undo" aria-label={t("taste.undo")} title={t("taste.undo")} disabled={!canUndo || busy}
+            onClick={() => { if (!flight.current) undo(); }}><RotateCcw size={20}/></button>
+          <button className="like" disabled={busy} onClick={() => choose(true)}><Heart size={20} fill="currentColor"/>{t("taste.yes")}</button>
+        </div>
+      </div>
+    </article>
+    <Sheet open={details} onClose={() => setDetails(false)} title={card.title} closeLabel={t("close")}>
+      <div className="taste-composition"><h2>{card.title}</h2>
+        <ul>{card.ingredients.map((ing,i) => <li key={i}>{ing}</li>)}</ul>
+      </div>
+    </Sheet>
   </section>;
 }

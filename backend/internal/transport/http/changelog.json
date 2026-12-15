@@ -1,5 +1,14 @@
 [
  {
+  "version": "1.38",
+  "date": "2026-12-15",
+  "title": {"ru": "Больше блюд для выбора по фото", "en": "More dishes to choose from"},
+  "items": {
+   "ru": ["В первой подборке теперь до 60 блюд. Начни с домашних рецептов или выбери только завтраки, обеды или ужины. Нажми «Ещё блюда», чтобы продолжить с сохранёнными лайками.", "Кнопки остаются на месте при смене фото. Состав блюда открывается отдельно."],
+   "en": ["Start with up to 60 dishes, including familiar home recipes. Browse by meal and load more dishes without losing your likes.", "The buttons stay in place as you swipe. Open the ingredients separately to see what’s in each dish."]
+  }
+ },
+ {
   "version": "1.37",
   "date": "2026-12-15",
   "title": {"ru": "Меню по лайкам", "en": "Menu by likes"},

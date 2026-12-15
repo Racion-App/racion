@@ -1,5 +1,8 @@
 {
   "taste.title": "Menu by likes",
+  "taste.more": "More dishes",
+  "taste.limit": "For each meal of the day, we’ll pick up to seven of your likes for the week.",
+  "taste.exhausted": "You’ve seen all the dishes that fit your settings.",
   "taste.lead": "Swipe right for dishes you want this week. Swipe left to pass.",
   "taste.hook": "Pick dishes from photos, solo or together.",
   "taste.pair": "Choose together",

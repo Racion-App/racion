@@ -8,7 +8,10 @@ import (
 	"racion/internal/i18n"
 )
 
-const MaxTasteCards = 16
+const (
+	tastePageSize = 60
+	MaxTasteCards = 4 * tastePageSize
+)
 
 // TasteCard — только публичная часть рецепта. Участники могут открыть подборку на разных языках.
 type TasteCard struct {
@@ -44,35 +47,94 @@ func (c *Catalog) TasteCards(ids []string, l i18n.Lang) []TasteCard {
 	return cards
 }
 
-// TasteDeck чередует завтраки, обеды и ужины. В каждом приёме помещается не больше семи блюд.
+// В начале подборки — домашние блюда из каталога. Остальные места оставляем для
+// новых рецептов. Идентификаторы общие для всех языков, фильтры анкеты важнее.
+var tasteHome = map[string]bool{
+	"syrniki": true, "bliny_classic": true, "omelette_cheese": true, "pancakes_kefir": true,
+	"cottage_casserole": true, "scrambled_tomato": true, "rice_porridge": true, "khachapuri_lazy": true,
+	"egg_sandwich": true, "kefir_pancakes_apple": true, "buckwheat_milk": true, "cheese_toast_tomato_basil": true,
+	"borscht": true, "chicken_noodle_soup": true, "macaroni_navy": true, "plov": true,
+	"buckwheat_chicken": true, "beef_goulash": true, "pea_soup": true, "mushroom_soup": true,
+	"dumplings_lunch": true, "pasta_bolognese": true, "pizza_home": true, "stew_potato_pork": true,
+	"chicken_cutlets_mash": true, "baked_chicken_potato": true, "cabbage_rolls_classic": true,
+	"beef_stroganoff": true, "cod_baked_potato": true, "caesar_chicken": true, "hake_fried_mash": true,
+	"turkey_meatballs": true, "lasagna_home": true, "zucchini_fritters": true, "burger_home": true,
+	"fish_batter": true, "chicken_lavash_wraps": true, "chicken_legs_bbq_oven": true,
+}
+
+func tasteRank(r Recipe, p Params) int {
+	if slices.Contains(p.Meh, r.ID) {
+		return 0
+	}
+	if slices.Contains(p.Favorites, r.ID) || slices.Contains(p.Liked, r.ID) {
+		return 5
+	}
+	if tasteHome[r.ID] {
+		return 4
+	}
+	if slices.Contains(r.Tags, "offal") || slices.Contains(r.Tags, "premium") || slices.Contains(r.Tags, "raw") || r.TimeMin > 60 {
+		return 1
+	}
+	if r.TimeMin <= 35 && len(r.Ingredients) <= 9 {
+		return 3
+	}
+	return 2
+}
+
+// За один запрос отдаём до 60 фото-карточек. Лимит в семь приёмов одного типа
+// относится к готовой неделе, а не к выбору. Увиденные блюда не повторяем.
 func (c *Catalog) TasteDeck(p Params, previous []string) []TasteCard {
 	p = c.Normalize(p)
 	e := c.effective(p)
 	portions := slotPortions(p)
-	pools := map[string][]string{}
-	seen := map[string][]string{}
+	pools := map[string][]Recipe{}
+	seen := map[string]bool{}
+	for _, id := range previous {
+		seen[id] = true
+	}
+	ranks := map[string]int{}
 	for _, r := range c.Recipes {
-		if !tasteRecipe(r) || !slices.Contains(p.Slots, r.Slot) || portions[r.Slot] <= 0 || !c.allowed(r, e) {
+		if seen[r.ID] || portions[r.Slot] <= 0 || !slices.Contains(p.Slots, r.Slot) || !tasteRecipe(r) || !c.allowed(r, e) {
 			continue
 		}
-		if slices.Contains(previous, r.ID) {
-			seen[r.Slot] = append(seen[r.Slot], r.ID)
-		} else {
-			pools[r.Slot] = append(pools[r.Slot], r.ID)
-		}
+		ranks[r.ID] = tasteRank(r, p)
+		pools[r.Slot] = append(pools[r.Slot], r)
 	}
-	for _, slot := range p.Slots {
-		ids := pools[slot]
-		rand.Shuffle(len(ids), func(i, j int) { ids[i], ids[j] = ids[j], ids[i] })
-		// При повторном запросе показываем уже виденные карточки только если выбор совсем мал.
-		pools[slot] = append(ids, seen[slot]...)
+	for _, pool := range pools {
+		rand.Shuffle(len(pool), func(i, j int) { pool[i], pool[j] = pool[j], pool[i] })
+		slices.SortStableFunc(pool, func(a, b Recipe) int { return ranks[b.ID] - ranks[a.ID] })
 	}
+	// Чередуем приёмы пищи и основные продукты. Если маленькая группа
+	// закончилась, продолжаем показывать доступные блюда из остальных.
+	limit := min(tastePageSize, MaxTasteCards-len(previous))
 	var ids []string
-	for i := 0; i < min(7, MaxTasteCards/len(p.Slots)); i++ {
-		for _, s := range p.Slots {
-			if i < len(pools[s]) {
-				ids = append(ids, pools[s][i])
+	var recent []string
+	for len(ids) < limit {
+		before := len(ids)
+		for _, slot := range p.Slots {
+			pool := pools[slot]
+			if len(pool) == 0 || len(ids) >= limit {
+				continue
 			}
+			best := 0
+			for i, r := range pool {
+				if ranks[r.ID] < ranks[pool[0].ID] {
+					break
+				}
+				if !slices.Contains(recent, mainIngredient(r)) {
+					best = i
+					break
+				}
+			}
+			ids = append(ids, pool[best].ID)
+			recent = append(recent, mainIngredient(pool[best]))
+			if len(recent) > 5 {
+				recent = recent[1:]
+			}
+			pools[slot] = slices.Delete(pool, best, best+1)
+		}
+		if before == len(ids) {
+			break
 		}
 	}
 	return c.TasteCards(ids, i18n.Lang(p.Lang))
