@@ -1,3 +1,4 @@
+import { Select } from "../components/Select";
 import { useCallback, useState } from "react";
 import { ArrowDown, ArrowUp, Check, ChevronLeft, ChevronRight, CirclePlay, Clock3, CalendarDays, Heart, Goal, ListPlus, LockKeyhole, Pencil, Play, Plus, Trash2, X } from "lucide-react";
 import { Sheet } from "../components/Sheet";
@@ -63,14 +64,15 @@ function RoutineForm({ initial, save, cancel }: { initial: Routine; save: (r: Ro
   }}>
     <div className="fit-row"><h2>{t("work.builder")}</h2><button className="fit-icon plain" aria-label={t("fit.close")} type="button" onClick={cancel}><X size={21}/></button></div>
     <label>{t("work.name")}<input value={routine.name ?? ""} maxLength={56} onChange={e => patch({ name: e.target.value })} required /></label>
-    <label>{t("fit.kind")}<select value={routine.activity} onChange={e => patch({ activity: e.target.value as Routine["activity"] })}>
-      {["gym", "walk", "other"].map(a => <option value={a} key={a}>{t("fit." + a)}</option>)}
-    </select></label>
+    <label>{t("fit.kind")}<Select aria-label={t("fit.kind")} value={routine.activity}
+      onChange={activity => patch({ activity: activity as Routine["activity"] })}
+      options={["gym", "walk", "other"].map(a => ({ value: a, label: t("fit." + a) }))}/></label>
     <div className="work-config">
       {(["rounds", "work", "rest"] as const).map(key => <label key={key}>{t("work.input." + key)}
-        <select value={routine[key]} onChange={e => patch({ [key]: Number(e.target.value) })}>
-          {(key === "rounds" ? [1,2,3,4,5] : key === "work" ? [10,15,20,25,30,35,40,45,50,60,90,120] : [0,10,15,20,25,30,35,40,45,60,90]).map(n => <option key={n}>{n}</option>)}
-        </select>
+        <Select className="apple-select--compact" aria-label={t("work.input." + key)} value={String(routine[key])} searchable={false}
+          onChange={v => patch({ [key]: Number(v) })}
+          options={(key === "rounds" ? [1,2,3,4,5] : key === "work" ? [10,15,20,25,30,35,40,45,50,60,90,120] : [0,10,15,20,25,30,35,40,45,60,90])
+            .map(n => ({ value: String(n), label: String(n) }))}/>
       </label>)}
     </div>
     <label className="work-check"><input type="checkbox" checked={routine.warm} onChange={e => patch({ warm: e.target.checked })}/>{t("work.warmBoth")}</label>
@@ -82,9 +84,8 @@ function RoutineForm({ initial, save, cancel }: { initial: Routine; save: (r: Ro
       <button type="button" aria-label={t("work.remove")} onClick={() => shift(i,0)}><X size={19}/></button>
     </div>)}
     <div className="fit-row">
-      <select aria-label={t("work.add")} value={move} onChange={e => pick(e.target.value as Move)}>
-        {moves.filter(m => m !== "rest").map(m => <option key={m} value={m}>{t("move." + m)}</option>)}
-      </select>
+      <Select aria-label={t("work.add")} value={move} onChange={v => pick(v as Move)}
+        options={moves.filter(m => m !== "rest").map(m => ({ value: m, label: t("move." + m) }))}/>
       <button className="fit-icon" type="button" aria-label={t("work.add")} disabled={routine.moves.length >= 12} onClick={() => patch({ moves: [...routine.moves,move] })}><Plus size={22}/></button>
     </div>
     <p>{t("cue." + move)}</p>
@@ -114,9 +115,8 @@ function Week({ get, date, change, goal, onGoal }: Pick<Props, "get" | "date" | 
     <div className="work-goal">
       <div><small>{t("work.activeDays")}</small><strong>{count} {goal ? "/ " + goal : ""} · {clock(Math.round(days.reduce((n,x) => n+x,0)*60))}</strong></div>
       <label><Goal size={17}/>{t("work.goal")}
-        <select aria-label={t("work.goal")} value={goal} onChange={e => onGoal(Number(e.target.value))}>
-          {Array.from({ length: 8 },(_,i) => <option key={i} value={i}>{i || "—"}</option>)}
-        </select>
+        <Select className="apple-select--compact" aria-label={t("work.goal")} value={String(goal)} onChange={v => onGoal(Number(v))} searchable={false}
+          options={Array.from({ length: 8 },(_,i) => ({ value: String(i), label: i ? String(i) : "—" }))}/>
       </label>
     </div>
     {goal > 0 && <progress aria-label={t("work.goal")} max={goal} value={Math.min(count,goal)} />}

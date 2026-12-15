@@ -1,5 +1,14 @@
 [
  {
+  "version": "1.42",
+  "date": "2026-12-15",
+  "title": {"ru": "Выбор упражнений и инвентаря", "en": "Picking exercises and equipment"},
+  "items": {
+   "ru": ["В «Фитнесе» списки теперь выглядят так же, как в остальных разделах. В конструкторе тренировки можно найти упражнение по названию. Для выбора с клавиатуры используй стрелки и Enter."],
+   "en": ["Fitness now uses the same menus as the rest of the site. Search for an exercise by name in the workout builder or use the arrow keys and Enter to make a selection."]
+  }
+ },
+ {
   "version": "1.41",
   "date": "2026-12-15",
   "title": {"ru": "Фитнес с программами и показом упражнений в 3D", "en": "Fitness programs and 3D exercise demos"},

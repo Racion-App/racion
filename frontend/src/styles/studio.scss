@@ -24,13 +24,14 @@
     background:var(--wash); border-radius:16px; padding:12px 17px; svg:last-child { margin-left:auto; } }
   .studio-search, .studio-date, .studio-booked, .studio-intro, .studio-week h3 { display:flex; align-items:center; gap:12px; }
   .studio-booked, .studio-date { justify-content:space-between; }
-  .studio-search input, .studio-date input, .studio-search select {
+  .studio-search input, .studio-date input {
     background:var(--paper); color:var(--ink); font:inherit; border:1px solid var(--line); padding:9px;
     height:43px; border-radius:12px; min-width:0;
   }
   .studio-search input { flex:1; }
-  .studio-search select { max-width:48%; }
-  .work-library .studio-search { margin-top:10px; gap:8px; input,select { font-size:14px; } }
+  .studio-search .apple-select { width:auto; flex:0 1 199px; }
+  .studio-search .apple-select__trigger { min-height:43px; border-radius:12px; padding:8px 12px; }
+  .work-library .studio-search { margin-top:10px; gap:8px; input, .apple-select__trigger { font-size:14px; } }
   .work-library > .fit-btn { margin-top:12px; }
   .studio-stack, .studio-columns, .studio-courses, .studio-moves { display:grid; gap:16px; min-width:0; }
   .studio-stack { grid-template-columns:minmax(0,1fr); align-content:start; }
@@ -87,13 +88,13 @@
     .studio-moves { grid-template-columns:repeat(2,minmax(0,1fr)); }
     .studio-option { padding:10px; gap:11px; strong { font-size:19px; } small { font-size:12px; } }
     .studio-search { gap:6px; }
-    .studio-search select { font-size:13px; }
+    .studio-search .apple-select { flex:1 0 100%; }
     .studio-search input { width:100%; }
     .work-feature h2 { font-size:clamp(21px,5vw,25px); }
     .work-feature .coach { right:1%; > div { right:21%; bottom:3px; } button { height:30px; min-height:30px; width:30px; } }
     .work-feature > div:not(.coach) { max-width:60%; }
     .work-feature > div:not(.coach) button { font-size:12px; padding:8px; gap:5px; }
-    .work-library .studio-search { input, select { font-size:16px; max-width:100%; flex:1 0 100%; } }
+    .work-library .studio-search { input, .apple-select__trigger { font-size:16px; } }
     .work-stage { .coach, .studio-preview { height:min(25svh,215px); } .coach { width:min(25svh,215px); } h2 { font-size:20px; } }
     .studio-stack .fit-row:has(> h2) { flex-wrap:wrap; gap:4px; }
     .studio-stack .work-line { gap:8px; padding:10px; b { font-size:16px; } span { font-size:12px; } }

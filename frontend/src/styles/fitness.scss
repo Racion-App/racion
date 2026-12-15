@@ -8,9 +8,9 @@
   --wash: color-mix(in srgb, var(--ds-blue) 10%, var(--paper));
   flex: 1; min-width: 0; padding: 18px 0 42px; color: var(--ink); overflow-anchor: none;
   font-size: 15px; line-height: 1.4; font-variant-numeric: tabular-nums; overflow-wrap: anywhere;
-  button { background: none; padding: 0; border: 0; color: inherit; cursor: pointer; font: inherit; }
+  button:where(:not(.apple-select__trigger)) { background: none; padding: 0; border: 0; color: inherit; cursor: pointer; font: inherit; }
   button:disabled { opacity: .5; cursor: default; }
-  button:focus-visible, a:focus-visible { outline: 3px solid var(--ds-blue); outline-offset: 2px; }
+  button:where(:not(.apple-select__trigger)):focus-visible, a:focus-visible { outline: 3px solid var(--ds-blue); outline-offset: 2px; }
   a { color: var(--accent); }
   p, small { margin: 0; color: var(--muted); line-height: 1.42; font-size: 14px; }
   small { font-size: 13px; display: block; }
@@ -86,8 +86,8 @@
   .fit-dialog { padding-top: 9px;
     h2 { margin: 0 36px 6px 0; }
     h3 { font-size: 18px; margin-bottom: 4px; }
-    input, select { font: inherit; font-size: 16px; color: var(--ink); background: var(--paper); border: 1px solid var(--line); min-height: 46px; border-radius: 12px; width: 100%; padding: 9px 12px; min-width: 0; }
-    label { display: grid; gap: 6px; font-weight: 560; font-size: 14px; }
+    input { font: inherit; font-size: 16px; color: var(--ink); background: var(--paper); border: 1px solid var(--line); min-height: 46px; border-radius: 12px; width: 100%; padding: 9px 12px; min-width: 0; }
+    label { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; font-weight: 560; font-size: 14px; }
   }
   .fit-form, .fit-game { display: grid; gap: 14px; margin-top: 16px; }
   .fit-search { height: min(53dvh, 500px); overflow: auto; overscroll-behavior: contain; img { border-radius: 12px; object-fit: cover; } p { margin-top: 15px; } input { position: sticky; top: 0; } }

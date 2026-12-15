@@ -1,3 +1,4 @@
+import { SuggestInput } from "./SuggestInput";
 import { useEffect, useState, type FormEvent } from "react";
 import { ExternalLink, Plus, Trash2 } from "lucide-react";
 import { api, ApiError } from "../lib/api";
@@ -97,13 +98,15 @@ function OfferForm({ initial, onSaved, onCancel }: { initial: Offer | null; onSa
   const regionName = (code: string) => regions.find((r) => r.code === code)?.name ?? code;
   const q = regionQ.trim().toLowerCase();
   const hits = q ? regions.filter((r) => r.kind !== "rf" && !o.regions.includes(r.code) && r.name.toLowerCase().includes(q)).slice(0, 8) : [];
+  const [matchText, setMatchText] = useState(() => (o.match ?? []).join(", "));
   const matchOptions = [...(meta?.equipment ?? []), ...(meta?.ingredients ?? [])];
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
     setSaving(true);
     try {
-      onSaved(await api.adminSaveOffer(o));
+      const match = matchText.split(",").map(s => s.trim()).filter(Boolean);
+      onSaved(await api.adminSaveOffer({ ...o, match }));
     } catch (err) {
       setError(err instanceof ApiError ? err.message : String(err));
     } finally {
@@ -186,8 +189,9 @@ function OfferForm({ initial, onSaved, onCancel }: { initial: Offer | null; onSa
       {o.place === "recipe" && (
         <label className="auth__field">
           <span>{t("admin.offers.match")}</span>
-          <input className="form-control" value={o.match.join(", ")} onChange={(e) => set({ match: e.target.value.split(",").map((s) => s.trim()).filter(Boolean) })} placeholder="blender, airfryer, salmon" list="offer-match" />
-          <datalist id="offer-match">{matchOptions.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</datalist>
+          <SuggestInput label={t("admin.offers.match")} value={matchText} onChange={setMatchText} multiple
+            placeholder="blender, airfryer, salmon"
+            options={matchOptions.map(x => ({ value: x.id, label: x.label, sub: x.id }))}/>
           <span className="quiz__hint">{t("admin.offers.match.hint")}</span>
         </label>
       )}

@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "prebuild": "node scripts/check-selects.mjs",
     "build": "tsc -b && vite build && node scripts/home-pages.mjs",
     "preview": "vite preview",
     "typecheck": "tsc -b"
