@@ -85,6 +85,23 @@
 
 {{define "foot"}}
 </main>
+<nav class="social-channels" aria-labelledby="social-channels-title">
+  <div class="social-channels__body">
+    <img class="social-channels__cast" src="/racion-show.webp" alt="" loading="lazy" decoding="async">
+    <div class="social-channels__intro">
+      <h2 id="social-channels-title">{{t .L "community.title"}}</h2>
+      <p>{{t .L "community.text"}}</p>
+    </div>
+    <div class="social-channels__links">
+      <a href="https://vk.ru/racionapp" target="_blank" rel="noopener noreferrer" data-channel="vk"><svg width="24" height="24" aria-hidden="true"><use href="/icons/channels.svg#vk"/></svg>{{if eq .L "ru"}}ВКонтакте{{else}}VK{{end}}</a>
+      <a href="https://t.me/racionapp" target="_blank" rel="noopener noreferrer" data-channel="telegram"><svg width="24" height="24" aria-hidden="true"><use href="/icons/channels.svg#telegram"/></svg>Telegram</a>
+      <a href="https://www.youtube.com/@racionapp" target="_blank" rel="noopener noreferrer" data-channel="youtube"><svg width="24" height="24" aria-hidden="true"><use href="/icons/channels.svg#youtube"/></svg>YouTube</a>
+      <a href="https://dzen.ru/racion" target="_blank" rel="noopener noreferrer" data-channel="dzen"><svg width="24" height="24" aria-hidden="true"><use href="/icons/channels.svg#dzen"/></svg>{{if eq .L "ru"}}Дзен{{else}}Dzen{{end}}</a>
+      <a href="https://ok.ru/group/70000062166598" target="_blank" rel="noopener noreferrer" data-channel="ok"><svg width="24" height="24" aria-hidden="true"><use href="/icons/channels.svg#ok"/></svg>OK</a>
+      <a href="https://www.instagram.com/racionappru/" target="_blank" rel="noopener noreferrer" data-channel="instagram"><svg width="24" height="24" aria-hidden="true"><use href="/icons/channels.svg#instagram"/></svg>Instagram</a>
+    </div>
+  </div>
+</nav>
 <footer class="sitefoot">
   <div class="sitefoot__top">
     <a class="sitefoot__brand" href="/"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M14 8H8"/><path d="M16 12H8"/><path d="M13 16H8"/></svg>{{t .L "page.brand"}}</a>

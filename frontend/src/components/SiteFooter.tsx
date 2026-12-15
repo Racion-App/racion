@@ -2,12 +2,22 @@ import { useEffect, useState } from "react";
 import { ReceiptText } from "lucide-react";
 import { Link } from "react-router-dom";
 import { LangButton } from "./LangDialog";
+import { SocialChannels } from "./SocialChannels";
 import { useT } from "../i18n";
 import { api } from "../lib/api";
 
 // Подвал сайта: тот же, что у серверных страниц (layout.html «foot»), чтобы ссылки на каталог,
 // кабинет и юридические страницы были на каждом экране приложения.
-export function SiteFooter() {
+export function SiteFooter({ showSocialChannels = true }: { showSocialChannels?: boolean }) {
+  return (
+    <>
+      {showSocialChannels && <SocialChannels placement="footer" />}
+      <FooterNav />
+    </>
+  );
+}
+
+function FooterNav() {
   const { t, lang } = useT();
   const p = lang === "ru" ? "" : `/${lang}`;
   const [featured, setFeatured] = useState<{ slug: string; name: string }[]>([]);

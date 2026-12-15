@@ -170,6 +170,14 @@
     });
   }
 })();
+// Та же цель, что в SocialChannels.tsx. Переход на площадку не означает подписку.
+document.querySelectorAll(".social-channels [data-channel]").forEach(function(link){
+  link.addEventListener("click", function(){
+    if (window.ym && document.cookie.indexOf("racion_analytics=0") < 0) {
+      window.ym(112818312, "reachGoal", "social_open", {platform: link.dataset.channel, placement: "footer"});
+    }
+  });
+});
 // Метрика подключена inline в layout.html; живой каталог меняет адрес через pushState — сообщаем о просмотре
 (function(){
   if(!window.ym)return;var id=112818312;
