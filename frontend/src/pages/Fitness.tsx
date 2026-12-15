@@ -1,0 +1,384 @@
+import { useEffect, useState, type FormEvent } from "react";
+import { ArrowRight, Check, ChevronLeft, ChevronRight, Clock3, Dumbbell, Footprints, Link2, LockKeyhole, Pencil, Plus, RefreshCw, ShoppingBasket, Timer, Trophy, Utensils } from "lucide-react";
+import { Sheet } from "../components/Sheet";
+import { SiteFooter } from "../components/SiteFooter";
+import { TopBar } from "../components/TopBar";
+import { langCountry, useT } from "../i18n";
+import { api } from "../lib/api";
+import { track } from "../lib/analytics";
+import { activities, dayKey, fields, foodFrom, loadDay, nextDish, rounds, shiftDay, totals, weekOf, type Day, type Entry, type Food } from "../lib/fitness";
+import { readTable, TABLE_MAX, writeTable } from "../lib/table";
+import type { Recipe } from "../lib/types";
+import { useAuth } from "../lib/auth";
+import "../styles/fitness.scss";
+
+type Panel = { page: "game" } | { page: "food"; food?: Food; id?: string } |
+  { page: "sport"; activity?: string; minutes?: number; id?: string };
+
+const prefix = (lang: string) => lang === "ru" ? "" : "/" + lang;
+const round = (v: number) => Math.round(v).toLocaleString();
+const portionText = (n: number, lang: string) => n.toLocaleString(lang, { maximumFractionDigits: 2 });
+
+function useDishes(ids: string[]) {
+  const { lang } = useT();
+  const [attempt, retry] = useState(0);
+  const [dishes, set] = useState<Record<string, Recipe | null>>({});
+  const names = ids.join(",");
+  useEffect(() => {
+    let active = true;
+    set({});
+    for (const id of names.split(",")) {
+      api.recipe(id, langCountry(lang)).catch(() => null).then(dish => {
+        if (active) set(old => ({ ...old, [id]: dish }));
+      });
+    }
+    return () => { active = false; };
+  }, [names, lang, attempt]);
+  return { dishes, retry: () => retry(x => x + 1) };
+}
+
+function Menu({ ids, swap, log }: { ids: string[]; swap: (i: number) => void; log: (food: Food) => void }) {
+  const { t, lang } = useT();
+  const [error, fail] = useState("");
+  const go = () => {
+    const table = readTable();
+    const add = ids.filter(id => !table.some(x => x.id === id)).map(id => ({ id, servings: 1 }));
+    if (add.length + table.length > TABLE_MAX) return fail("fit.full");
+    writeTable([...table, ...add]);
+    const saved = readTable();
+    if (!ids.every(id => saved.some(x => x.id === id))) return fail("fit.failed");
+    track("fitness_table");
+    location.assign(prefix(lang) + "/table");
+  };
+  return <section className="fit-card fit-menu">
+    <h2>{t("fit.menu")}</h2>
+    <p>{t("fit.perHint")}</p>
+    {ids.map((id, i) => <Dish key={id} id={id} swap={() => swap(i)} log={log} />)}
+    {error && <p role="alert">{t(error)} <a href={prefix(lang) + "/table"}>{t("fit.table")}</a></p>}
+    <button className="fit-btn outline" onClick={go}><ShoppingBasket size={19}/>{t("fit.cart")}</button>
+  </section>;
+}
+
+function Dish({ id, swap, log }: { id: string; swap: () => void; log: (food: Food) => void }) {
+  const { t, lang } = useT();
+  const { dishes, retry } = useDishes([id]);
+  const d = dishes[id];
+  return <div className="fit-dish">
+    {d ? <a href={prefix(lang) + "/recipe/" + id}>
+      <img width="88" height="88" src={d.image} alt="" />
+      <span><small>{t("slot." + d.slot)} · {d.timeMin} {t("fit.min")}</small>
+        <strong>{d.title}</strong>
+        <small>{round(d.kcal)} {t("kcal")} · {t("fit.protein")} {round(d.protein)} {t("fit.g")}</small>
+      </span>
+    </a> : <div className="fit-loading">{d === null ? <button onClick={retry}>{t("fit.retry")}</button> : t("fit.loading")}</div>}
+    <div>
+      <button className="fit-icon" disabled={!d} onClick={() => log(foodFrom(d!))} aria-label={t("fit.record") + " • " + (d?.title ?? "")} title={t("fit.record")}><Plus size={21}/></button>
+      <button className="fit-icon plain" aria-label={t("fit.swap") + " • " + (d?.title ?? "")} onClick={swap} title={t("fit.swap")}><RefreshCw size={17}/></button>
+    </div>
+  </div>;
+}
+
+function Search({ choose }: { choose: (food: Food) => void }) {
+  const { t, lang } = useT();
+  const [q, query] = useState("");
+  const [results, set] = useState<Awaited<ReturnType<typeof api.searchDishes>>["items"]>();
+  const [error, fail] = useState(false);
+  const [busy, wait] = useState(false);
+  const [attempt, retry] = useState(0);
+  useEffect(() => {
+    const controller = new AbortController();
+    fail(false);
+    set(undefined);
+    const id = setTimeout(() => {
+      api.searchDishes(q.trim(), langCountry(lang), controller.signal)
+        .then(res => { if (!controller.signal.aborted) set(res.items ?? []); })
+        .catch(() => { if (!controller.signal.aborted) fail(true); });
+    }, 260);
+    return () => { clearTimeout(id); controller.abort(); };
+  }, [q, lang, attempt]);
+  async function pick(id: string) {
+    wait(true);
+    try { choose(foodFrom(await api.recipe(id, langCountry(lang)))); }
+    catch { fail(true); }
+    finally { wait(false); }
+  }
+  return <div className="fit-search">
+    <input type="search" maxLength={80} aria-label={t("fit.search")} placeholder={t("fit.query")} value={q} onChange={e => query(e.target.value)} />
+    {error ? <p role="alert">{t("fit.error")} <button type="button" onClick={() => retry(x => x + 1)}>{t("fit.retry")}</button></p>
+      : !results || busy ? <p role="status">{t("fit.loading")}</p>
+      : !results.length ? <p>{t("fit.nothing")}</p>
+      : results.map(r => <button key={r.ID} type="button" onClick={() => pick(r.ID)}>
+        <img src={r.Image} alt="" width="50" height="50" loading="lazy" />
+        <span>{r.Title}<small>{round(r.Kcal)} {t("kcal")} · {t("fit.per")}</small></span><ChevronRight size={17}/>
+      </button>)}
+  </div>;
+}
+
+function Stopwatch({ useTime }: { useTime: (n: number) => void }) {
+  const { t } = useT();
+  const [start, set] = useState(0);
+  const [elapsed, tick] = useState(0);
+  useEffect(() => {
+    if (!start) return;
+    const id = setInterval(() => tick(Math.max(0, Date.now() - start)), 250);
+    return () => clearInterval(id);
+  }, [start]);
+  return <div className="fit-watch">
+    <strong><Timer size={19}/> {t("fit.timer")} · {String(Math.floor(elapsed / 60000)).padStart(2, "0")}:{String(Math.floor(elapsed / 1000) % 60).padStart(2, "0")}</strong>
+    <div><button type="button" onClick={() => set(start ? 0 : Date.now() - elapsed)}>{t(start ? "fit.stop" : "fit.start")}</button>
+      <button type="button" onClick={() => { set(0); tick(0); }}>{t("fit.reset")}</button>
+      <button type="button" disabled={elapsed < 1000} onClick={() => { set(0); useTime(Math.max(1, Math.round(elapsed / 60000))); }}>{t("fit.useTime")}</button>
+    </div>
+  </div>;
+}
+
+function Editor({ panel, save, remove }: { panel: Exclude<Panel, { page: "game" }>; save: (entry: Entry) => void; remove: (id: string) => void }) {
+  const { t } = useT();
+  const [food, pick] = useState(panel.page === "food" ? panel.food : undefined);
+  const [mode, source] = useState(food ? "manual" : "search");
+  const [portions, setPortions] = useState(String(food?.portions ?? 1));
+  const [minutes, setMinutes] = useState(String(panel.page === "sport" ? panel.minutes ?? 30 : 30));
+  const [sport, select] = useState(panel.page === "sport" ? panel.activity ?? "walk" : "walk");
+  const recipe = food?.recipeId ? food : undefined;
+  const isSport = panel.page === "sport";
+  const searching = !isSport && !food && mode === "search";
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (searching) return;
+    const data = new FormData(event.currentTarget);
+    const id = panel.id ?? crypto.randomUUID?.() ?? Date.now().toString(36) + Math.random().toString(36).slice(2);
+    if (isSport) return save({ type: "sport", id, activity: sport, minutes: Number(minutes) });
+    const details = recipe ?? {
+      title: String(data.get("title")).trim(), kcal: Number(data.get("kcal")), protein: Number(data.get("protein")),
+      fat: Number(data.get("fat")), carb: Number(data.get("carb")),
+    };
+    save({ type: "food", id, food: { ...details, portions: Number(portions) } });
+  };
+  return <form className="fit-form" onSubmit={submit}>
+    {isSport ? <>
+      <label>{t("fit.kind")}<select value={sport} onChange={e => select(e.target.value)}>
+        {activities.map(k => <option key={k} value={k}>{t("fit." + k)}</option>)}
+      </select></label>
+      <label>{t("fit.duration")}<input type="number" inputMode="numeric" min="1" max="1440" required value={minutes} onChange={e => setMinutes(e.target.value)}/></label>
+      <div className="fit-choices">{[15, 30, 45, 60].map(n => <button type="button" key={n} aria-pressed={Number(minutes) === n} onClick={() => setMinutes(String(n))}>{n} {t("fit.min")}</button>)}</div>
+      <Stopwatch useTime={n => setMinutes(String(n))} />
+    </> : <>
+      {!food && <div className="fit-choices">{["search", "manual"].map(k => <button type="button" key={k} aria-pressed={k === mode} onClick={() => source(k)}>{t("fit." + k)}</button>)}</div>}
+      {searching ? <Search choose={pick}/> : <>
+        {recipe ? <div><h3>{recipe.title}</h3>
+          <p>{t("fit.per")} · {round(recipe.kcal)} {t("kcal")}</p></div> : <>
+          <label>{t("fit.dish")}<input name="title" defaultValue={food?.title} maxLength={90} required pattern=".*\S.*"/></label>
+          <div><strong>{t("fit.nutrition")}</strong><p>{t("fit.grams")}</p></div>
+          <div className="fit-numbers">{fields.map(k => <label key={k}>{t("fit." + k)}
+            <input name={k} type="number" inputMode="decimal" min="0" max="99999" step="any" defaultValue={food?.[k]} required />
+          </label>)}</div>
+        </>}
+        <label>{t("fit.portions")}<input type="number" inputMode="decimal" min=".01" max="50" step=".01" value={portions} onChange={e => setPortions(e.target.value)} required/></label>
+        <div className="fit-choices">{[0.5, 1, 1.5, 2].map((n, i) => <button type="button" key={n} aria-pressed={Number(portions) === n} onClick={() => setPortions(String(n))}>{["½","1","1½","2"][i]}</button>)}</div>
+        {recipe && <div className="fit-calc"><strong>{t("fit.total")} · {round(recipe.kcal * Number(portions))} {t("kcal")}</strong>
+          <p>{fields.slice(1).map(k => t("fit." + k) + " " + round(recipe[k] * Number(portions)) + " " + t("fit.g")).join(" · ")}</p></div>}
+      </>}
+    </>}
+    {!searching && <button className="fit-btn" type="submit"><Check size={18}/>{t("fit.save")}</button>}
+    {panel.id && <button className="fit-delete" type="button" onClick={() => remove(panel.id!)}>{t("fit.remove")}</button>}
+  </form>;
+}
+
+function Game({ log }: { log: (food: Food) => void }) {
+  const { t, lang } = useT();
+  const [index, set] = useState(0);
+  const [guess, choose] = useState("");
+  const [shared, share] = useState("");
+  const ids = rounds[index];
+  const { dishes, retry } = useDishes(ids);
+  const [a, b] = ids.map(id => dishes[id]);
+  const answer = a && b && (a.protein >= b.protein ? a : b);
+  const copy = async () => {
+    const link = location.origin + prefix(lang) + "/fitness?game=1";
+    try { await navigator.clipboard.writeText(link); share(t("fit.copied")); }
+    catch { share(link); }
+  };
+  return <div className="fit-game">
+    <p>{t("fit.round")} {index + 1} / {rounds.length} · {t("fit.choose")}</p>
+    {a === null || b === null ? <button className="fit-btn" onClick={retry}>{t("fit.retry")}</button> :
+      !answer ? <p>{t("fit.loading")}</p> : <>
+        <div className="fit-pair">
+          {[a, b].map(d => d && <button key={d.id} disabled={!!guess} className={guess && answer === d ? "winner" : ""}
+            onClick={() => { choose(d.id); track("fitness_answer"); }}>
+            <img src={d.image} alt="" /><span>{d.title}</span>
+            {guess && <strong>{answer === d && <Check size={18}/>} {round(d.protein)} {t("fit.g")}</strong>}
+          </button>)}
+        </div>
+        {guess && <>
+          <strong role="status">{t(guess === answer.id ? "fit.correct" : "fit.miss")}</strong>
+          <button className="fit-btn" onClick={() => { choose(""); set((index + 1) % rounds.length); }}>{t("fit.again")}<ArrowRight size={18}/></button>
+          <button className="fit-btn outline" onClick={() => log(foodFrom(answer))}>{t("fit.record")} · {answer.title}</button>
+        </>}
+        <button className="fit-copy" onClick={copy}><Link2 size={17}/>{t("fit.share")}</button>
+        {shared && <small role="status">{shared}</small>}
+      </>}
+  </div>;
+}
+
+function Diary({ account }: { account: string }) {
+  const { t, lang } = useT();
+  const [date, select] = useState(() => new Date());
+  const [today, now] = useState(() => dayKey(new Date()));
+  const [panel, show] = useState<Panel | null>(() => new URLSearchParams(location.search).get("game") === "1" ? { page: "game" } : null);
+  const [notice, notify] = useState("");
+  const [removed, undo] = useState<Entry | null>(null);
+  const [unsaved, warn] = useState(false);
+  const [cache, refresh] = useState<Record<string, Day>>({});
+  const prefixKey = "racion.fitness.v1." + account + ".";
+  const keyOf = (d: Date) => prefixKey + dayKey(d);
+  const get = (d: Date) => cache[keyOf(d)] ?? loadDay(keyOf(d), d);
+  const key = keyOf(date);
+  const day = get(date);
+  const week = weekOf(date);
+  const days = week.map(d => totals(get(d).entries));
+  const sum = totals(day.entries);
+  const heading = panel?.page === "game" ? "fit.game" : panel?.id ? "fit.edit" : panel?.page === "sport" ? "fit.addSport" : "fit.addFood";
+
+  useEffect(() => {
+    const query = new URLSearchParams(location.search);
+    const origin = query.get("utm_source");
+    const source = origin === "vk" || origin === "ok" ? origin : "other";
+    track("fitness_open", { source, game: query.get("game") === "1" });
+  }, []);
+  useEffect(() => {
+    const check = () => {
+      const current = new Date();
+      if (dayKey(current) === today) return;
+      if (!panel && dayKey(date) === today) select(current);
+      now(dayKey(current));
+    };
+    const timer = setInterval(check, 30000);
+    const sync = (e: StorageEvent) => {
+      if (!e.key || e.key.startsWith(prefixKey)) refresh(old => {
+        if (!e.key) return {};
+        const next = { ...old };
+        delete next[e.key];
+        return next;
+      });
+    };
+    window.addEventListener("storage", sync);
+    return () => { clearInterval(timer); window.removeEventListener("storage", sync); };
+  }, [prefixKey, today, panel, date]);
+  useEffect(() => {
+    if (!notice) return;
+    const id = setTimeout(() => { notify(""); undo(null); }, 4500);
+    return () => clearTimeout(id);
+  }, [notice]);
+
+  function change(d: Date) {
+    notify("");
+    undo(null);
+    select(d);
+  }
+  function persist(data: Day) {
+    refresh(old => ({ ...old, [key]: data }));
+    try { localStorage.setItem(key, JSON.stringify(data)); }
+    catch { warn(true); }
+  }
+  function save(entry: Entry) {
+    const list = day.entries;
+    const exists = list.some(x => x.id === entry.id);
+    persist({ ...day, entries: exists ? list.map(e => e.id === entry.id ? entry : e) : [entry, ...list] });
+    if (!exists) track("fitness_entry");
+    notify("fit.logged");
+    undo(null);
+    show(null);
+  }
+  function remove(id: string) {
+    undo(day.entries.find(e => e.id === id) ?? null);
+    persist({ ...day, entries: day.entries.filter(x => x.id !== id) });
+    notify("fit.deleted");
+    show(null);
+  }
+  const log = (food: Food) => show({ page: "food", food });
+  const calendar = (d: Date) => d.toLocaleDateString(lang, { day: "numeric", month: "long", year: d.getFullYear() === new Date().getFullYear() ? undefined : "numeric" });
+  return <main className="fitness ym-hide-content">
+    <header>
+      <h1>{t("fit.title")}</h1>
+      <button className="fit-game-link" onClick={() => show({ page: "game" })}><Trophy size={18}/>{t("fit.game")}<ArrowRight size={16}/></button>
+    </header>
+    <div className="fit-layout">
+      <div className="fit-left">
+        <section className="fit-card fit-days">
+          <div className="fit-row">
+            <h2>{dayKey(date) === today ? t("fit.today") + ", " : ""}{calendar(date)}</h2>
+            <div className="fit-arrows">
+              {dayKey(date) !== today && <button className="fit-return" onClick={() => change(new Date())}>{t("fit.today")}</button>}
+              <button className="fit-icon plain" aria-label={t("fit.prev")} onClick={() => change(shiftDay(date, -7))}><ChevronLeft size={21}/></button>
+              <button className="fit-icon plain" aria-label={t("fit.next")} onClick={() => change(shiftDay(date, 7))}><ChevronRight size={21}/></button>
+            </div>
+          </div>
+          <div className="fit-week">{week.map(d => <button key={dayKey(d)} aria-label={calendar(d)} aria-pressed={dayKey(d) === dayKey(date)} aria-current={dayKey(d) === today ? "date" : undefined} onClick={() => change(d)}>
+            <small>{d.toLocaleDateString(lang, { weekday: "short" })}</small>
+            <strong>{d.getDate()}</strong><i className={get(d).entries.length ? "marked" : ""}/>
+          </button>)}</div>
+          <div className="fit-stats" aria-live="polite">
+            <div className="fit-summary">
+              <div><small>{t("fit.day")}</small><strong>{round(sum.kcal)} <span>{t("kcal")}</span></strong></div>
+              <div><small><Clock3 size={15}/> {t("fit.sport")}</small><strong>{sum.minutes} <span>{t("fit.min")}</span></strong></div>
+            </div>
+            <div className="fit-macros">{fields.slice(1).map(k => <div key={k}><small>{t("fit." + k)}</small><b>{portionText(Math.round(sum[k] * 10) / 10, lang)} {t("fit.g")}</b></div>)}</div>
+          </div>
+          <div className="fit-actions">
+            <button className="fit-btn" onClick={() => show({ page: "food" })}><Plus size={19}/>{t("fit.food")}</button>
+            <button className="fit-btn outline" onClick={() => show({ page: "sport" })}><Plus size={19}/>{t("fit.sport")}</button>
+          </div>
+        </section>
+        {unsaved && <p role="alert">{t("fit.failed")}</p>}
+        <section className="fit-card fit-journal">
+          <h2>{t("fit.journal")}</h2>
+          {!day.entries.length && <p>{t("fit.empty")}</p>}
+          {day.entries.map(entry => <button key={entry.id} onClick={() => show(entry.type === "food" ?
+            { page: "food", id: entry.id, food: entry.food } : { page: "sport", id: entry.id, activity: entry.activity, minutes: entry.minutes })}>
+            <span className={"fit-mark " + entry.type}>{entry.type === "food" ? <Utensils size={19}/> : <Dumbbell size={19}/>}</span>
+            <span>{entry.type === "food" ? entry.food.title : t("fit." + entry.activity)}
+              <small>{entry.type === "food" ? portionText(entry.food.portions, lang) + " × " + round(entry.food.kcal) + " " + t("kcal") + " · " + t("fit.total") + " " + round(entry.food.kcal * entry.food.portions) + " " + t("kcal") : entry.minutes + " " + t("fit.min")}</small>
+            </span>
+            <Pencil size={16}/>
+          </button>)}
+        </section>
+        <section className="fit-card fit-report">
+          <span className="fit-mark sport"><Footprints size={22}/></span>
+          <div><h2>{t("fit.week")} · {days.reduce((acc, d) => acc + d.minutes, 0)} {t("fit.min")}</h2><p>{t("fit.active")} · {days.filter(d => d.minutes > 0).length} / 7</p></div>
+          <div className="fit-bars" aria-hidden>{days.map((d, i) => <i key={i} style={{ height: Math.max(10, 100 * d.minutes / Math.max(1, ...days.map(x => x.minutes))) + "%", opacity: d.minutes ? 1 : .25 }} />)}</div>
+        </section>
+        <small className="fit-local"><LockKeyhole size={15}/>{t("fit.local")}</small>
+      </div>
+      <aside>
+        <Menu ids={day.menu} log={log} swap={i => persist({ ...day, menu: day.menu.map((id, j) => i === j ? nextDish(i, id) : id) })}/>
+        <button className="fit-card fit-promo" onClick={() => show({ page: "game" })}>
+          <div><strong>{t("fit.game")}</strong><small>{t("fit.play")}</small></div>
+          <span>{rounds[0].map(id => <img key={id} src={"/images/recipes/" + id + ".webp"} alt="" />)}</span>
+        </button>
+      </aside>
+    </div>
+    {notice && <div role="status" className="fit-toast">{t(notice)}{removed && <button onClick={() => save(removed)}>{t("fit.undo")}</button>}</div>}
+    <Sheet open={!!panel} onClose={() => show(null)} title={t(heading)} closeLabel={t("fit.close")}>
+      {panel && <div className="fit-dialog">
+        <h2>{t(heading)}</h2>
+        {panel.page === "game" ? <Game log={log}/> : <><p>{calendar(date)}</p><Editor panel={panel} save={save} remove={remove}/></>}
+      </div>}
+    </Sheet>
+  </main>;
+}
+
+export function Fitness() {
+  const { lang, t } = useT();
+  const { user, loading } = useAuth();
+  const account = user?.id ?? "guest";
+  useEffect(() => {
+    const original = document.title;
+    document.title = t("fit.title") + " · " + t("brand");
+    return () => { document.title = original; };
+  }, [t]);
+  return <div className="shell fit-shell">
+    <TopBar/>
+    {!loading && <Diary account={account} key={lang + account}/>}
+    <SiteFooter/>
+  </div>;
+}

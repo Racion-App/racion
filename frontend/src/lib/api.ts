@@ -49,6 +49,9 @@ export type TasteCard = { id: string; title: string; image: string; slot: string
 export type TasteRoom = { id: string; cards: TasteCard[]; host: boolean; voted: boolean; otherVoted: boolean; matches?: string[] };
 
 export const api = {
+  searchDishes: (query: string, country: string, signal: AbortSignal) =>
+    request<{ items: { ID: string; Title: string; Image: string; Kcal: number }[] }>(
+      "/api/recipes?" + new URLSearchParams({ q: query, country, limit: "15" }), { signal }),
   tasteDeck: (params: Params, previous: string[]) => request<TasteCard[]>("/api/taste/deck", { method: "POST", body: JSON.stringify({ params, previous }) }),
   tasteInvite: (deck: string[]) => request<{ id: string }>("/api/taste/pairs", { method: "POST", body: JSON.stringify({ deck }) }),
   tasteRoom: (id: string) => request<TasteRoom>(`/api/taste/pairs/${encodeURIComponent(id)}`),

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { AlertCircle, ArrowLeft, ArrowRight, Baby, CalendarDays, Check, ChefHat, ChevronRight, FolderOpen, Heart, Home, MapPin, Plus, RefreshCw, Search, Trash2, Unlock, User, X } from "lucide-react";
+import { AlertCircle, ArrowLeft, ArrowRight, Baby, CalendarDays, Check, ChefHat, ChevronRight, Dumbbell, FolderOpen, Heart, Home, MapPin, Plus, RefreshCw, Search, Trash2, Unlock, User, X } from "lucide-react";
 import { Link } from "react-router-dom";
 import { OccasionIcon } from "./Occasion";
 import { SiteFooter } from "../components/SiteFooter";
@@ -533,9 +533,13 @@ export function Quiz() {
   const extraExcludes = p.exclude.filter((id) => !presetIds.has(id));
   const goalKcal = meta?.goals.find((g) => g.id === p.goal)?.kcal ?? 0;
 
-  const tasteEntry = <Link to={lang === "ru" ? "/taste" : `/${lang}/taste`} className="taste-entry">
+  const discoveryLinks = <div className="quiz-discover"><Link to={lang === "ru" ? "/taste" : `/${lang}/taste`} className="taste-entry">
     <Heart size={18} fill="currentColor" aria-hidden /><span>{t("taste.title")}<small>{t("taste.hook")}</small></span><ChevronRight size={18} aria-hidden />
-  </Link>;
+  </Link>
+    <a className="taste-entry fitness-entry" href={lang === "ru" ? "/fitness" : `/${lang}/fitness`}>
+      <Dumbbell size={19} aria-hidden /><span>{t("fit.name")}<small>{t("fit.hook")}</small></span><ChevronRight size={18} aria-hidden />
+    </a>
+  </div>;
   const updateKid = (i: number, patch: Partial<Child>) => set({ kids: p.kids.map((k, j) => (j === i ? { ...k, ...patch } : k)) });
   const addKid = () => set({ kids: [...p.kids, { id: kidId(), ageMonths: 60, ageAt: ymNow(), feeding: "shared", sharesMeals: false, formula: false, formulaBrand: "", formulaMl: 0 }] });
 
@@ -578,7 +582,7 @@ export function Quiz() {
                   )
                 )}
                 <p className="quiz__trust">{t("quiz.trust")}</p>
-                {tasteEntry}
+                {discoveryLinks}
                 {testBudgetLink && budgetVariant === "link" && <a href="/collection/budget-week" onClick={() => track("budget_home_click")}>{t("growth.budget.action")}</a>}
                 {budgetEntry && <p>{t("growth.budget.week")} · {p.budgetValue.toLocaleString(lang)} {country?.symbol}</p>}
               </div>
@@ -1114,7 +1118,7 @@ export function Quiz() {
               )}
               <Select id="start" aria-label={t("quiz.week")} value={p.startDate ?? ""} onChange={(v) => set({ startDate: v || undefined })} options={nextMondays(4, lang, t("quiz.week.this"), t("quiz.week.next")).map((m, i) => ({ value: i === 0 ? "" : m.iso, label: m.label }))} />
             </div>
-            {!eventPreset && !p.collection && p.members.length > 0 && tasteEntry}
+            {!eventPreset && !p.collection && p.members.length > 0 && discoveryLinks}
             {submitError && (
               <p className="error-inline" role="alert">
                 <AlertCircle size={18} aria-hidden /> {submitError}

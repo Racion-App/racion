@@ -1,5 +1,14 @@
 [
  {
+  "version": "1.39",
+  "date": "2026-12-15",
+  "title": {"ru": "Дневник питания и тренировок", "en": "Food and workout diary"},
+  "items": {
+   "ru": ["На главной открой «Фитнес». Выбери рецепт или добавь своё блюдо. Укажи, сколько съел, и увидишь калории, белки, жиры и углеводы за день.", "Записывай тренировки и следи за временем занятий за неделю. Дневник хранится в этом браузере.", "В меню на день можно заменить блюда и собрать список покупок. А в игре «Где больше белка?» попробуй угадать ответ по фото двух блюд."],
+   "en": ["Open Fitness from the home page. Pick a recipe or enter your own dish. Log your portion to see daily calories, protein, fat and carbs.", "Track workouts and your weekly activity time. Entries stay in this browser.", "Swap dishes and build a shopping list from the daily menu. Try guessing which of two servings has more protein."]
+  }
+ },
+ {
   "version": "1.38",
   "date": "2026-12-15",
   "title": {"ru": "Больше блюд для выбора по фото", "en": "More dishes to choose from"},

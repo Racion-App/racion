@@ -24,6 +24,7 @@ const Occasion = page(() => import("./pages/Occasion"), (m) => m.Occasion);
 const Table = page(() => import("./pages/Table"), (m) => m.Table);
 const Potluck = page(() => import("./pages/Potluck"), (m) => m.Potluck);
 const Taste = page(() => import("./pages/Taste"), (m) => m.Taste);
+const Fitness = page(() => import("./pages/Fitness"), (m) => m.Fitness);
 const Cook = page(() => import("./pages/Cook"), (m) => m.Cook);
 import { AuthProvider } from "./lib/auth";
 import { LANG_PREFIXES, LangProvider } from "./i18n";
@@ -53,6 +54,7 @@ export function App() {
               <Route path={`${p}/table`} element={<Table />} />
               <Route path={`${p}/potluck/:id`} element={<Potluck />} />
               <Route path={`${p}/taste/:id?`} element={<Taste />} />
+              <Route path={`${p}/fitness`} element={<Fitness />} />
               <Route path={`${p}/cook/:id`} element={<Cook />} />
             </Fragment>
           ))}

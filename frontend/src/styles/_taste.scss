@@ -1,3 +1,10 @@
+.quiz-discover {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(224px, 100%), 1fr));
+  gap: 6px;
+  .taste-entry { gap: 8px; svg { flex: none; } }
+  .fitness-entry svg:first-child { color: var(--ds-blue); }
+}
 .taste-entry {
   display:flex; align-items:center; gap:12px; margin:4px 0 0; padding:11px 14px;
   color:var(--ds-label-primary); background:var(--ds-bg-elevated); text-decoration:none;
