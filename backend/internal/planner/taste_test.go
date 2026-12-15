@@ -15,7 +15,7 @@ func TestTasteDeckAndWeek(t *testing.T) {
 	p.Kids = nil
 	p.Slots = []string{"breakfast", "lunch", "dinner"}
 	deck := c.TasteDeck(p, nil)
-	if len(deck) != 15 {
+	if len(deck) != tastePageSize {
 		t.Fatalf("deck size %d", len(deck))
 	}
 	var ids []string
@@ -30,7 +30,7 @@ func TestTasteDeckAndWeek(t *testing.T) {
 			t.Fatal("repeated", card.ID)
 		}
 	}
-	for _, n := range []int{1, 7, 15} {
+	for _, n := range []int{1, 7, 15, 21} {
 		week, ok := c.BuildTaste(p, ids[:n], ids[n:])
 		if !ok || len(week.Shopping) == 0 || len(week.Days) != 7 {
 			t.Fatal("incomplete week")
@@ -69,6 +69,62 @@ func TestTasteWeekEligibleOnly(t *testing.T) {
 		r.Image, r.Slot = "photo", "dinner"
 		if tasteRecipe(r) {
 			t.Fatal(r)
+		}
+	}
+}
+
+func TestTasteDeckNextPagesAndPriorities(t *testing.T) {
+	c := testCatalog(t)
+	for i, r := range c.Recipes {
+		r.Image = "/images/recipes/" + r.ID + ".webp"
+		c.Recipes[i], c.RecipeByID[r.ID] = r, r
+	}
+	p := baseParams()
+	p.Kids = nil
+	p.Slots = []string{"breakfast", "lunch", "dinner"}
+	// Новая подборка не подмешивает предыдущие рецепты, даже когда
+	// остаётся меньше одной страницы.
+	seen := map[string]bool{}
+	var prior []string
+	for i := 0; i < 4; i++ {
+		batch := c.TasteDeck(p, prior)
+		if len(batch) != tastePageSize {
+			t.Fatal("short batch", i, len(batch))
+		}
+		for _, card := range batch {
+			if seen[card.ID] {
+				t.Fatal("seen", card.ID)
+			}
+			seen[card.ID] = true
+			prior = append(prior, card.ID)
+		}
+	}
+	if len(c.TasteDeck(p, prior)) != 0 {
+		t.Fatal("deck limit")
+	}
+	p.Slots = []string{"dinner"}
+	dinners := c.TasteDeck(p, nil)
+	if len(dinners) != tastePageSize {
+		t.Fatal("dinners", len(dinners))
+	}
+	for _, dish := range dinners {
+		if dish.Slot != "dinner" {
+			t.Fatal(dish.Slot)
+		}
+	}
+	home := dinners[0].ID
+	if !tasteHome[home] {
+		t.Fatal("expected a home dish", home)
+	}
+	favorite := dinners[len(dinners)-1].ID
+	p.Favorites = []string{favorite}
+	if c.TasteDeck(p, nil)[0].ID != favorite {
+		t.Fatal("ignored favorite")
+	}
+	p.ExcludeRecipes = []string{favorite, home}
+	for _, card := range c.TasteDeck(p, nil) {
+		if slices.Contains(p.ExcludeRecipes, card.ID) {
+			t.Fatal("excluded", card.ID)
 		}
 	}
 }

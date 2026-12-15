@@ -17,7 +17,7 @@ func (s *Server) tasteDeck(w http.ResponseWriter, r *http.Request) {
 		Params   planner.Params `json:"params"`
 		Previous []string       `json:"previous"`
 	}
-	if !decode(w, r, 64<<10, &req) {
+	if !decode(w, r, 128<<10, &req) {
 		return
 	}
 	cards, err := s.svc.Plans.TasteDeck(r.Context(), req.Params, req.Previous, i18n.FromRequest(r), currentUser(r))
@@ -33,7 +33,7 @@ func (s *Server) tasteInvite(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Deck []string `json:"deck"`
 	}
-	if !decode(w, r, 4096, &req) {
+	if !decode(w, r, 128<<10, &req) {
 		return
 	}
 	id, err := s.svc.TastePairs.Start(r.Context(), req.Deck, tasteActor(w, r, true))
@@ -53,7 +53,7 @@ func (s *Server) tasteRoom(w http.ResponseWriter, r *http.Request) {
 		var req struct {
 			Likes []string `json:"likes"`
 		}
-		if !decode(w, r, 4096, &req) {
+		if !decode(w, r, 128<<10, &req) {
 			return
 		}
 		room, err = s.svc.TastePairs.Vote(r.Context(), id, actor, req.Likes, l)
@@ -74,7 +74,7 @@ func (s *Server) tastePlan(w http.ResponseWriter, r *http.Request) {
 		Passes []string       `json:"passes"`
 		Pair   string         `json:"pair"`
 	}
-	if !decode(w, r, 64<<10, &req) {
+	if !decode(w, r, 128<<10, &req) {
 		return
 	}
 	if req.Pair != "" {
