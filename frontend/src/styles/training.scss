@@ -1,0 +1,124 @@
+.fitness {
+  .fit-nav, .work-chips, .work-controls, .work-goal, .work-plan button, .work-next, .work-resume,
+  .work-list-row, .work-pick, .work-line, .work-order, .work-set, .work-history, .fit-training-link {
+    display:flex; align-items:center; gap:12px;
+  }
+  .fit-nav {
+    border-bottom:1px solid var(--line); margin-bottom:18px; gap:24px;
+    button { display:flex; align-items:center; gap:8px; padding:9px 3px 12px; color:var(--muted);
+      font-size:16px; font-weight:640; border-bottom:3px solid transparent; margin-bottom:-1px; }
+    [aria-pressed=true] { border-color:var(--ds-blue); color:var(--accent); }
+  }
+  .fit-training-link, .work-resume { border-radius:20px; background:var(--paper); color:var(--accent); padding:15px 20px; text-align:left;
+    border:1px solid var(--line); svg:last-child { margin-left:auto; }
+    small, strong { display:block; } }
+  .fit-week .planned { background:var(--ds-blue); }
+  .fit-week [aria-pressed=true] i.marked { background:#7affcd; }
+  .fit-week [aria-pressed=true] i.planned { background:#b9daff; }
+  .work-text { display:inline-flex; gap:6px; justify-content:center; align-items:center; color:var(--accent); font-weight:620; min-height:40px; }
+  .work-main {
+    display:grid; grid-template-columns:minmax(0,1.04fr) minmax(0,1fr); align-items:start;
+    gap:16px 20px; grid-template-areas:"left right" "bottom right";
+  }
+  .work-left { grid-area:left; }
+  .work-bottom { grid-area:bottom; }
+  .work-right { grid-area:right; }
+  .work-left, .work-bottom { display:grid; gap:14px; min-width:0; }
+  .work-feature, .work-stage {
+    background:linear-gradient(124deg,#112b61 0%,#124caa 65%,#036376); color:white; border-radius:24px;
+    position:relative; isolation:isolate; overflow:hidden;
+    h2, p, small { color:white; }
+  }
+  .work-feature {
+    display:flex; align-items:center; min-height:207px; padding:22px 24px;
+    h2 { font-size:29px; margin:9px 0 6px; line-height:1.08; }
+    p { display:flex; align-items:center; flex-wrap:wrap; gap:6px; font-size:14px; color:#e4f2ff; }
+    small { font-size:14px; color:#b3f4ed; font-weight:580; }
+    button { display:inline-flex; align-items:center; gap:7px; color:#102d66; background:white;
+      border-radius:30px; min-height:44px; margin-top:21px; padding:8px 17px; font-size:14px; font-weight:680; }
+    > div { max-width:66%; }
+    .work-art { position:absolute; width:42%; right:2%; top:50%; transform:translateY(-50%); z-index:-1; }
+  }
+  .work-saved { display:flex; align-items:center; color:var(--accent); gap:8px; }
+  .work-week { padding-top:11px; h2 { font-size:18px; } > small { margin-top:12px; } }
+  .work-goal { justify-content:space-between; border-top:1px solid var(--line); padding-top:13px;
+    strong { font-size:19px; } label { display:flex; gap:7px; align-items:center; color:var(--muted); font-size:13px; }
+    select { background:var(--wash); color:var(--accent); border:0; border-radius:10px; height:40px; padding:0 6px; font-size:16px; font-weight:670; } }
+  .work-week progress { display:block; width:100%; margin-top:8px; height:9px; accent-color:var(--ds-blue); }
+  .work-library { padding-top:13px; }
+  .work-chips { gap:6px; margin:12px 0 9px; flex-wrap:wrap;
+    button { border-radius:26px; background:var(--wash); color:var(--accent); padding:8px 12px; font-size:13px; font-weight:600; }
+    [aria-pressed=true] { color:white; background:#125ac9; }
+  }
+  .work-list-row, .work-plan button, .work-set, .work-history { border-bottom:1px solid var(--line); &:last-child { border-bottom:none; } }
+  .work-pick, .work-history, .work-plan button { text-align:left; width:100%; padding:13px 0; min-height:59px;
+    strong { display:block; font-size:16px; letter-spacing:-.02em; }
+    small { margin-top:3px; }
+    > svg { margin-left:auto; color:var(--muted); }
+    &:hover { color:var(--accent); }
+  }
+  .work-plan button span { flex:1; }
+  .work-plan button small { flex:none; }
+  .fit-mark.is-gym { background:color-mix(in srgb,#8360ea 13%,var(--paper)); color:light-dark(#5434bc,#c6b3ff); }
+  .fit-mark.is-walk { background:color-mix(in srgb,#00bb91 13%,var(--paper)); color:light-dark(#087354,#5ff3ce); }
+  .work-log { padding-top:13px; p { margin-top:6px; } }
+  .work-history { padding:9px 0; > span:first-child { width:67px; flex:none; font-size:14px; color:var(--muted); } }
+  .work-overview { display:grid; gap:12px; padding-top:12px;
+    > .work-text { justify-self:start; }
+    h2 { font-size:28px; }
+  }
+  .work-actions { display:grid; gap:10px; }
+  .work-safety details { margin-top:8px; a { display:block; margin-top:7px; } }
+  .work-safety summary { font-size:14px; color:var(--accent); }
+  .work-line { background:var(--wash); border-radius:16px; padding:13px 16px;
+    span { flex:1; color:var(--muted); font-size:13px; }
+    b { display:block; font-size:19px; color:var(--ink); }
+  }
+  .work-tech { border-bottom:1px solid var(--line); padding:0 0 10px;
+    summary { font-size:16px; font-weight:590; min-height:32px; } p { margin:5px 0; } }
+  .work-builder, .work-player { max-width:620px; margin:0 auto; display:grid; gap:14px; }
+  .work-builder .work-check { display:flex; align-items:center; gap:9px;
+    input { min-height:19px; height:19px; width:19px; flex:none; accent-color:var(--ds-blue); }
+  }
+  .work-config { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; }
+  .work-order { padding-bottom:7px; border-bottom:1px solid var(--line); gap:5px;
+    b { margin-right:auto; font-size:15px; }
+    button { color:var(--accent); width:36px; height:38px; flex:none; background:var(--wash); border-radius:12px; } }
+  .work-resume { justify-content:space-between; margin-bottom:14px; border-color:var(--ds-blue); button { width:auto; } }
+  .work-stage { text-align:center; padding:22px;
+    &.is-rest, &.is-cool { background:linear-gradient(122deg,#103950,#066754); }
+    .fit-row { font-size:14px; font-weight:580; }
+    .work-track { background:#ffffff38; width:100%; border-radius:10px; margin:16px 0 26px; height:6px; overflow:hidden;
+      i { height:100%; display:block; background:#83f5d1; } }
+    h2 { font-size:27px; min-height:2.4em; display:grid; place-items:center; overflow-wrap:anywhere; }
+    strong { display:block; font-size:clamp(69px,12vw,102px); line-height:1.17; font-weight:750; letter-spacing:-.054em; }
+    p { font-size:16px; line-height:1.45; color:#f3fbff; max-width:455px; min-height:5.8em; margin:16px auto 23px; }
+    .work-controls button { display:flex; gap:7px; align-items:center; justify-content:center; min-height:52px; font-weight:670; flex:1; border-radius:16px; color:#122e60; background:white;
+      + button { color:white; background:#ffffff1a; border:1px solid #ffffff79; } }
+  }
+  .work-next { justify-content:space-between; div:last-child { text-align:right; } }
+  .work-result { h2 { margin-bottom:8px; } .work-actions { margin-top:15px; } }
+  .work-set { padding:12px 0; gap:8px;
+    div { flex:1; } label { font-size:13px; color:var(--muted); }
+    input { display:block; color:var(--ink); background:var(--paper); border-radius:10px; width:70px; padding:8px 6px; font-size:16px; border:1px solid var(--line); } }
+  .work-sets > p { margin-top:12px; }
+  @media(max-width:850px) {
+    .work-main { grid-template-columns:minmax(0,1fr); grid-template-areas:"left" "right" "bottom"; }
+    .work-feature { min-height:185px; .work-art { max-width:212px; } }
+  }
+  @media(max-width:540px) {
+    .fit-nav { gap:18px; margin-bottom:13px; button { font-size:15px; } }
+    .fit-training-link, .work-resume { padding:13px 14px; }
+    .work-feature { padding:17px 15px; min-height:177px;
+      > div { max-width:70%; } .work-art { right:0; width:39%; } h2 { font-size:24px; }
+      p, small { font-size:13px; } button { padding:8px 11px; font-size:13px; margin-top:15px; } }
+    .work-goal { gap:5px; label { gap:4px; font-size:12px; } label svg { display:none; } strong { font-size:16px; } }
+    .work-chips button { padding:7px 10px; }
+    .work-stage { padding:16px 13px;
+      h2 { font-size:23px; } p { font-size:15px; } .work-controls { gap:8px; button { font-size:14px; gap:4px; } } }
+    .work-config { gap:6px; label { font-size:13px; } }
+    .work-set input { width:60px; }
+    .work-log h2, .work-library h2 { font-size:18px; }
+    .work-week { padding-top:8px; }
+  }
+}
