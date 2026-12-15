@@ -1,5 +1,14 @@
 [
  {
+  "version": "1.40",
+  "date": "2026-12-15",
+  "title": {"ru": "Тренировки по шагам и план на неделю", "en": "Guided workouts and weekly planning"},
+  "items": {
+   "ru": ["В разделе «Фитнес» выбери одну из восьми тренировок или собери свою. Задай число кругов, время упражнений и отдыха. В календаре можно назначить занятие на любой день.", "Во время занятия таймер показывает технику и следующее упражнение. Можно сделать паузу и вернуться позже. После тренировки сохрани результат в дневник, а для силовых подходов укажи повторы и вес."],
+   "en": ["Pick one of eight workouts in Fitness or build your own. Choose rounds, exercise and rest times, then schedule a session in the calendar.", "Follow the timer and instructions for each exercise. Pause and resume later, log your time in the diary and optionally record reps and weight for strength sets."]
+  }
+ },
+ {
   "version": "1.39",
   "date": "2026-12-15",
   "title": {"ru": "Дневник питания и тренировок", "en": "Food and workout diary"},

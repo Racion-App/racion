@@ -1,5 +1,9 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { ArrowRight, Check, ChevronLeft, ChevronRight, Clock3, Dumbbell, Footprints, Link2, LockKeyhole, Pencil, Plus, RefreshCw, ShoppingBasket, Timer, Trophy, Utensils } from "lucide-react";
+import { useSearchParams } from "react-router-dom";
+import { Training } from "./Training";
+import { ResultView, workoutName } from "./WorkoutPlayer";
+import { clock, seconds, type Result } from "../lib/workouts";
 import { Sheet } from "../components/Sheet";
 import { SiteFooter } from "../components/SiteFooter";
 import { TopBar } from "../components/TopBar";
@@ -12,7 +16,7 @@ import type { Recipe } from "../lib/types";
 import { useAuth } from "../lib/auth";
 import "../styles/fitness.scss";
 
-type Panel = { page: "game" } | { page: "food"; food?: Food; id?: string } |
+type Panel = { page: "game" } | { page: "result"; result: Result; id: string } | { page: "food"; food?: Food; id?: string } |
   { page: "sport"; activity?: string; minutes?: number; id?: string };
 
 const prefix = (lang: string) => lang === "ru" ? "" : "/" + lang;
@@ -132,7 +136,7 @@ function Stopwatch({ useTime }: { useTime: (n: number) => void }) {
   </div>;
 }
 
-function Editor({ panel, save, remove }: { panel: Exclude<Panel, { page: "game" }>; save: (entry: Entry) => void; remove: (id: string) => void }) {
+function Editor({ panel, save, remove }: { panel: Exclude<Panel, { page: "game" | "result" }>; save: (entry: Entry) => void; remove: (id: string) => void }) {
   const { t } = useT();
   const [food, pick] = useState(panel.page === "food" ? panel.food : undefined);
   const [mode, source] = useState(food ? "manual" : "search");
@@ -222,6 +226,18 @@ function Game({ log }: { log: (food: Food) => void }) {
 
 function Diary({ account }: { account: string }) {
   const { t, lang } = useT();
+  const [params, setParams] = useSearchParams();
+  const training = params.has("workout");
+  const section = (sport: boolean) => {
+    const next = new URLSearchParams(params);
+    next.delete("game");
+    if (sport) next.set("workout", "1");
+    else next.delete("workout");
+    setParams(next, { replace: true });
+    show(null);
+    window.scrollTo(0, 0);
+  };
+  const time = (minutes: number) => Number.isInteger(minutes) ? minutes + " " + t("fit.min") : clock(Math.round(minutes * 60));
   const [date, select] = useState(() => new Date());
   const [today, now] = useState(() => dayKey(new Date()));
   const [panel, show] = useState<Panel | null>(() => new URLSearchParams(location.search).get("game") === "1" ? { page: "game" } : null);
@@ -237,7 +253,7 @@ function Diary({ account }: { account: string }) {
   const week = weekOf(date);
   const days = week.map(d => totals(get(d).entries));
   const sum = totals(day.entries);
-  const heading = panel?.page === "game" ? "fit.game" : panel?.id ? "fit.edit" : panel?.page === "sport" ? "fit.addSport" : "fit.addFood";
+  const heading = panel?.page === "result" ? workoutName(panel.result.routine, t) : panel?.page === "game" ? "fit.game" : panel?.id ? "fit.edit" : panel?.page === "sport" ? "fit.addSport" : "fit.addFood";
 
   useEffect(() => {
     const query = new URLSearchParams(location.search);
@@ -275,9 +291,9 @@ function Diary({ account }: { account: string }) {
     undo(null);
     select(d);
   }
-  function persist(data: Day) {
-    refresh(old => ({ ...old, [key]: data }));
-    try { localStorage.setItem(key, JSON.stringify(data)); }
+  function persist(data: Day, storageKey = key) {
+    refresh(old => ({ ...old, [storageKey]: data }));
+    try { localStorage.setItem(storageKey, JSON.stringify(data)); }
     catch { warn(true); }
   }
   function save(entry: Entry) {
@@ -289,6 +305,17 @@ function Diary({ account }: { account: string }) {
     undo(null);
     show(null);
   }
+  function complete(result: Result) {
+    // Расписание можно смотреть на любую дату. Результат пишем за фактический день.
+    const actual = new Date();
+    const recorded = get(actual);
+    const entry: Entry = { type: "sport", id: result.id, result, activity: result.routine.activity, minutes: seconds(result) / 60 };
+    persist({ ...recorded, entries: [entry, ...recorded.entries.filter(e => e.id !== result.id)] }, keyOf(actual));
+    change(actual);
+    section(false);
+    notify("fit.logged");
+    track("fitness_entry");
+  }
   function remove(id: string) {
     undo(day.entries.find(e => e.id === id) ?? null);
     persist({ ...day, entries: day.entries.filter(x => x.id !== id) });
@@ -299,10 +326,16 @@ function Diary({ account }: { account: string }) {
   const calendar = (d: Date) => d.toLocaleDateString(lang, { day: "numeric", month: "long", year: d.getFullYear() === new Date().getFullYear() ? undefined : "numeric" });
   return <main className="fitness ym-hide-content">
     <header>
-      <h1>{t("fit.title")}</h1>
-      <button className="fit-game-link" onClick={() => show({ page: "game" })}><Trophy size={18}/>{t("fit.game")}<ArrowRight size={16}/></button>
+      <h1>{training ? t("work.title") : t("fit.title")}</h1>
+      {!training && <button className="fit-game-link" onClick={() => show({ page: "game" })}><Trophy size={18}/>{t("fit.game")}<ArrowRight size={16}/></button>}
     </header>
-    <div className="fit-layout">
+    <nav className="fit-nav" aria-label={t("fit.name")}>
+      <button aria-pressed={!training} onClick={() => section(false)}><Utensils size={17}/>{t("work.diary")}</button>
+      <button aria-pressed={training} onClick={() => section(true)}><Dumbbell size={19}/>{t("work.title")}</button>
+    </nav>
+    {unsaved && <p role="alert">{t("fit.failed")}</p>}
+    {training ? <Training storage={prefixKey} date={date} get={get} change={change} schedule={plan => persist({ ...day, plan })}
+      complete={complete} diary={() => section(false)} /> : <div className="fit-layout">
       <div className="fit-left">
         <section className="fit-card fit-days">
           <div className="fit-row">
@@ -315,12 +348,12 @@ function Diary({ account }: { account: string }) {
           </div>
           <div className="fit-week">{week.map(d => <button key={dayKey(d)} aria-label={calendar(d)} aria-pressed={dayKey(d) === dayKey(date)} aria-current={dayKey(d) === today ? "date" : undefined} onClick={() => change(d)}>
             <small>{d.toLocaleDateString(lang, { weekday: "short" })}</small>
-            <strong>{d.getDate()}</strong><i className={get(d).entries.length ? "marked" : ""}/>
+            <strong>{d.getDate()}</strong><i className={get(d).entries.length ? "marked" : get(d).plan ? "planned" : ""}/>
           </button>)}</div>
           <div className="fit-stats" aria-live="polite">
             <div className="fit-summary">
               <div><small>{t("fit.day")}</small><strong>{round(sum.kcal)} <span>{t("kcal")}</span></strong></div>
-              <div><small><Clock3 size={15}/> {t("fit.sport")}</small><strong>{sum.minutes} <span>{t("fit.min")}</span></strong></div>
+              <div><small><Clock3 size={15}/> {t("fit.sport")}</small><strong>{Number.isInteger(sum.minutes) ? <>{sum.minutes} <span>{t("fit.min")}</span></> : time(sum.minutes)}</strong></div>
             </div>
             <div className="fit-macros">{fields.slice(1).map(k => <div key={k}><small>{t("fit." + k)}</small><b>{portionText(Math.round(sum[k] * 10) / 10, lang)} {t("fit.g")}</b></div>)}</div>
           </div>
@@ -329,22 +362,25 @@ function Diary({ account }: { account: string }) {
             <button className="fit-btn outline" onClick={() => show({ page: "sport" })}><Plus size={19}/>{t("fit.sport")}</button>
           </div>
         </section>
-        {unsaved && <p role="alert">{t("fit.failed")}</p>}
+        <button className="fit-training-link" onClick={() => section(true)}>
+          <Dumbbell size={23}/><span><strong>{day.plan ? workoutName(day.plan, t) : t("work.choose")}</strong>
+            <small>{day.plan ? calendar(date) : t("work.link")}</small></span><ChevronRight size={19}/>
+        </button>
         <section className="fit-card fit-journal">
           <h2>{t("fit.journal")}</h2>
           {!day.entries.length && <p>{t("fit.empty")}</p>}
           {day.entries.map(entry => <button key={entry.id} onClick={() => show(entry.type === "food" ?
-            { page: "food", id: entry.id, food: entry.food } : { page: "sport", id: entry.id, activity: entry.activity, minutes: entry.minutes })}>
+            { page: "food", id: entry.id, food: entry.food } : entry.result ? { page: "result", id: entry.id, result: entry.result } : { page: "sport", id: entry.id, activity: entry.activity, minutes: entry.minutes })}>
             <span className={"fit-mark " + entry.type}>{entry.type === "food" ? <Utensils size={19}/> : <Dumbbell size={19}/>}</span>
-            <span>{entry.type === "food" ? entry.food.title : t("fit." + entry.activity)}
-              <small>{entry.type === "food" ? portionText(entry.food.portions, lang) + " × " + round(entry.food.kcal) + " " + t("kcal") + " · " + t("fit.total") + " " + round(entry.food.kcal * entry.food.portions) + " " + t("kcal") : entry.minutes + " " + t("fit.min")}</small>
+            <span>{entry.type === "food" ? entry.food.title : entry.result ? workoutName(entry.result.routine, t) : t("fit." + entry.activity)}
+              <small>{entry.type === "food" ? portionText(entry.food.portions, lang) + " × " + round(entry.food.kcal) + " " + t("kcal") + " · " + t("fit.total") + " " + round(entry.food.kcal * entry.food.portions) + " " + t("kcal") : time(entry.minutes)}</small>
             </span>
             <Pencil size={16}/>
           </button>)}
         </section>
         <section className="fit-card fit-report">
           <span className="fit-mark sport"><Footprints size={22}/></span>
-          <div><h2>{t("fit.week")} · {days.reduce((acc, d) => acc + d.minutes, 0)} {t("fit.min")}</h2><p>{t("fit.active")} · {days.filter(d => d.minutes > 0).length} / 7</p></div>
+          <div><h2>{t("fit.week")} · {time(days.reduce((acc, d) => acc + d.minutes, 0))}</h2><p>{t("fit.active")} · {days.filter(d => d.minutes > 0).length} / 7</p></div>
           <div className="fit-bars" aria-hidden>{days.map((d, i) => <i key={i} style={{ height: Math.max(10, 100 * d.minutes / Math.max(1, ...days.map(x => x.minutes))) + "%", opacity: d.minutes ? 1 : .25 }} />)}</div>
         </section>
         <small className="fit-local"><LockKeyhole size={15}/>{t("fit.local")}</small>
@@ -356,12 +392,17 @@ function Diary({ account }: { account: string }) {
           <span>{rounds[0].map(id => <img key={id} src={"/images/recipes/" + id + ".webp"} alt="" />)}</span>
         </button>
       </aside>
-    </div>
+    </div>}
     {notice && <div role="status" className="fit-toast">{t(notice)}{removed && <button onClick={() => save(removed)}>{t("fit.undo")}</button>}</div>}
     <Sheet open={!!panel} onClose={() => show(null)} title={t(heading)} closeLabel={t("fit.close")}>
       {panel && <div className="fit-dialog">
         <h2>{t(heading)}</h2>
-        {panel.page === "game" ? <Game log={log}/> : <><p>{calendar(date)}</p><Editor panel={panel} save={save} remove={remove}/></>}
+        {panel.page === "game" ? <Game log={log}/> : panel.page === "result" ?
+          <ResultView result={panel.result} remove={() => remove(panel.id)} /> : <>
+            <p>{calendar(date)}</p>
+            {panel.page === "sport" && !panel.id && <button className="work-text" onClick={() => section(true)}><Dumbbell size={17}/>{t("work.choose")}<ArrowRight size={16}/></button>}
+            <Editor panel={panel} save={save} remove={remove}/>
+          </>}
       </div>}
     </Sheet>
   </main>;

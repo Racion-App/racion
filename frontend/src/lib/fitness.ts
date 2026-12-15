@@ -1,10 +1,11 @@
 import type { Recipe } from "./types";
 import { readJSON } from "./storage";
+import { validResult, validRoutine, type Result, type Routine } from "./workouts";
 
 export type Nutrition = Pick<Recipe, "kcal" | "protein" | "fat" | "carb">;
 export type Food = Nutrition & { title: string; recipeId?: string; portions: number };
-export type Entry = { id: string } & ({ type: "food"; food: Food } | { type: "sport"; activity: string; minutes: number });
-export type Day = { entries: Entry[]; menu: string[] };
+export type Entry = { id: string } & ({ type: "food"; food: Food } | { type: "sport"; activity: string; minutes: number; result?: Result });
+export type Day = { entries: Entry[]; menu: string[]; plan?: Routine };
 export const activities = ["walk", "gym", "run", "bike", "swim", "yoga", "dance", "other"] as const;
 export const fields = ["kcal", "protein", "fat", "carb"] as const;
 
@@ -40,7 +41,7 @@ export function nextDish(slot: number, current: string) {
 
 function validEntry(entry: Entry) {
   if (!entry || typeof entry.id !== "string") return false;
-  if (entry.type === "sport") return typeof entry.activity === "string" && Number.isInteger(entry.minutes) && entry.minutes > 0 && entry.minutes <= 1440;
+  if (entry.type === "sport") return typeof entry.activity === "string" && Number.isFinite(entry.minutes) && entry.minutes > 0 && entry.minutes <= 1440;
   const f = entry.type === "food" && entry.food;
   return !!f && typeof f.title === "string" && Number.isFinite(f.portions) && f.portions > 0 && f.portions <= 50 &&
     fields.every(k => Number.isFinite(f[k]) && f[k] >= 0 && f[k] <= 99999);
@@ -50,7 +51,11 @@ export function loadDay(key: string, date: Date): Day {
   const data = readJSON<Partial<Day> | null>(key, null);
   const index = (date.getDay() + 6) % 7;
   return {
-    entries: Array.isArray(data?.entries) ? data.entries.filter(validEntry) : [],
+    plan: validRoutine(data?.plan) ? data.plan : undefined,
+    entries: Array.isArray(data?.entries) ? data.entries.filter(validEntry).map(entry => {
+      if (entry.type === "sport" && entry.result && !validResult(entry.result)) return { ...entry, result: undefined };
+      return entry;
+    }) : [],
     menu: options.map((row, i) => {
       const id = data?.menu?.[i];
       return id && row.includes(id) ? id : row[index];
