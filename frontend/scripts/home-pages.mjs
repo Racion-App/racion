@@ -23,6 +23,28 @@ const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, 
 
 const FEATURES = Array.from({ length: 13 }, (_, i) => i + 1); // строки страницы /features (features.N.t)
 const HOME_FEATURES = [2, 3, 4, 5, 7, 11]; // те же, что в HomeFeatures.tsx
+// Список открытых адресов соответствует publicTools в backend/internal/transport/http/features.go.
+// У страниц по приглашению и личной статистики нет публичной версии.
+const trainingRoutes = {
+  fitness: "/fitness", workouts: "/fitness?workout=1", courses: "/fitness?workout=courses",
+  moves: "/fitness?workout=moves", game: "/fitness?game=1",
+};
+const toolRoutes = { taste: "/taste", potluck: "/potluck/new", ...trainingRoutes };
+const trainingLangs = ["ru", "en"];
+const toolsFor = (lang) => Object.keys(toolRoutes).filter(id => !(id in trainingRoutes) || trainingLangs.includes(lang));
+const toolKeys = lang => trainingLangs.includes(lang)
+  ? toolsFor(lang).flatMap(id => ["seo." + id + ".title", "seo." + id + ".description"])
+  : ["taste.lead", "potluck.title", "potluck.intro", "potluck.invite"];
+function toolInfo(lang, id) {
+  const t = texts[lang];
+  const href = (lang === "ru" ? "" : "/" + lang) + toolRoutes[id];
+  const title = t["seo." + id + ".title"] ?? t[id + ".title"];
+  const description = t["seo." + id + ".description"] ?? (id === "taste"
+    ? t["taste.hook"] + " " + t["taste.lead"]
+    : t["potluck.intro"] + " " + t["potluck.invite"]);
+  return { href, title, description };
+}
+
 const SHELL_KEYS = ["brand", "brand.home", "nav.recipes", "quiz.promise", "quiz.sample", "dishes.one", "dishes.many", "items.many", "quiz.trust", "taste.title", "taste.hook", "fit.name", "fit.hook", "quiz.q1", "quiz.q1.hint", "quiz.q1.hint.RU", "quiz.country",
   "features.title", "features.home", "features.all", ...FEATURES.map((n) => `features.${n}.t`)];
 const shellFile = path.resolve("home-shell.json");
@@ -32,7 +54,7 @@ function shellTexts() {
   if (!fs.existsSync(localesDir)) {
     const saved = JSON.parse(fs.readFileSync(shellFile, "utf8"));
     for (const lang of langs) {
-      const miss = SHELL_KEYS.filter((k) => typeof saved[lang]?.[k] !== "string");
+      const miss = [...SHELL_KEYS, ...toolKeys(lang)].filter((k) => typeof saved[lang]?.[k] !== "string");
       if (miss.length) throw new Error(`home-shell.json устарел (${lang}: ${miss.join(", ")}) — соберите фронт локально рядом с backend/locales`);
     }
     return saved;
@@ -44,7 +66,7 @@ function shellTexts() {
   for (const lang of langs) {
     const d = read(lang);
     const t = {};
-    for (const k of SHELL_KEYS) {
+    for (const k of [...SHELL_KEYS, ...toolKeys(lang)]) {
       const v = d[k] ?? en[k] ?? ru[k]; // как в приложении: язык → английский → русский
       if (typeof v !== "string" || (v.includes("{") && k !== "quiz.sample")) throw new Error(`home-shell: ${lang} ${k}`);
       t[k] = v;
@@ -140,12 +162,17 @@ function render(lang, withShell) {
   const list = links.map((l) => `          <li><a href="${l.href}">${esc(l.text)}</a></li>`).join("\n");
   const t = texts[lang];
   const p = lang === "ru" ? "" : `/${lang}`;
-  const feats = FEATURES.map((n) => `          <li>${esc(t[`features.${n}.t`])}</li>`).join("\n");
+  const tools = toolsFor(lang).map(id => toolInfo(lang, id));
+  const names = FEATURES.map(n => t[`features.${n}.t`]);
+  const feats = [
+    ...tools.map(({ href, title }) => `          <li><a href="${href}">${esc(title)}</a></li>`),
+    ...names.map(name => `          <li>${esc(name)}</li>`),
+  ].join("\n");
   html = html.replace(/<main class="prerender">[\s\S]*?<\/main>/,
     `<main class="prerender">\n        <h1>${esc(title.split(" — ")[0])}</h1>\n        <p>${esc(description)}</p>\n        <ul>\n${list}\n        </ul>\n        <h2>${esc(t["features.title"])}</h2>\n        <ul>\n${feats}\n        </ul>\n        <p><a href="${p}/features">${esc(t["features.all"])}</a></p>\n      </main>`);
   // возможности в разметке приложения — на языке страницы: по ним поисковые ответы описывают сервис
   const n0 = html.length;
-  html = html.replace('"featureList":[]', `"featureList":${JSON.stringify(FEATURES.map((n) => t[`features.${n}.t`]))}`);
+  html = html.replace('"featureList":[]', `"featureList":${JSON.stringify([...tools.map(tool => tool.title), ...names])}`);
   if (html.length === n0) throw new Error("home-pages: в index.html нет featureList");
   if (withShell) {
     const n = html.length;
@@ -158,8 +185,15 @@ function render(lang, withShell) {
 // В приглашении есть адрес стола и имена гостей. Для него собираем отдельную
 // оболочку без сторонних счётчиков, включая пиксели для браузеров без JS.
 function sharedTable(html) {
+  return withoutCounters(html)
+    .replace('content="same-origin"', 'content="no-referrer"')
+    .replace("<head>", '<head>\n    <meta name="robots" content="noindex,nofollow" />');
+}
+
+// Публичный фитнес тоже исключаем из вебвизора, независимо от настроек индексации.
+function withoutCounters(html) {
   const page = html
-    .replace("<head>", '<head>\n    <meta name="referrer" content="no-referrer" />\n    <meta name="robots" content="noindex,nofollow" />\n    <meta name="private-table" content="1" />')
+    .replace("<head>", '<head>\n    <meta name="referrer" content="same-origin" />\n    <meta name="private-table" content="1" />')
     .replace(/<!-- Google Tag Manager[^>]*-->[\s\S]*?<!-- End Google Tag Manager[^>]*-->/g, "")
     .replace(/<!-- Yandex\.Metrika counter -->[\s\S]*?<!-- \/Yandex\.Metrika counter -->/, "")
     .replace(/<noscript><div><img src="https:\/\/mc\.yandex\.ru\/watch\/[^"]+"[^>]*><\/div><\/noscript>/, "");
@@ -169,28 +203,51 @@ function sharedTable(html) {
   return page;
 }
 
+function toolPage(app, lang, id) {
+  const { href, title, description } = toolInfo(lang, id);
+  const pageTitle = esc(title + " · " + texts[lang].brand);
+  const url = base + href;
+  const training = id in trainingRoutes;
+  const versions = training ? trainingLangs : langs;
+  const links = [...versions, "x-default"].map(l => {
+    const path = toolInfo(l === "x-default" ? "ru" : l, id).href;
+    return `<link rel="alternate" hreflang="${l}" href="${base}${path}" />`;
+  });
+  const ld = { "@context": "https://schema.org", "@type": "WebPage", name: title, description, url, inLanguage: lang,
+    isPartOf: { "@id": base + "/#site" }, mainEntity: { "@id": base + "/#app" } };
+  const nav = toolsFor(lang).filter(other => other !== id).map(other => {
+    const link = toolInfo(lang, other);
+    return `<li><a href="${link.href}">${esc(link.title)}</a></li>`;
+  }).join("");
+  const html = (training ? withoutCounters(app) : app)
+    .replace(/<title>.*?<\/title>/, `<title>${pageTitle}</title>`)
+    .replace(/<meta property="og:title"[^>]*>/, `<meta property="og:title" content="${pageTitle}" />\n    <meta property="og:url" content="${url}" />`)
+    .replace(/(<meta (?:name="description"|property="og:description") content=")[^"]*/g, (_, tag) => tag + esc(description))
+    .replace(/<link rel="alternate" hreflang=[^>]+>\s*/g, "")
+    .replace(/<link rel="canonical"[^>]*>/, `<link rel="canonical" href="${url}" />\n    ${links.join("\n    ")}`)
+    .replace(/<script type="application\/ld\+json">[\s\S]*?<\/script>/, () => `<script type="application/ld+json">${JSON.stringify(ld).replaceAll("<", "\\u003c")}</script>`)
+    .replace(/<main class="prerender">[\s\S]*?<\/main>/, `<main class="prerender"><h1>${esc(title)}</h1><p>${esc(description)}</p><ul>${nav}</ul></main>`);
+  if (html.includes("noindex") || !html.includes(`rel="canonical" href="${url}"`) || !html.includes(`<h1>${esc(title)}</h1>`)) {
+    throw new Error("home-pages: проверьте разметку " + href);
+  }
+  return html;
+}
+
 for (const lang of langs) {
+  const dir = lang === "ru" ? dist : path.join(dist, lang);
+  fs.mkdirSync(path.join(dir, "potluck"), { recursive: true });
+  const app = render(lang, false);
   if (lang === "ru") {
-    const app = render(lang, false);
     fs.writeFileSync(path.join(dist, "index.html"), app);
     fs.writeFileSync(path.join(dist, "shared-table.html"), sharedTable(app));
-    // У дневника свой адрес для анонсов. Содержимое записей не должно попадать в вебвизор.
-    const title = "Фитнес — дневник питания и тренировок · Рацион";
-    const description = "Выбери программу на несколько недель или собери свою тренировку. Смотри упражнения в 3D, занимайся по таймеру и записывай питание и результаты.";
-    const fitness = sharedTable(app)
-      .replace('<meta name="referrer" content="no-referrer" />', '<meta name="referrer" content="same-origin" />')
-      .replace(/<title>.*?<\/title>/, `<title>${title}</title>`)
-      .replace(/<meta property="og:title"[^>]*>/, `<meta property="og:title" content="${title}" />`)
-      .replace(/(<meta (?:name="description"|property="og:description") content=")[^"]*/g, "$1" + description)
-      .replace(/<link rel="canonical"[^>]*>/, `<link rel="canonical" href="${base}/fitness" />`)
-      .replace(/<link rel="alternate" hreflang=[^>]+>/g, "")
-      .replace(/<script type="application\/ld\+json">[\s\S]*?<\/script>/, "")
-      .replace(/<main class="prerender">[\s\S]*?<\/main>/, `<main class="prerender"><h1>${title}</h1><p>${description}</p></main>`);
-    fs.writeFileSync(path.join(dist, "fitness.html"), fitness);
-    fs.writeFileSync(path.join(dist, "home.html"), render(lang, true)); // главная: nginx отдаёт её на «/»
-    continue;
+    fs.writeFileSync(path.join(dist, "home.html"), render(lang, true));
+  } else {
+    fs.writeFileSync(path.join(dir, "index.html"), render(lang, true));
   }
-  fs.mkdirSync(path.join(dist, lang), { recursive: true });
-  fs.writeFileSync(path.join(dist, lang, "index.html"), render(lang, true));
+  for (const id of toolsFor(lang)) {
+    const file = id === "potluck" ? "potluck/new.html" : id + ".html";
+    fs.writeFileSync(path.join(dir, file), toolPage(app, lang, id));
+  }
+  if (trainingLangs.includes(lang)) fs.writeFileSync(path.join(dir, "progress.html"), sharedTable(app));
 }
 console.log("home pages:", langs.join(" "), "| страж", guardHash);

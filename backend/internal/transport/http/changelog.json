@@ -1,5 +1,14 @@
 [
  {
+  "version": "1.46",
+  "date": "2026-12-15",
+  "title": {"ru": "Фитнес и выбор блюд по фото", "en": "Fitness and choosing meals by photo"},
+  "items": {
+   "ru": ["На странице «Что умеет Рацион» появились прямые ссылки на тренировки, дневник питания и «Меню по лайкам». Собираешь друзей за одним столом? Открой «Кто что несёт?» и предложи каждому выбрать блюдо."],
+   "en": ["The features page now links directly to workouts, the food diary and Menu by likes. Planning a potluck? Open “Who’s bringing what?” and invite each guest to pick a dish."]
+  }
+ },
+ {
   "version": "1.45",
   "date": "2026-12-15",
   "title": {"ru": "Тренировки от получаса до часа", "en": "Workouts from 30 to 60 minutes"},

@@ -16,6 +16,27 @@ import (
 // featureCount — сколько строк в «чеке возможностей» (ключи features.N.t / features.N.d).
 const featureCount = 13
 
+type featureRow struct{ Title, Text, Path string }
+
+// Доступны без идентификатора участника. Дневник и тренировки переведены на два языка.
+func publicTools(l i18n.Lang) []featureRow {
+	t := func(key string) string { return i18n.T(l, key) }
+	if l != i18n.RU && l != i18n.EN {
+		return []featureRow{
+			{t("taste.title"), t("taste.hook") + " " + t("taste.lead"), "/taste"},
+			{t("potluck.title"), t("potluck.intro") + " " + t("potluck.invite"), "/potluck/new"},
+		}
+	}
+	row := func(id, path string) featureRow {
+		return featureRow{t("seo." + id + ".title"), t("seo." + id + ".description"), path}
+	}
+	return []featureRow{
+		row("taste", "/taste"), row("fitness", "/fitness"), row("potluck", "/potluck/new"),
+		row("courses", "/fitness?workout=courses"), row("workouts", "/fitness?workout=1"), row("moves", "/fitness?workout=moves"),
+		row("game", "/fitness?game=1"),
+	}
+}
+
 // featuresPage — «Что умеет Рацион»: возможности строками чека, у каждой цена «0 ₽», внизу «Итого 0 ₽».
 // Страница для людей и для поиска: нейросети пересказывают сервис по ней, а не по заголовку главной.
 // Сети магазинов — страны посетителя, сумма — в её валюте.
@@ -23,11 +44,10 @@ func (s *Server) featuresPage(w http.ResponseWriter, r *http.Request) {
 	pl, _ := s.localeFromPath(r)
 	base := s.baseURL(r)
 	stores := s.storeNames(pl.Country.Code)
-	type row struct{ Title, Text string }
-	rows := make([]row, 0, featureCount)
+	rows := publicTools(pl.L)
 	for i := 1; i <= featureCount; i++ {
 		n := strconv.Itoa(i)
-		rows = append(rows, row{Title: i18n.T(pl.L, "features."+n+".t"), Text: i18n.T(pl.L, "features."+n+".d", stores)})
+		rows = append(rows, featureRow{Title: i18n.T(pl.L, "features."+n+".t"), Text: i18n.T(pl.L, "features."+n+".d", stores)})
 	}
 	type qa struct{ Q, A string }
 	faq := make([]qa, 0, 5)
