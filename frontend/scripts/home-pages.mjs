@@ -23,7 +23,7 @@ const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, 
 
 const FEATURES = Array.from({ length: 13 }, (_, i) => i + 1); // строки страницы /features (features.N.t)
 const HOME_FEATURES = [2, 3, 4, 5, 7, 11]; // те же, что в HomeFeatures.tsx
-const SHELL_KEYS = ["brand", "brand.home", "nav.recipes", "quiz.promise", "quiz.sample", "dishes.one", "dishes.many", "items.many", "quiz.trust", "quiz.q1", "quiz.q1.hint", "quiz.q1.hint.RU", "quiz.country",
+const SHELL_KEYS = ["brand", "brand.home", "nav.recipes", "quiz.promise", "quiz.sample", "dishes.one", "dishes.many", "items.many", "quiz.trust", "taste.title", "taste.hook", "fit.name", "fit.hook", "quiz.q1", "quiz.q1.hint", "quiz.q1.hint.RU", "quiz.country",
   "features.title", "features.home", "features.all", ...FEATURES.map((n) => `features.${n}.t`)];
 const shellFile = path.resolve("home-shell.json");
 const localesDir = path.resolve("../backend/locales");
@@ -87,6 +87,8 @@ const RECEIPT = '<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" 
 function shell(lang) {
   const t = texts[lang];
   const p = lang === "ru" ? "" : `/${lang}`;
+  const discovery = (route, title, hook, path) => `<a href="${p}/${route}" class="taste-entry${route === "fitness" ? " fitness-entry" : ""}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg><span>${esc(t[title])}<small>${esc(t[hook])}</small></span>${CHEVRON}</a>`;
+  const links = `<div class="quiz-discover">${discovery("taste", "taste.title", "taste.hook", "M12 21 3 12a6 6 0 0 1 9-8 6 6 0 0 1 9 8Z")}${discovery("fitness", "fit.name", "fit.hook", "m6 4 14 14m-18-9 7-7m6 20 7-7M4 13l9-9m-2 16 9-9")}</div>`;
   const hint = t.country === "RU" ? t["quiz.q1.hint.RU"] : t["quiz.q1.hint"];
   const progress = Array.from({ length: 7 }, (_, i) => (i === 0 ? '<span class="is-current"></span>' : "<span></span>")).join("");
   const tiles = Array.from({ length: 9 }, () => '<div class="skeleton" style="min-height:88px"></div>').join("");
@@ -95,7 +97,7 @@ function shell(lang) {
   const sample = `<p class="quiz__sample" aria-hidden="true" style="visibility:hidden">${esc(t["quiz.sample"].replace("{store}", "Пятёрочка"))} <span class="quiz__fact"><span class="num">21</span> ${esc(dishes)}</span> · <span class="quiz__fact num">≈ 6 888 ₽</span> · <span class="quiz__fact"><span class="num">65</span> ${esc(t["items.many"])}</span></p>`;
   return `<div class="shell" id="homeshell">
         <header class="topbar"><a href="${p || "/"}" class="topbar__brand" aria-label="${esc(t["brand.home"])}">${RECEIPT}${esc(t.brand)}</a><div class="topbar__right pages-nav"><a href="${p}/recipes" class="pages-nav__link">${esc(t["nav.recipes"])}</a><span class="theme-btn"></span><span class="theme-btn"></span><span class="theme-btn"></span></div></header>
-        <main class="quiz"><div class="quiz__progress">${progress}</div><section class="quiz__step"><div class="quiz__promise"><p class="quiz__lead">${esc(t["quiz.promise"])}</p>${sample}<p class="quiz__trust">${esc(t["quiz.trust"])}</p></div><h1 class="quiz__title">${esc(t["quiz.q1"])}</h1><p class="quiz__hint" elementtiming="homeshell">${esc(hint)}</p><div class="quiz__group quiz__group--tight"><span class="quiz__label">${esc(t["quiz.country"])}</span><div class="skeleton" style="min-height:44px"></div></div><div class="tiles">${tiles}</div></section></main>
+        <main class="quiz"><div class="quiz__progress">${progress}</div><section class="quiz__step"><div class="quiz__promise"><p class="quiz__lead">${esc(t["quiz.promise"])}</p>${sample}<p class="quiz__trust">${esc(t["quiz.trust"])}</p>${links}</div><h1 class="quiz__title">${esc(t["quiz.q1"])}</h1><p class="quiz__hint" elementtiming="homeshell">${esc(hint)}</p><div class="quiz__group quiz__group--tight"><span class="quiz__label">${esc(t["quiz.country"])}</span><div class="skeleton" style="min-height:44px"></div></div><div class="tiles">${tiles}</div></section></main>
         ${features(lang)}
       </div>
       <script>${GUARD}</script>`;
@@ -172,6 +174,19 @@ for (const lang of langs) {
     const app = render(lang, false);
     fs.writeFileSync(path.join(dist, "index.html"), app);
     fs.writeFileSync(path.join(dist, "shared-table.html"), sharedTable(app));
+    // У дневника свой адрес для анонсов. Содержимое записей не должно попадать в вебвизор.
+    const title = "Фитнес — дневник питания и тренировок · Рацион";
+    const description = "Выбери блюда на день, посчитай белки, жиры и углеводы с учётом порций и запиши тренировку.";
+    const fitness = sharedTable(app)
+      .replace('<meta name="referrer" content="no-referrer" />', '<meta name="referrer" content="same-origin" />')
+      .replace(/<title>.*?<\/title>/, `<title>${title}</title>`)
+      .replace(/<meta property="og:title"[^>]*>/, `<meta property="og:title" content="${title}" />`)
+      .replace(/(<meta (?:name="description"|property="og:description") content=")[^"]*/g, "$1" + description)
+      .replace(/<link rel="canonical"[^>]*>/, `<link rel="canonical" href="${base}/fitness" />`)
+      .replace(/<link rel="alternate" hreflang=[^>]+>/g, "")
+      .replace(/<script type="application\/ld\+json">[\s\S]*?<\/script>/, "")
+      .replace(/<main class="prerender">[\s\S]*?<\/main>/, `<main class="prerender"><h1>${title}</h1><p>${description}</p></main>`);
+    fs.writeFileSync(path.join(dist, "fitness.html"), fitness);
     fs.writeFileSync(path.join(dist, "home.html"), render(lang, true)); // главная: nginx отдаёт её на «/»
     continue;
   }
