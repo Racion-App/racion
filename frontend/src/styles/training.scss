@@ -43,7 +43,8 @@
   .work-week { padding-top:11px; h2 { font-size:18px; } > small { margin-top:12px; } }
   .work-goal { justify-content:space-between; border-top:1px solid var(--line); padding-top:13px;
     strong { font-size:19px; } label { display:flex; gap:7px; align-items:center; color:var(--muted); font-size:13px; }
-    select { background:var(--wash); color:var(--accent); border:0; border-radius:10px; height:40px; padding:0 6px; font-size:16px; font-weight:670; } }
+    .apple-select { width:64px; flex:none; }
+    .apple-select__trigger { background:var(--wash); color:var(--accent); border-radius:12px; min-height:40px; padding:0 8px; font-weight:670; } }
   .work-week progress { display:block; width:100%; margin-top:8px; height:9px; accent-color:var(--ds-blue); }
   .work-library { padding-top:13px; }
   .work-chips { gap:6px; margin:12px 0 9px; flex-wrap:wrap;
@@ -80,6 +81,8 @@
   .work-builder .work-check { display:flex; align-items:center; gap:9px;
     input { min-height:19px; height:19px; width:19px; flex:none; accent-color:var(--ds-blue); }
   }
+  .work-builder .fit-icon { flex:none; }
+  .work-config .apple-select__trigger { padding:8px 10px; gap:4px; }
   .work-config { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; }
   .work-order { padding-bottom:7px; border-bottom:1px solid var(--line); gap:5px;
     b { margin-right:auto; font-size:15px; }
@@ -112,7 +115,7 @@
     .work-feature { padding:17px 15px; min-height:177px;
       > div { max-width:70%; } .work-art { right:0; width:39%; } h2 { font-size:24px; }
       p, small { font-size:13px; } button { padding:8px 11px; font-size:13px; margin-top:15px; } }
-    .work-goal { gap:5px; label { gap:4px; font-size:12px; } label svg { display:none; } strong { font-size:16px; } }
+    .work-goal { gap:5px; label { gap:4px; font-size:12px; } label > svg { display:none; } strong { font-size:16px; } }
     .work-chips button { padding:7px 10px; }
     .work-stage { padding:16px 13px;
       h2 { font-size:23px; } p { font-size:15px; } .work-controls { gap:8px; button { font-size:14px; gap:4px; } } }

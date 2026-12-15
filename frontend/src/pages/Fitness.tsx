@@ -1,3 +1,4 @@
+import { Select } from "../components/Select";
 import { useEffect, useState, type FormEvent } from "react";
 import { ArrowRight, CalendarDays, ChartNoAxesColumn, PersonStanding, Check, ChevronLeft, ChevronRight, Clock3, Dumbbell, Footprints, Link2, LockKeyhole, Pencil, Plus, RefreshCw, ShoppingBasket, Timer, Trophy, Utensils } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
@@ -161,9 +162,8 @@ function Editor({ panel, save, remove }: { panel: Exclude<Panel, { page: "game" 
   };
   return <form className="fit-form" onSubmit={submit}>
     {isSport ? <>
-      <label>{t("fit.kind")}<select value={sport} onChange={e => select(e.target.value)}>
-        {activities.map(k => <option key={k} value={k}>{t("fit." + k)}</option>)}
-      </select></label>
+      <label>{t("fit.kind")}<Select aria-label={t("fit.kind")} value={sport} onChange={select} searchable={false}
+        options={activities.map(k => ({ value: k, label: t("fit." + k) }))}/></label>
       <label>{t("fit.duration")}<input type="number" inputMode="numeric" min="1" max="1440" required value={minutes} onChange={e => setMinutes(e.target.value)}/></label>
       <div className="fit-choices">{[15, 30, 45, 60].map(n => <button type="button" key={n} aria-pressed={Number(minutes) === n} onClick={() => setMinutes(String(n))}>{n} {t("fit.min")}</button>)}</div>
       <Stopwatch useTime={n => setMinutes(String(n))} />

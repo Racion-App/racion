@@ -1,3 +1,4 @@
+import { Select } from "../components/Select";
 import { useState } from "react";
 import { ArrowRight, CalendarDays, Check, ChevronLeft, ChevronRight, CirclePlay, LockKeyhole, Plus } from "lucide-react";
 import { useConfirm } from "../components/Confirm";
@@ -14,10 +15,9 @@ type Props = {
 
 export function GearPicker({ value, select }: { value: string; select: (gear: string) => void }) {
   const { t } = useT();
-  return <select aria-label={t("studio.filter")} value={value} onChange={e => select(e.target.value)}>
-    <option value="">{t("studio.any")}</option>
-    {["none", "chairGear", "wallGear", "matGear", "weightsGear"].map(k => <option key={k} value={k}>{t("work." + k)}</option>)}
-  </select>;
+  return <Select aria-label={t("studio.filter")} value={value} onChange={select}
+    options={[{ value: "", label: t("studio.any") }, ...["none", "chairGear", "wallGear", "matGear", "weightsGear"].map(key =>
+      ({ value: key, label: t("work." + key) }))]}/>;
 }
 
 function Courses({ get, date, scheduleAt, open, visit }: Props) {

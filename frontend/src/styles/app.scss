@@ -1455,6 +1455,10 @@ body:has(.tablebar:not([hidden])) .sitefoot {
 .apple-select__option { justify-content: space-between; gap: 10px; min-height: 40px; font-size: 15px; svg { color: var(--ds-blue); flex: 0 0 auto; } }
 .apple-select__label { display: grid; gap: 1px; min-width: 0; small { font-size: 12px; color: var(--ds-label-tertiary); font-weight: 400; } }
 .apple-select__option.is-selected .apple-select__label small { color: var(--ds-blue); opacity: 0.8; }
+@media (max-width: 680px) {
+  .apple-select__search-input { font-size: 16px; }
+  .apple-select__option { min-height: 44px; }
+}
 .apple-select__empty { padding: 12px; font-size: 14px; color: var(--ds-label-tertiary); text-align: center; }
 // Уведомления в кабинете
 .notify {

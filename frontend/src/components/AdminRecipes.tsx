@@ -1,3 +1,4 @@
+import { SuggestInput } from "./SuggestInput";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Eye, EyeOff, Plus, Search, Sparkles, Trash2, Undo2, X } from "lucide-react";
 import { EmptyState } from "./EmptyState";
@@ -264,12 +265,9 @@ function RecipeForm({ initial, equipment, knownTags, photos, ai, onSaved, onCanc
             </button>
           ))}
         </div>
-        <input className="form-control" list="admin-tags" value={tagInput} onChange={(e) => setTagInput(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === ",") { e.preventDefault(); addTag(tagInput); } }} onBlur={() => tagInput && addTag(tagInput)} placeholder={t("admin.recipe.tag.ph")} />
-        <datalist id="admin-tags">
-          {knownTags.map((tg) => (
-            <option key={tg} value={tg} />
-          ))}
-        </datalist>
+        <SuggestInput label={t("own.tags")} placeholder={t("admin.recipe.tag.ph")} value={tagInput}
+          onChange={setTagInput} commit={addTag}
+          options={knownTags.filter(tg => !tags.includes(tg)).map(tg => ({ value: tg, label: tg }))}/>
       </div>
       <div className="auth__field">
         <span>{t("own.ingredients")}</span>

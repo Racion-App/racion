@@ -215,15 +215,6 @@
   }
   &::placeholder { color: var(--ds-label-tertiary) !important; }
 }
-// Native <select> options — forсе тёмный фон в dark.
-[data-theme="dark"] .form-select option,
-[data-theme="dark"] select option { background: var(--ds-bg-elevated); color: var(--ds-label-primary); }
-
-// Bootstrap form-select chevron — на dark был чёрный, делаем адаптивным.
-.form-select {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%238E8E93' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 6l4.5 4 4.5-4'/%3E%3C/svg%3E") !important;
-}
-
 @keyframes hero-bg-drift {
   0%   { transform: translate3d(0, 0, 0) scale(1); }
   100% { transform: translate3d(2%, -3%, 0) scale(1.05); }
@@ -379,13 +370,15 @@
   }
 }
 
-// ── Apple-select: универсальный кастом-dropdown поверх <select> ───────────
+// Общий список выбора
 .apple-select {
   position: relative;
   display: inline-flex;
   width: 100%;
+  min-width: 0;
 
   &__trigger {
+    min-width: 0;
     flex: 1;
     display: inline-flex; align-items: center; justify-content: space-between;
     gap: 8px;
@@ -428,14 +421,14 @@
   }
 }
 
-// Panel живёт в <body> (телепорт в JS) — поэтому селектор глобальный
+// Панель открывается в body или внутри модального окна.
 .apple-select__panel {
   position: fixed;
   z-index: 1095;
   margin: 0; padding: 0;
   list-style: none;
-  min-width: 200px;
-  max-height: 360px;
+  min-width: 0;
+  max-height: 370px;
   display: flex; flex-direction: column;
   background: var(--ds-bg-elevated);
   border: 1px solid var(--ds-separator);
@@ -486,6 +479,7 @@
   margin: 0; padding: 6px;
   list-style: none;
   overflow-y: auto;
+  overscroll-behavior: contain;
   min-height: 0;
 
   scrollbar-width: thin;
@@ -496,6 +490,7 @@
 }
 
 .apple-select__option {
+  overflow-wrap: anywhere;
   display: flex; align-items: center;
   padding: 8px 12px;
   border-radius: var(--ds-radius-sm);
@@ -505,7 +500,7 @@
 
   &:hover,
   &.is-active   { background: var(--ds-fill-3); }
-  &.is-selected { background: var(--ds-blue-tint); color: var(--ds-blue); font-weight: 600; }
+  &.is-selected { background: var(--ds-blue-tint); color: light-dark(#155bc3, #83baff); font-weight: 600; }
   &.is-disabled { opacity: 0.4; pointer-events: none; }
   &.is-hidden   { display: none; }
 }
