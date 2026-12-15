@@ -6,11 +6,13 @@ import { useConfirm } from "../components/Confirm";
 import { useT } from "../i18n";
 import { readJSON } from "../lib/storage";
 import { dayKey, shiftDay, totals, weekOf, type Day } from "../lib/fitness";
-import { begin, clock, cover, duration, gear, moves, programs, seconds, validResult, validRoutine, type Result, type Routine, type Move } from "../lib/workouts";
+import { begin, clock, cover, duration, equipment as gearKeys, gear, longSessions, moves, programs, routineMoves, seconds, shortSessions, validResult, validRoutine, type Result, type Routine, type Move } from "../lib/workouts";
 import { Player, workoutName } from "./WorkoutPlayer";
 import { Demo, Technique } from "./WorkoutDemo";
 import { FitnessStudio, GearPicker } from "./FitnessStudio";
+import { BlockEditor, BlockList, BlockOverview, Timing } from "./WorkoutBlocks";
 import "../styles/training.scss";
+import "../styles/sessions.scss";
 
 type Props = {
   view: string; goto: (view: string) => void; scheduleAt: (d: Date, plan?: Routine) => void;
@@ -20,7 +22,7 @@ type Props = {
 
 function Equipment({ r }: { r: Routine }) {
   const { t } = useT();
-  const keys = Array.from(new Set(r.moves.map(gear).filter(Boolean)));
+  const keys = gearKeys(r);
   return <>{keys.length ? keys.map(k => t("work." + k)).join(" · ") : t("work.none")}</>;
 }
 
@@ -47,16 +49,19 @@ function SourceNote({ chair }: { chair: boolean }) {
   </div>;
 }
 
+const emptyRoutine = { activity: "gym", warm: true, rounds: 2, work: 30, rest: 30, moves: [] as Move[] } as const;
+
 function RoutineForm({ initial, save, cancel }: { initial: Routine; save: (r: Routine) => void; cancel: () => void }) {
   const { t } = useT();
   const [routine, set] = useState(initial);
   const [move, pick] = useState<Move>("march");
-  const patch = (change: Partial<Routine>) => set(prev => ({ ...prev, ...change }));
+  const patch = (change: Partial<Pick<Routine, "name" | "activity" | "warm">>) => set(prev => ({ ...prev, ...change }));
   function shift(i: number, d: number) {
+    if (routine.blocks) return;
     const next = [...routine.moves];
     if (d === 0) next.splice(i, 1);
     else [next[i], next[i+d]] = [next[i+d], next[i]];
-    patch({ moves: next });
+    set({ ...routine, moves: next });
   }
   return <form className="fit-card fit-dialog work-builder" onSubmit={e => {
     e.preventDefault();
@@ -67,28 +72,31 @@ function RoutineForm({ initial, save, cancel }: { initial: Routine; save: (r: Ro
     <label>{t("fit.kind")}<Select aria-label={t("fit.kind")} value={routine.activity}
       onChange={activity => patch({ activity: activity as Routine["activity"] })}
       options={["gym", "walk", "other"].map(a => ({ value: a, label: t("fit." + a) }))}/></label>
-    <div className="work-config">
-      {(["rounds", "work", "rest"] as const).map(key => <label key={key}>{t("work.input." + key)}
-        <Select className="apple-select--compact" aria-label={t("work.input." + key)} value={String(routine[key])} searchable={false}
-          onChange={v => patch({ [key]: Number(v) })}
-          options={(key === "rounds" ? [1,2,3,4,5] : key === "work" ? [10,15,20,25,30,35,40,45,50,60,90,120] : [0,10,15,20,25,30,35,40,45,60,90])
-            .map(n => ({ value: String(n), label: String(n) }))}/>
-      </label>)}
-    </div>
     <label className="work-check"><input type="checkbox" checked={routine.warm} onChange={e => patch({ warm: e.target.checked })}/>{t("work.warmBoth")}</label>
-    <h3>{t("work.exercises")} · {routine.moves.length}/12</h3>
-    {routine.moves.map((m,i) => <div key={i} className="work-order">
-      <b>{i+1}. {t("move." + m)}</b>
-      <button type="button" aria-label={t("work.up")} disabled={i === 0} onClick={() => shift(i,-1)}><ArrowUp size={18}/></button>
-      <button type="button" aria-label={t("work.down")} disabled={i === routine.moves.length - 1} onClick={() => shift(i,1)}><ArrowDown size={18}/></button>
-      <button type="button" aria-label={t("work.remove")} onClick={() => shift(i,0)}><X size={19}/></button>
-    </div>)}
-    <div className="fit-row">
-      <Select aria-label={t("work.add")} value={move} onChange={v => pick(v as Move)}
-        options={moves.filter(m => m !== "rest").map(m => ({ value: m, label: t("move." + m) }))}/>
-      <button className="fit-icon" type="button" aria-label={t("work.add")} disabled={routine.moves.length >= 12} onClick={() => patch({ moves: [...routine.moves,move] })}><Plus size={22}/></button>
-    </div>
-    <p>{t("cue." + move)}</p>
+    {routine.blocks ? <>
+      {!routine.blocks.length && <button className="work-text" type="button" onClick={() => set({
+        ...emptyRoutine, id: routine.id, name: routine.name, activity: routine.activity, warm: routine.warm,
+      })}><ListPlus size={18}/>{t("series.individual")}</button>}
+      <BlockEditor blocks={routine.blocks} change={blocks => set({ ...routine, blocks })}/>
+    </> : <>
+      {!routine.moves.length && <button className="work-text" type="button" onClick={() => set({
+        id: routine.id, name: routine.name, activity: routine.activity, warm: routine.warm, blocks: [],
+      })}><ListPlus size={18}/>{t("series.build")}</button>}
+      <Timing value={routine} change={v => set({ ...routine, ...v })}/>
+      <h3>{t("work.exercises")} · {routine.moves.length}/12</h3>
+      {routine.moves.map((m,i) => <div key={i} className="work-order">
+        <b>{i+1}. {t("move." + m)}</b>
+        <button type="button" aria-label={t("work.up")} disabled={i === 0} onClick={() => shift(i,-1)}><ArrowUp size={18}/></button>
+        <button type="button" aria-label={t("work.down")} disabled={i === routine.moves.length - 1} onClick={() => shift(i,1)}><ArrowDown size={18}/></button>
+        <button type="button" aria-label={t("work.remove")} onClick={() => shift(i,0)}><X size={19}/></button>
+      </div>)}
+      <div className="fit-row">
+        <Select aria-label={t("work.add")} value={move} onChange={v => pick(v as Move)}
+          options={moves.filter(m => m !== "rest").map(m => ({ value: m, label: t("move." + m) }))}/>
+        <button className="fit-icon" type="button" aria-label={t("work.add")} disabled={routine.moves.length >= 12} onClick={() => set({ ...routine, moves: [...routine.moves,move] })}><Plus size={22}/></button>
+      </div>
+      <p>{t("cue." + move)}</p>
+    </>}
     <button className="fit-btn" disabled={!validRoutine(routine)}>{t("work.save")} · <Length r={routine}/></button>
   </form>;
 }
@@ -124,30 +132,32 @@ function Week({ get, date, change, goal, onGoal }: Pick<Props, "get" | "date" | 
   </section>;
 }
 
-function Overview({ routine, edit, start, plan, planned, date, close }: {
+function Overview({ routine, edit, start, plan, planned, date, close, back }: {
   routine: Routine; edit: () => void; start: () => void; plan: () => void;
-  planned: boolean; date: Date; close: () => void;
+  planned: boolean; date: Date; close: () => void; back: string;
 }) {
   const { t, lang } = useT();
   const day = date.toLocaleDateString(lang, { day: "numeric", month: "long" });
   return <div className="fit-card work-overview">
-    <button className="work-text" onClick={close}><ChevronLeft size={18}/>{t("work.library")}</button>
+    <button className="work-text" onClick={close}><ChevronLeft size={18}/>{back}</button>
     <h2>{workoutName(routine,t)}</h2>
     <p><Length r={routine}/> · <Equipment r={routine}/></p>
-    <div className="work-line">
+    {routine.blocks ? <BlockOverview routine={routine}/> : <div className="work-line">
       <span>{t("work.input.rounds")} <b>{routine.rounds}</b></span>
       <span>{t("work.work")} <b>{clock(routine.work)}</b></span>
       <span>{t("work.rest")} <b>{clock(routine.rest)}</b></span>
-    </div>
-    <SourceNote chair={routine.moves.some(m => gear(m) === "chairGear")}/>
+    </div>}
+    <SourceNote chair={gearKeys(routine).includes("chairGear")}/>
     <div className="work-actions">
       <button className="fit-btn" onClick={start}><Play size={18}/>{t("work.start")}</button>
       <button className="fit-btn outline" onClick={plan}>{planned ? t("work.unplan") : t("work.plan")} · {day}</button>
     </div>
-    <div className="fit-row"><h3>{t("work.exercises")}</h3><button className="work-text" onClick={edit}><Pencil size={15}/>{t("work.adjust")}</button></div>
+    <div className="fit-row"><h3>{t(routine.blocks ? "series.outline" : "work.exercises")}</h3><button className="work-text" onClick={edit}><Pencil size={15}/>{t("work.adjust")}</button></div>
+    {routine.blocks ? <BlockList routine={routine}/> : <>
     {routine.warm && <small>{t("work.warm")} · 05:00</small>}
     {routine.moves.map((m,i) => <Technique key={i} index={i} move={m}/>)}
     {routine.warm && <small>{t("work.cool")} · 05:00</small>}
+    </>}
   </div>;
 }
 
@@ -197,7 +207,7 @@ export function Training({ view, goto, scheduleAt, storage, date, get, change, s
   function showRoutine(r?: Routine) { open(r); build(undefined); mark(false); top(); }
   function edit(r?: Routine) {
     build(r?.name ? r : {
-      ...(r ?? { ...programs[3], moves: [] }),
+      ...(r ?? emptyRoutine),
       batch: undefined, id: "custom-" + Date.now(),
       name: r ? workoutName(r,t) : "",
     });
@@ -233,39 +243,50 @@ export function Training({ view, goto, scheduleAt, storage, date, get, change, s
   }} cancel={() => { build(undefined); top(); }}/></>;
 
   const query = search.trim().toLowerCase();
-  const items = [...custom, ...programs].filter(r => {
-    if (equipment === "none" ? r.moves.some(gear) : equipment && !r.moves.some(m => gear(m) === equipment)) return false;
-    if (query && ![workoutName(r,t), ...r.moves.map(m => t("move." + m))].some(name => name.toLowerCase().includes(query))) return false;
+  const featured = [shortSessions[0], ...longSessions.slice(0,4), ...shortSessions.slice(1), ...longSessions.slice(4)];
+  const items = [...custom, ...featured].filter(r => {
+    const movesInSession = routineMoves(r);
+    if (equipment === "none" ? movesInSession.some(gear) : equipment && !movesInSession.some(m => gear(m) === equipment)) return false;
+    if (query && ![workoutName(r,t), ...movesInSession.map(m => t("move." + m)), ...(r.blocks ?? []).map(b => t("block." + b.focus))].some(name => name.toLowerCase().includes(query))) return false;
     return group === "all" || (group === "favorites" && favorites.includes(r.id)) ||
-    (group === "mine" && !!r.name) || (group === "short" && duration(r) <= 600) || r.activity === group;
+    (group === "mine" && !!r.name) || (group === "short" && duration(r) <= 600) ||
+    (group === "long" && duration(r) >= 1800) || (group === "extended" && duration(r) >= 2700) || r.activity === group;
   });
   const wasDone = selected.entries.some(e => e.type === "sport" && e.result?.routine.id === routine.id);
   return <div className="work-hub">
     {problem}
+    {draft && <div className="work-resume">
+      <div><small>{t("work.pending")} · {clock(seconds(draft))}</small><strong>{workoutName(draft.routine,t)}</strong></div>
+      <button className="fit-btn" onClick={() => { activate({ run: draft, autoplay: false }); top(); }}>{t("work.resume")}</button>
+    </div>}
     {view !== "1" && <div hidden={!!detail}>
       <FitnessStudio view={view} get={get} date={date} scheduleAt={scheduleAt} open={(r,d) => { if (d) change(d); showRoutine(r); }}
         visit={(d,v) => { change(d); goto(v); }}/>
     </div>}
     {(view === "1" || detail) && <>
-    {draft && <div className="work-resume">
-      <div><small>{t("work.pending")} · {clock(seconds(draft))}</small><strong>{workoutName(draft.routine,t)}</strong></div>
-      <button className="fit-btn" onClick={() => { activate({ run: draft, autoplay: false }); top(); }}>{t("work.resume")}</button>
-    </div>}
     <div className="work-main">
       <div className="work-left">
         {detail ? <Overview routine={detail} edit={() => edit(detail)} start={() => start(detail)}
-          plan={() => plan(selected.plan?.id === detail.id ? undefined : detail)}
+          back={t(view === "1" ? "work.library" : "studio." + view)}
+          plan={async () => {
+            if (selected.plan && selected.plan.id !== detail.id && !await confirm({
+              title: t("series.replace"), text: weekday + " · " + workoutName(selected.plan, t) + " → " + workoutName(detail, t),
+              ok: t("series.replaceOk"),
+            })) return;
+            plan(selected.plan?.id === detail.id ? undefined : detail);
+          }}
           planned={selected.plan?.id === detail.id} date={date} close={() => showRoutine()}/> :
           <>
             <section className="work-feature">
               <Demo move={cover(routine)} simple/>
               <div><small>{selected.plan ? (wasDone ? t("work.done") : t("work.planned")) + " · " + weekday : dayKey(date) === dayKey(new Date()) ? t("studio.today") : t("studio.suggest")}</small>
                 <h2>{workoutName(routine,t)}</h2>
-                <p><Clock3 size={15}/><Length r={routine}/> · <Equipment r={routine}/></p>
+                <p><Clock3 size={15}/><span><Length r={routine}/> · <Equipment r={routine}/></span></p>
                 <button onClick={() => showRoutine(routine)}><CirclePlay size={21}/>{t("work.open")}</button>
               </div>
             </section>
-            <button className="studio-pick" onClick={() => goto("courses")}><CalendarDays size={20}/>{t("studio.pick")}<ChevronRight size={17}/></button>
+            <button className="studio-pick" onClick={() => goto("courses")}><CalendarDays size={20}/>
+              <span>{t("studio.pick")}<small>{t("series.courseHint")}</small></span><ChevronRight size={17}/></button>
             {saved && <p className="work-saved" role="status"><Check size={18}/>{t("work.saved")} · {weekday}</p>}
             <Week date={date} get={get} change={d => { change(d); mark(false); }} goal={goal} onGoal={n => { target(n); persist("goal", n); }}/>
           </>}
@@ -281,7 +302,7 @@ export function Training({ view, goto, scheduleAt, storage, date, get, change, s
               <input type="search" value={search} placeholder={t("studio.find")} aria-label={t("studio.find")} onChange={e => { find(e.target.value); more(7); }}/>
               <GearPicker value={equipment} select={k => { choose(k); more(7); }}/>
             </div>
-            <div className="work-chips">{["all","short","gym","walk","mine","favorites"].map(k =>
+            <div className="work-chips">{["all","short","long","extended","gym","walk","mine","favorites"].map(k =>
               <button key={k} aria-pressed={group===k} onClick={() => { filter(k); more(7); }}>{k === "favorites" ? t("studio.fav") : t(k==="gym" || k==="walk" ? "fit." + k : "work." + k)}</button>)}</div>
             {!items.length && <><p>{t(!query && !equipment && group === "mine" ? "work.noCustom" : group === "favorites" && !favorites.length ? "studio.emptyFav" : "studio.none")}</p>
               <button className="work-text" onClick={() => { filter("all"); find(""); choose(""); }}>{t("studio.clear")}</button></>}
