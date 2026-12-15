@@ -1,5 +1,14 @@
 [
  {
+  "version": "1.43",
+  "date": "2026-12-15",
+  "title": {"ru": "Поиск рецептов в дневнике", "en": "Recipe search in the diary"},
+  "items": {
+   "ru": ["В окне «Записать еду» поле поиска больше не перекрывает рецепты. Список прокручивается отдельно и возвращается к началу при смене запроса."],
+   "en": ["In the food diary, the search field no longer covers recipes. Results scroll separately and return to the top when you change the search."]
+  }
+ },
+ {
   "version": "1.42",
   "date": "2026-12-15",
   "title": {"ru": "Выбор упражнений и инвентаря", "en": "Picking exercises and equipment"},
