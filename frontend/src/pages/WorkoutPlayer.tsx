@@ -1,3 +1,4 @@
+import { Demo } from "./WorkoutDemo";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, Check, ChevronLeft, Pause, Play, SkipForward, Volume2, VolumeX } from "lucide-react";
 import { useT } from "../i18n";
@@ -155,11 +156,15 @@ export function Player({ initial, saveDraft, leave, finish, autoplay }: {
         <div className="work-track"><i style={{width: 100 * (run.index + 1 - remaining / current.seconds) / list.length + "%"}}/></div>
         <h2 aria-live="polite">{t("move." + current.move)}</h2>
         <strong role="timer">{clock(remaining)}</strong>
-        <p>{t("cue." + current.move)}</p>
+        {current.move === "rest" ? <div className="studio-preview">{next ? <>
+          <img width="100" height="100" src={"/fit/" + next.move + ".jpg"} alt=""/>
+          <span>{t("studio.next")}<b>{t("move." + next.move)}</b></span>
+        </> : t("work.finish")}</div> : <Demo move={current.move} running={playing}/>}
         <div className="work-controls">
           <button onClick={() => play(!playing)}>{playing ? <Pause/> : <Play/>}{t(playing ? "fit.stop" : "work.resume")}</button>
           <button onClick={() => setRun(r => ({ ...r, index: r.index + 1 }))}><SkipForward size={18}/>{t("work.skip")}</button>
         </div>
+        <p>{t("cue." + current.move)}</p>
       </div>
       <div className="fit-card work-next"><div><small>{t("work.elapsed")}</small><strong>{clock(elapsed)}</strong></div>
         <div><small>{t("work.next")}</small><strong>{next ? t("move." + next.move) + " · " + clock(next.seconds) : t("work.finish")}</strong></div>

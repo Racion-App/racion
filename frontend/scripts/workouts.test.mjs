@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { advance, begin, clock, duration, moves, programs, seconds, steps, validResult, validRoutine } from "../src/lib/workouts.ts";
+import { advance, begin, calendarFor, clock, courses, cover, duration, exercises, gear, moves, programs, seconds, steps, validResult, validRoutine } from "../src/lib/workouts.ts";
 
 test("Длительности и переводы всех готовых тренировок", () => {
   for (const lang of ["ru", "en"]) {
@@ -51,4 +51,28 @@ test("Повреждённые записи не запускают таймер
   for (const field of [{ rounds: 999 }, { work: 0 }, { moves: ["bad"] }, { moves: [] }, { rest: -3 }]) {
     assert.equal(validRoutine({ ...r, ...field }), false);
   }
+});
+
+test("Три занятия в неделю на свободные даты, в том числе на границе года", () => {
+  const first = new Date(2026, 11, 26, 22);
+  for (const course of courses) {
+    const plan = calendarFor(course, first);
+    assert.ok([6,9,12].includes(plan.length));
+    for (const [i, {date, routine}] of plan.entries()) {
+      assert.deepEqual(date, new Date(2026, 11, 26 + Math.floor(i / 3) * 7 + (i % 3) * 2, 12));
+      assert.ok(validRoutine({ ...routine, batch: course.id + ":2026-12-26" }));
+    }
+  }
+});
+
+test("Показ и техника доступны для каждого упражнения", () => {
+  assert.equal(new Set(programs.map(r => r.id)).size, programs.length);
+  for (const m of exercises) {
+    assert.ok(programs.some(p => p.moves.includes(m)), m);
+    for (const ext of ["jpg","mp4"]) {
+      assert.ok(readFileSync(new URL("../public/fit/" + m + "." + ext, import.meta.url)).length > 1000);
+    }
+  }
+  for (const p of programs) assert.ok(p.moves.includes(cover(p)));
+  for (const m of ["chest","neck","legBack"]) assert.equal(gear(m), "chairGear");
 });

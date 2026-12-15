@@ -1,5 +1,14 @@
 [
  {
+  "version": "1.41",
+  "date": "2026-12-15",
+  "title": {"ru": "Фитнес с программами и показом упражнений в 3D", "en": "Fitness programs and 3D exercise demos"},
+  "items": {
+   "ru": ["Выбери одну из пяти программ на две, три или четыре недели. Укажи дату старта и проверь расписание. В календарь попадут только свободные дни.", "Теперь в библиотеке 24 тренировки и 28 упражнений с показом в 3D. Можно замедлить движение вдвое, подобрать занятие по инвентарю и сохранить его в избранное.", "В разделе «Прогресс» видны дни тренировок за последние четыре недели, лучшие подходы и средние показатели питания за неделю."],
+   "en": ["Pick one of five programs lasting two to four weeks. Choose a start date and review your schedule. Only free days will be added to your calendar.", "Explore 24 workouts and 28 exercises with 3D demos. Slow the demo down to half speed, filter sessions by equipment and save your favorites.", "Progress shows training days over the past four weeks, best sets and weekly nutrition averages."]
+  }
+ },
+ {
   "version": "1.40",
   "date": "2026-12-15",
   "title": {"ru": "Тренировки по шагам и план на неделю", "en": "Guided workouts and weekly planning"},

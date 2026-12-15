@@ -176,7 +176,7 @@ for (const lang of langs) {
     fs.writeFileSync(path.join(dist, "shared-table.html"), sharedTable(app));
     // У дневника свой адрес для анонсов. Содержимое записей не должно попадать в вебвизор.
     const title = "Фитнес — дневник питания и тренировок · Рацион";
-    const description = "Выбери готовую тренировку или собери свою. Занимайся по таймеру, веди дневник питания и планируй неделю.";
+    const description = "Выбери программу на несколько недель или собери свою тренировку. Смотри упражнения в 3D, занимайся по таймеру и записывай питание и результаты.";
     const fitness = sharedTable(app)
       .replace('<meta name="referrer" content="no-referrer" />', '<meta name="referrer" content="same-origin" />')
       .replace(/<title>.*?<\/title>/, `<title>${title}</title>`)

@@ -1,8 +1,8 @@
 // Длительности в секундах. Состояние таймера в миллисекундах, без счётчика тиков.
-export const moves = ["march", "heels", "shoulders", "knees", "side", "walk", "sit", "mini", "calf", "leg", "wall", "curl", "squat", "bridge", "bird", "plank", "twist", "seated", "ankle", "rest", "easy"] as const;
+export const moves = ["march", "heels", "shoulders", "knees", "side", "walk", "sit", "mini", "calf", "leg", "wall", "curl", "squat", "bridge", "bird", "plank", "twist", "seated", "ankle", "rest", "easy", "neck", "chest", "sideBend", "legBack", "balance", "press", "crossPress", "reach"] as const;
 export type Move = typeof moves[number];
 export type Routine = {
-  id: string; name?: string; moves: Move[]; rounds: number; work: number; rest: number;
+  batch?: string; id: string; name?: string; moves: Move[]; rounds: number; work: number; rest: number;
   warm: boolean; activity: "walk" | "gym" | "other";
 };
 export const programs: Routine[] = [
@@ -14,10 +14,50 @@ export const programs: Routine[] = [
   { id: "mat", moves: ["bridge", "bird", "plank"], rounds: 2, work: 30, rest: 30, warm: true, activity: "gym" },
   { id: "weights", moves: ["squat", "curl", "wall"], rounds: 3, work: 35, rest: 25, warm: true, activity: "gym" },
   { id: "outdoor", moves: ["walk", "easy"], rounds: 4, work: 90, rest: 0, warm: true, activity: "walk" },
+  { id: "loosen", moves: ["neck", "chest", "twist", "shoulders"], rounds: 1, work: 45, rest: 15, warm: false, activity: "other" },
+  { id: "wake", moves: ["march", "shoulders", "heels", "sideBend", "side", "knees"], rounds: 2, work: 30, rest: 10, warm: false, activity: "walk" },
+  { id: "evening", moves: ["shoulders", "sideBend", "neck", "chest", "twist", "ankle"], rounds: 2, work: 35, rest: 15, warm: false, activity: "other" },
+  { id: "stable", moves: ["balance", "calf", "leg", "legBack"], rounds: 2, work: 30, rest: 30, warm: true, activity: "gym" },
+  { id: "seatFlow", moves: ["seated", "ankle", "neck", "chest", "twist", "seated"], rounds: 2, work: 30, rest: 10, warm: false, activity: "other" },
+  { id: "kitchen", moves: ["shoulders", "heels", "sideBend", "march"], rounds: 1, work: 30, rest: 15, warm: false, activity: "other" },
+  { id: "floor", moves: ["bridge", "press", "bird", "crossPress", "plank"], rounds: 2, work: 30, rest: 30, warm: true, activity: "gym" },
+  { id: "glutes", moves: ["legBack", "mini", "calf", "leg", "sit"], rounds: 3, work: 30, rest: 30, warm: true, activity: "gym" },
+  { id: "arms", moves: ["wall", "curl", "shoulders", "wall"], rounds: 2, work: 30, rest: 30, warm: true, activity: "gym" },
+  { id: "stride", moves: ["march", "heels", "knees", "side", "walk"], rounds: 3, work: 35, rest: 25, warm: true, activity: "walk" },
+  { id: "strideLong", moves: ["walk", "walk", "easy"], rounds: 4, work: 120, rest: 0, warm: true, activity: "walk" },
+  { id: "steady", moves: ["march", "side", "walk", "easy"], rounds: 2, work: 60, rest: 0, warm: true, activity: "walk" },
+  { id: "weighted", moves: ["squat", "curl", "squat", "wall", "curl"], rounds: 3, work: 30, rest: 30, warm: true, activity: "gym" },
+  { id: "support", moves: ["sit", "calf", "legBack", "mini"], rounds: 2, work: 25, rest: 35, warm: true, activity: "gym" },
+  { id: "control", moves: ["bird", "bridge", "reach", "press", "crossPress"], rounds: 3, work: 30, rest: 30, warm: true, activity: "gym" },
+  { id: "floorShort", moves: ["bird", "bridge", "press"], rounds: 1, work: 30, rest: 30, warm: true, activity: "gym" },
 ];
 
+export type Course = { id: string; cover: Move; sessions: string[] };
+export const courses: Course[] = [
+  { id: "restart", cover: "knees", sessions: ["starter", "kitchen", "wake", "steady", "wake", "outdoor"] },
+  { id: "desk", cover: "chest", sessions: ["loosen", "chair", "kitchen", "chair", "loosen", "seatFlow", "seatFlow", "chair", "evening"] },
+  { id: "home", cover: "leg", sessions: ["support", "chair", "floorShort", "basic", "evening", "mat", "legs", "loosen", "floor", "glutes", "seatFlow", "control"] },
+  { id: "walking", cover: "side", sessions: ["starter", "wake", "steady", "steps", "evening", "outdoor", "stride", "wake", "steps", "outdoor", "steady", "strideLong"] },
+  { id: "strength", cover: "curl", sessions: ["arms", "seatFlow", "floorShort", "weights", "evening", "mat", "weighted", "chair", "floor", "weights", "loosen", "control"] },
+];
+
+// Даты отсчитываются от выбранного первого занятия в местном времени.
+export function calendarFor(course: Course, first: Date) {
+  return course.sessions.map((id, i) => {
+    const date = new Date(first.getFullYear(), first.getMonth(), first.getDate() + Math.floor(i / 3) * 7 + [0,2,4][i % 3], 12);
+    const routine = programs.find(p => p.id === id);
+    if (!routine) throw new Error("Missing routine " + id);
+    return { date, routine };
+  });
+}
+
+export const exercises = moves.filter(m => m !== "rest");
+export function cover(r: Routine) {
+  return r.moves.find(m => ["knees", "curl", "bridge", "mini", "sideBend", "chest", "leg", "balance", "reach", "seated"].includes(m)) ?? r.moves[0];
+}
+
 export function validRoutine(r: Routine | undefined): r is Routine {
-  return !!r && typeof r.id === "string" && (programs.some(p => p.id === r.id) ||
+  return !!r && (r.batch === undefined || typeof r.batch === "string") && typeof r.id === "string" && (programs.some(p => p.id === r.id) ||
     (typeof r.name === "string" && !!r.name.trim() && r.name.length <= 56)) &&
     Array.isArray(r.moves) && r.moves.length > 0 && r.moves.length <= 12 &&
     r.moves.every(m => moves.includes(m) && m !== "rest") && typeof r.warm === "boolean" &&
@@ -28,9 +68,9 @@ export function validRoutine(r: Routine | undefined): r is Routine {
 }
 
 export function gear(m: Move) {
-  if (["sit", "mini", "calf", "leg", "seated", "ankle", "twist"].includes(m)) return "chairGear";
-  if (["bird", "bridge", "plank"].includes(m)) return "matGear";
-  if (m === "wall") return "wallGear";
+  if (["sit", "mini", "calf", "leg", "seated", "ankle", "twist", "neck", "chest", "legBack"].includes(m)) return "chairGear";
+  if (["bird", "bridge", "plank", "press", "crossPress", "reach"].includes(m)) return "matGear";
+  if (m === "wall" || m === "balance") return "wallGear";
   if (m === "curl" || m === "squat") return "weightsGear";
   return "";
 }
@@ -39,7 +79,7 @@ export type Step = { move: Move; seconds: number; phase: "warm" | "work" | "rest
 export function steps(r: Routine) {
   const list: Step[] = [];
   if (r.warm) {
-    if (r.id === "outdoor") list.push({ move: "easy", phase: "warm", seconds: 300, round: 0 });
+    if (r.id === "outdoor" || r.id === "strideLong") list.push({ move: "easy", phase: "warm", seconds: 300, round: 0 });
     else for (const move of ["march", "shoulders", "heels", "march", "side"] as const) {
       list.push({ move, phase: "warm", seconds: 60, round: 0 });
     }
