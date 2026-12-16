@@ -220,7 +220,7 @@
     return b;
   }
   function picture(parent,url) {
-    if(!url?.startsWith('/images/'))return;
+    if(typeof url!=='string' || !/^\/(?:images\/(?:recipes|ingredients)|media\/recipe)\/[a-zA-Z0-9._/-]+$/.test(url) || url.includes('..'))return;
     const img=element(parent,'img');
     img.alt='';
     img.loading='lazy';
