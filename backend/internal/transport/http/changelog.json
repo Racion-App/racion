@@ -1,5 +1,14 @@
 [
  {
+  "version": "1.53",
+  "date": "2026-12-16",
+  "title": {"ru": "Кухонный помощник и энциклопедия", "en": "Kitchen assistant and cooking guides"},
+  "items": {
+   "ru": ["Спросите GigaChat 4, что приготовить из ваших продуктов. Помощник ищет блюда в «Рационе», собирает черновик меню и рассчитывает покупки. Можно подключить избранное, последнюю неделю и блюда из «Моего стола».", "В кулинарной энциклопедии можно узнать, сколько варить крупу, как отмерить муку без весов и чем заменить продукты. Калькулятор пересчитает пропорции для вашего рецепта."],
+   "en": ["The Russian site now has a GigaChat 4 assistant that searches the recipe catalog, drafts weekly menus and works out a grocery list.", "The new Russian cooking guides include calculators for grains, kitchen measures and ingredient swaps."]
+  }
+ },
+ {
   "version": "1.52",
   "date": "2026-12-16",
   "title": {"ru": "Как выбрать блюдо по цене и калорийности", "en": "Find recipes by price and calories"},

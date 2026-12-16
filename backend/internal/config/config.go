@@ -20,6 +20,7 @@ type Config struct {
 	GeoDir          string // папка файла базы городов DB-IP (пусто — только страна)
 	PushContact     string // контакт оператора для VAPID (mailto:…), его видят push-сервисы
 	VkusvillMCP     string // MCP-сервер ВкусВилла для корзины ссылкой; пусто — mcp.vkusvill.ru
+	CloudRUKey      string
 	OpenAIKey       string // ключ OpenAI для переводов и улучшения рецептов; пусто — функции ИИ выключены
 	OpenAIModel     string // модель для ИИ; по умолчанию gpt-5-nano
 	MistralKey      string // бесплатные уровни провайдеров: любой из ключей включает помощника и переводы
@@ -86,6 +87,7 @@ func Load() Config {
 		ImagesDir:     env("IMAGES_DIR", "../frontend/public/images"),
 		GeoDir:        env("GEO_DIR", os.TempDir()),
 		PushContact:   env("PUSH_CONTACT", "mailto:admin@racion.app"),
+		CloudRUKey:    env("CLOUDRU_API_KEY", ""),
 		OpenAIKey:     env("OPENAI_API_KEY", ""),
 		OpenAIModel:   env("OPENAI_MODEL", "gpt-5-nano"),
 		MistralKey:    env("MISTRAL_API_KEY", ""),

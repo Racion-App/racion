@@ -3051,3 +3051,108 @@ button.fastcal__day { width: 100%; padding: 0; font: inherit; color: inherit; cu
   button:disabled {color:var(--ds-label-tertiary);cursor:default;}
   output {font-size:17px;font-weight:600;}
 }
+
+.kitchen-chat,.kitchen-guide,.kitchen-index,.kitchen-articles,.kitchen-links {
+  [hidden], &[hidden] {display:none!important;}
+  h1,h2,p {margin:0;}
+  h1 {font-size:clamp(21px,3vw,29px);letter-spacing:-.03em;line-height:1.13;}
+  h2 {font-size:20px;letter-spacing:-.02em;}
+  p {line-height:1.5;}
+  small {font-size:13px;line-height:1.4;color:var(--ds-label-secondary);}
+  button {cursor:pointer;}
+  button:disabled {opacity:.55;cursor:default;}
+  table {width:100%;border-collapse:collapse;font-size:14px;}
+  th,td {padding:10px 0;border-top:1px solid var(--ds-separator);text-align:left;}
+  td {padding-left:9px;text-align:right;font-variant-numeric:tabular-nums;}
+  summary {cursor:pointer;font-weight:600;line-height:1.4;}
+}
+.kitchen-links {
+  display:flex;align-items:center;gap:8px 18px;flex-wrap:wrap;font-size:15px;font-weight:500;
+}
+.kitchen-chat {
+  display:grid;gap:20px;min-width:0;
+  &__header {display:flex;align-items:center;gap:12px;padding-top:8px;
+    p {font-size:14px;color:var(--ds-label-secondary);margin-top:4px;}
+    button {margin-left:auto;}
+  }
+  &__mark {background:var(--ds-blue-tint);color:var(--ds-blue);width:48px;height:48px;display:grid;place-items:center;flex:none;border-radius:16px;}
+  &__layout {display:grid;grid-template-columns:minmax(0,1fr) minmax(265px,30%);align-items:start;gap:20px;}
+  [data-thread] {display:grid;gap:16px;overflow-wrap:anywhere;min-width:0;}
+  [data-thread]:empty {display:none;}
+  [data-progress] {color:var(--ds-label-secondary);font-size:15px;}
+}
+.kitchen-main,.kitchen-aside section,.kitchen-aside nav,.kitchen-calculator,.kitchen-explain,.kitchen-index {
+  background:var(--ds-bg-elevated);border:1px solid var(--ds-separator);border-radius:var(--ds-radius-lg);padding:clamp(16px,2.4vw,25px);min-width:0;
+}
+.kitchen-main {
+  display:grid;gap:20px;
+  [data-intro] h2 {font-size:clamp(23px,3vw,30px);margin-bottom:6px;letter-spacing:-.035em;}
+  [data-intro] p {color:var(--ds-label-secondary);font-size:16px;}
+  .kitchen-hint {margin-top:10px;}
+}
+.kitchen-selected,.kitchen-prompts button {
+  display:flex;align-items:center;text-align:left;gap:12px;padding:8px;
+  background:var(--ds-fill-4);border:1px solid transparent;border-radius:var(--ds-radius-md);color:var(--ds-label-primary);
+  font-size:15px;font-weight:500;line-height:1.35;
+  img {width:50px;height:50px;border-radius:10px;object-fit:cover;flex:none;}
+  b {display:block;}
+}
+.kitchen-selected {margin-bottom:16px;}
+.kitchen-prompts {display:grid;gap:8px;margin-top:18px;
+ button {padding-right:14px;min-height:50px;}
+ button:hover {border-color:var(--ds-blue);}
+}
+.kitchen-reset {background:transparent;padding:5px 0;border:0;color:var(--ds-blue);font-size:14px;font-weight:600;}
+.kitchen-hint {font-size:13px;color:var(--ds-label-secondary);}
+.kitchen-compose {
+  display:grid;gap:4px;padding:13px;border:1px solid var(--ds-separator);border-radius:var(--ds-radius-lg);
+  &:focus-within {border-color:var(--ds-blue);box-shadow:var(--ds-shadow-focus);}
+  textarea {background:transparent;font:inherit;color:inherit;width:100%;resize:vertical;min-height:76px;border:0;outline:0;line-height:1.4;font-size:16px;}
+  >div {display:flex;justify-content:flex-end;align-items:center;gap:16px;}
+}
+.kitchen-user {background:var(--ds-blue-tint);padding:12px 16px;justify-self:end;max-width:90%;border-radius:18px 18px 3px 18px;white-space:pre-wrap;}
+.kitchen-response {display:grid;gap:10px;
+ p {white-space:pre-wrap;}
+ .kitchen-source {font-weight:600;color:var(--ds-blue);}
+ details {background:var(--ds-fill-4);border-radius:var(--ds-radius-md);padding:14px;}
+ summary {color:var(--ds-blue);}
+ details p, table {font-size:14px;margin-top:10px;}
+ .kitchen-reset {justify-self:start;}
+}
+.kitchen-card {display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:10px 0;border-top:1px solid var(--ds-separator);
+ a {flex:1 1 200px;display:flex;align-items:center;gap:10px;min-width:0;}
+ b {font-size:15px;}
+ small {display:block;margin-top:3px;}
+ img {width:60px;height:60px;border-radius:10px;object-fit:cover;}
+}
+.kitchen-aside {display:grid;gap:14px;
+ section,nav {display:grid;gap:14px;padding:18px;font-size:14px;}
+ nav a {display:flex;justify-content:space-between;font-size:15px;font-weight:500;}
+ label {display:flex;gap:10px;font-size:15px;font-weight:600;cursor:pointer;}
+ input {width:19px;height:19px;flex:none;accent-color:var(--ds-blue);margin:0;}
+ small {display:block;margin-top:3px;font-weight:400;}
+ p {color:var(--ds-label-secondary);}
+}
+.kitchen-about {font-size:15px;max-width:70ch; p {margin-top:12px;color:var(--ds-label-secondary);}}
+.kitchen-guide {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px;align-items:start;}
+.kitchen-calculator,.kitchen-explain,.kitchen-index {
+ display:grid;gap:16px;
+ input {width:100%;font-size:16px;min-height:46px;}
+ [data-conversion] {display:grid;gap:8px;}
+ label {font-size:14px;font-weight:500;}
+ output {color:var(--ds-blue);font-size:21px;font-weight:600;}
+}
+.kitchen-articles {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:12px;
+ a {display:grid;align-content:space-between;gap:16px;background:var(--ds-bg-elevated);border:1px solid var(--ds-separator);padding:17px;border-radius:var(--ds-radius-lg);font-weight:600;color:var(--ds-label-primary);}
+ a:hover {border-color:var(--ds-blue);}
+ small {color:var(--ds-blue);font-weight:600;font-size:14px;}
+}
+[data-article-group][hidden]{display:none!important;}
+@media (max-width:740px) {
+ .kitchen-chat__layout,.kitchen-guide {grid-template-columns:minmax(0,1fr);gap:14px;}
+ .kitchen-chat__header {flex-wrap:wrap;gap:8px;}
+ .kitchen-chat__mark {width:38px;height:38px;border-radius:12px;}
+ .kitchen-chat__header>div:nth-child(2) {flex:1 1 190px;}
+ .kitchen-prompts button {font-size:14px;gap:8px;}
+ .kitchen-main {gap:14px;}
+}

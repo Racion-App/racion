@@ -498,6 +498,9 @@ func (s *Server) recipePage(w http.ResponseWriter, r *http.Request) {
 		if priced && cost > 0 && !rc.IsJar() {
 			data["PortionTotals"] = portionTotals(pl.Country, cost)
 		}
+		if !rc.Hidden {
+			data["AskRecipe"] = rc.ID
+		}
 		menus := append(recipeMenuLinks(rc.ID), s.selectionsForRecipe(rc.ID)...)
 		data["MenuLinks"] = append(menus, shelfLinks(s.catalog, rc.ID)...)
 	}

@@ -284,6 +284,32 @@ func (p *Plans) Mine(ctx context.Context, userID string) ([]domain.PlanSummary, 
 	return p.plans.ByUser(ctx, userID)
 }
 
+// LatestKitchenWeek читает только собственную неделю пользователя. Ссылки по приглашению,
+// столы и праздники в контекст помощника не входят.
+func (p *Plans) LatestKitchenWeek(ctx context.Context, uid string) (planner.Plan, error) {
+	if uid == "" {
+		return planner.Plan{}, domain.ErrUnauthorized
+	}
+	rows, err := p.Mine(ctx, uid)
+	if err != nil {
+		return planner.Plan{}, err
+	}
+	for _, row := range rows {
+		if row.Shared || row.Occasion != nil {
+			continue
+		}
+		record, err := p.plans.Get(ctx, row.ID)
+		if err != nil {
+			return planner.Plan{}, err
+		}
+		if record.OwnerID == nil || *record.OwnerID != uid || record.Plan.Basket != nil || record.Plan.Occasion != nil {
+			continue
+		}
+		return record.Plan, nil
+	}
+	return planner.Plan{}, domain.ErrNotFound
+}
+
 func (p *Plans) Rename(ctx context.Context, id, userID, title string) error {
 	title = strings.TrimSpace(title)
 	if len(title) > 80 {
