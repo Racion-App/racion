@@ -33,10 +33,54 @@
   var U=list.dataset,dec=U.dec||',';
   function trim(v){return v.toFixed(2).replace(/\.?0+$/,'').replace('.',dec)}
   function fmt(v,u){if(u==='pcs'){return (v%1?trim(v):v)+' '+U.uPcs}if(u==='ml'){return v>=1000?trim(v/1000)+' '+U.uL:Math.round(v)+' '+U.uMl}return v>=1000?trim(v/1000)+' '+U.uKg:Math.round(v)+' '+U.uG}
+  // Стоимость всей покупки по фасовке из каталога, с учётом запасов дома.
+  var basket=document.querySelector('[data-shop-check]');
+  var updateBasket;
+  if (basket) {
+    var rows=Array.from(basket.querySelectorAll('[data-shop-row]'));
+    var clear=basket.querySelector('[data-shop-clear]');
+    var result=basket.querySelector('[data-shop-total]');
+    var info=basket.dataset, digits=Number(info.decimals);
+    var amountFmt=new Intl.NumberFormat(info.locale || document.documentElement.lang, {minimumFractionDigits:digits,maximumFractionDigits:digits});
+    var money=function(value) {
+      var num=amountFmt.format(value);
+      return '≈ '+(info.prefix==='true'?info.symbol+num:num+' '+info.symbol);
+    };
+    updateBasket=function() {
+      var sum=0, marked=0;
+      rows.forEach(function(row) {
+        var d=row.dataset, amount=Number(d.need)*n, pack=Number(d.size);
+        var count=Math.ceil(amount/pack-1e-9);
+        var loose=d.weight==='true', unit=d.measure;
+        var bought=loose?(unit==='pcs'?Math.ceil(amount):amount):count*pack;
+        var price=bought/pack*Number(d.price), rest=bought-amount;
+        var done=row.querySelector('input').checked;
+        if (done) marked++; else sum+=price;
+        row.classList.toggle('is-stocked',done);
+        row.querySelector('[data-shop-qty]').textContent=loose?fmt(bought,unit):count+' × '+fmt(pack,unit);
+        row.querySelector('[data-shop-cost]').textContent=money(price);
+        var left=row.querySelector('.shop-check__left'),next=row.querySelector('[data-next-need]');
+        left.hidden=rest<1e-6;
+        left.querySelector('span').textContent=fmt(rest,unit);
+        if(next)next.hidden=rest+1e-6<Number(next.dataset.nextNeed);
+      });
+      result.textContent=marked===rows.length?info.ready:money(sum);
+      clear.disabled=marked===0;
+    };
+    basket.querySelector('.shop-check__controls').hidden=false;
+    rows.forEach(function(row){row.querySelector('input').hidden=false;});
+    basket.addEventListener('change',updateBasket);
+    clear.addEventListener('click',function(){
+      rows.forEach(function(row){row.querySelector('input').checked=false;});
+      updateBasket();
+    });
+    updateBasket();
+  }
   document.querySelectorAll('[data-portions]').forEach(function(b){b.addEventListener('click',function(){
     var glass=document.querySelector('[data-glass-ml]');
     n=Math.min(glass?40:(prices?prices.length:12),Math.max(1,n+Number(b.dataset.portions)));out.textContent=n;
     if(total && prices)total.textContent=prices[n-1];
+    if(updateBasket)updateBasket();
     if(glass){
       var ml=n*Number(glass.dataset.glassMl);
       glass.querySelector('[data-glasses]').textContent=n;

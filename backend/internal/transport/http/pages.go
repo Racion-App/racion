@@ -221,7 +221,7 @@ type recipeCard struct {
 
 func (s *Server) card(r planner.Recipe, pl pageLocale) recipeCard {
 	kcal, _, _, _ := s.catalog.Nutrition(r)
-	cost, priced := s.catalog.PortionCost(r, pl.Country.Code)
+	cost, priced := recipePrice(s.catalog, r, pl.Country.Code)
 	tx := r.Text(pl.L)
 	c := recipeCard{
 		ID: r.ID, Title: tx.Title, Slot: r.Slot, Slot_: planner.SlotLabel(pl.L, r.Slot), TimeMin: r.TimeMin,

@@ -52,8 +52,15 @@ func (s *Server) pageList() []service.Page {
 		if rc.Hidden {
 			continue
 		}
-		if hint := recipeHint(rc, i18n.RU); hint != nil {
-			localized("/recipe/"+rc.ID, i18n.RU, hint)
+		for l := range shoppingLabels {
+			if rc.Own || !hasLang(rc, l) {
+				continue
+			}
+			if version := shoppingVersion(cat, rc, l); version != nil {
+				localized("/recipe/"+rc.ID, l, version)
+			} else if hint := recipeHint(rc, l); hint != nil {
+				localized("/recipe/"+rc.ID, l, hint)
+			}
 		}
 		if strings.HasPrefix(rc.ID, "wean_") {
 			weaning = append(weaning, rc.ID+"-"+strconv.Itoa(kidMinAge(rc)))
@@ -82,6 +89,30 @@ func (s *Server) pageList() []service.Page {
 			}
 		}
 		pages = append(pages, service.Page{Path: hub.Path, Hash: hex.EncodeToString(sum.Sum(nil)), Langs: topicLangs})
+	}
+	parents, topics := map[string]bool{}, map[string]bool{}
+	for _, g := range recipeSelections {
+		parents[g.Parent] = true
+		for _, id := range g.Topics {
+			topics[id] = true
+		}
+	}
+	localized("/collections", i18n.RU, s.selectionIndex())
+	for id := range parents {
+		if id == "new-year-table" {
+			continue
+		} // У этой страницы есть собственное меню выше.
+		if links := s.selectionLinks(id, ""); len(links) > 0 {
+			localized("/collection/"+id, i18n.RU, links)
+		}
+	}
+	for id := range topics {
+		if links := s.selectionsForTopic(id); len(links) > 0 {
+			localized("/recipes/from/"+id, i18n.RU, struct {
+				Intro string
+				Links []recipeMenuLink
+			}{ingredientGuideIntro[id], links})
+		}
 	}
 	for _, g := range recipeSelections {
 		if !g.available(cat) {

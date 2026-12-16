@@ -1,5 +1,14 @@
 [
  {
+  "version": "1.51",
+  "date": "2026-12-16",
+  "title": {"ru": "Сколько денег взять в магазин", "en": "Estimate your grocery bill"},
+  "items": {
+   "ru": ["В русских и турецких рецептах можно посчитать, сколько стоят продукты с учётом целых упаковок. Меняйте число порций и отмечайте, что уже есть дома. Если часть пачки останется, подскажем, в каком ещё блюде её можно использовать.", "Появилось 14 подборок, в том числе маринады для шашлыка, рыба на ужин за 20 минут и десерты в аэрогриле. В каталоге можно найти все 40 тематических подборок."],
+   "en": ["Russian and Turkish recipe pages now estimate the cost of whole packs. Adjust the serving count, check off ingredients you have and see how to use leftovers.", "The Russian catalog now links to 40 guides, including 14 new ones covering topics such as marinades, quick fish dinners and air fryer desserts."]
+  }
+ },
+ {
   "version": "1.50",
   "date": "2026-12-16",
   "title": {"ru": "Подсказки к шагам рецепта", "en": "Cooking tips for individual steps"},

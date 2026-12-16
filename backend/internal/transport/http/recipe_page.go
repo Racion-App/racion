@@ -174,7 +174,8 @@ func (s *Server) recipePage(w http.ResponseWriter, r *http.Request) {
 		tx = proofreadRecipe(rc.ID, tx)
 	}
 	kcal, prot, fat, carb := s.catalog.Nutrition(rc)
-	cost, priced := s.catalog.PortionCost(rc, pl.Country.Code)
+	cost, priced := recipePrice(s.catalog, rc, pl.Country.Code)
+	allHome := pantryOnly(s.catalog, rc)
 	pb := s.catalog.PriceBook()
 	local := s.catalog.LocalPrices(pl.Country.Code)
 
@@ -184,7 +185,7 @@ func (s *Server) recipePage(w http.ResponseWriter, r *http.Request) {
 	var dearest ingredientLine
 	for i, ri := range rc.Ingredients {
 		ing := s.catalog.Ingredients[ri.IngredientID]
-		pantry := ing.Pantry && !planner.JarBulk(rc, ri)
+		pantry := ing.Pantry && !planner.JarBulk(rc, ri) && (!allHome || ri.Amount < 1)
 		line := ingredientLine{N: i + 1, ID: ing.ID, Name: ing.LocalName(l), Amount: ri.Amount, Unit: ing.Unit, Pantry: pantry, Image: ing.Image}
 		line.ToTaste = ing.Pantry && ri.Amount < 1
 		if priced && !pantry {
@@ -488,6 +489,9 @@ func (s *Server) recipePage(w http.ResponseWriter, r *http.Request) {
 		"JarLabel": jarLabel, "ShelfLabel": shelfLabel, "StoreNote": storeNote, "GlassML": s.catalog.GlassML(rc),
 		"Ings": ings, "Steps": steps, "Hint": hint, "Related": related, "Kid": kid, "Tags": tags, "Sides": sides, "SidesTitle": sidesTitle, "SideFor": sideFor, "Notes": notesPtr(rc.NotesFor(l)),
 		"Equipment": eq, "Buy": buy, "Offer": offer, "SlotHref": slotHref, "SlotCrumb": slotCrumb, "AllLabel": allLabel, "Facts": facts,
+	}
+	if !rc.Own && !rc.Hidden && priced && cost > 0 && hasLang(rc, l) {
+		data["Shop"] = shoppingFor(s.catalog, ings, related, pl)
 	}
 	var buf bytes.Buffer
 	if l == i18n.RU && !rc.Own {

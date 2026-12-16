@@ -510,6 +510,9 @@ func (s *Server) collectionsPage(w http.ResponseWriter, r *http.Request) {
 	if pl.L == "tr" {
 		data["Sections"] = groupTurkishCollections(cols)
 	}
+	if pl.L == i18n.RU {
+		data["SelectionIndex"] = s.selectionIndex()
+	}
 	var buf bytes.Buffer
 	if err := pageTpl.ExecuteTemplate(&buf, "collections.html", data); err != nil {
 		s.log.Error("collections page", zap.Error(err))
