@@ -149,10 +149,17 @@ func TestKitchenVisualWeek(t *testing.T) {
 
 func TestKitchenLibrary(t *testing.T) {
 	seen, titles := map[string]bool{}, map[string]bool{}
-	if len(kitchenArticles) < 100 || len(kitchenNotes) != len(kitchenArticles) {
+	if len(kitchenArticles) < 500 || len(kitchenNotes) != len(kitchenArticles) {
 		t.Fatalf("got %d entries for %d guides", len(kitchenArticles), len(kitchenNotes))
 	}
-	for _, g := range kitchenGroups(kitchenRoot) {
+	groups := kitchenGroups(kitchenRoot)
+	if len(groups) < 26 {
+		t.Errorf("missing sections: got %d", len(groups))
+	}
+	for _, g := range groups {
+		if len(g.Entries) == 0 {
+			t.Error("empty section in kitchen index")
+		}
 		for _, e := range g.Entries {
 			n := e.Note()
 			if seen[e.Slug] || titles[e.Title] || e.Ingredient == "" || e.Title == "" || e.Intro == "" || e.Tip == "" ||
@@ -171,6 +178,19 @@ func TestKitchenLibrary(t *testing.T) {
 	}
 	if len(seen) != len(kitchenArticles) {
 		t.Error("not all guides are in the index")
+	}
+	if len(kitchenMath) < 8 {
+		t.Error("missing kitchen calculators")
+	}
+	for slug, calc := range kitchenMath {
+		if !seen[slug] || calc.Title == "" || calc.Method == "" || len(calc.Inputs) == 0 {
+			t.Errorf("invalid calculator on %q", slug)
+		}
+		for _, field := range calc.Inputs {
+			if field.Label == "" || field.Default <= 0 {
+				t.Errorf("bad field in calculator %q", slug)
+			}
+		}
 	}
 	for slug := range kitchenFocus {
 		if !seen[slug] {
@@ -221,6 +241,30 @@ func TestKitchenEvidence(t *testing.T) {
 	qty := ev.Examples[0].Qty
 	if len(qty) != 12 || qty[0] != "90 г" || qty[11] != "1080 г" || guideQty(0.5, "pcs") != "0,5 шт." {
 		t.Errorf("wrong quantities: %v", qty)
+	}
+}
+
+func TestKitchenEvidenceJars(t *testing.T) {
+	cat := planner.NewCatalog()
+	cat.Ingredients["daikon"] = planner.Ingredient{ID: "daikon", Name: "Дайкон", Unit: "g"}
+	article := kitchenEntry{Slug: "daikon", Name: "Дайкон", Ingredient: "daikon"}
+	add := func(id string, jar float64) {
+		r := planner.Recipe{ID: id, Title: "Дайкон", Image: "daikon.webp", Jar: jar, Own: id == "private", Hidden: id == "hidden",
+			Ingredients: []planner.RecipeIngredient{{IngredientID: "daikon", Amount: 210}}}
+		cat.Recipes = append(cat.Recipes, r)
+		cat.RecipeByID[id] = r
+	}
+	add("hidden", 0)
+	add("private", 0)
+	add("pickles", .5)
+	ev := kitchenEvidence(cat, article)
+	if !ev.Jars || len(ev.Examples) != 1 || ev.Examples[0].ID != "pickles" || ev.Examples[0].Qty[1] != "420 г" {
+		t.Fatalf("unexpected jar amounts: %+v", ev)
+	}
+	add("salad", 0)
+	ev = kitchenEvidence(cat, article)
+	if ev.Jars || len(ev.Examples) != 1 || ev.Examples[0].ID != "salad" {
+		t.Fatalf("expected servings only: %+v", ev)
 	}
 }
 

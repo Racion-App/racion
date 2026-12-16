@@ -17,9 +17,14 @@ import (
 //go:embed kitchen_guides.json
 var kitchenGuideData []byte
 
+//go:embed kitchen_lessons.json
+var kitchenLessons []byte
+
 type kitchenNote struct {
 	Slug, Kind, Ingredient, Name, Title, Short, Intro, Tip string
 	Steps                                                  []string
+	Recipe, Focus                                          string
+	Lesson                                                 bool
 	Question, Answer, ExampleTitle, Example                string
 }
 
@@ -39,15 +44,38 @@ var kitchenCategories = []kitchenGroup{
 	{ID: "dairy", Title: "Молочные продукты и сыры", Tab: "Сыры и молоко"},
 	{ID: "protein", Title: "Мясо, рыба и другие основные блюда", Tab: "Основные блюда"},
 	{ID: "seasoning", Title: "Зелень, специи и заправки", Tab: "Приправы"},
+	{ID: "equipment", Title: "Кухонная техника и инвентарь", Tab: "Техника"},
+	{ID: "breakfast", Title: "Каши и завтраки", Tab: "Завтраки"},
+	{ID: "veg-dishes", Title: "Овощные блюда и гарниры", Tab: "Блюда из овощей"},
+	{ID: "grains-dishes", Title: "Паста, рис и бобовые", Tab: "Паста и рис"},
+	{ID: "soups", Title: "Супы и бульоны", Tab: "Супы"},
+	{ID: "salads", Title: "Салаты и нарезка", Tab: "Салаты"},
+	{ID: "dough", Title: "Тесто, хлеб и пироги", Tab: "Тесто и хлеб"},
+	{ID: "cakes", Title: "Торты, кексы и печенье", Tab: "Торты и печенье"},
+	{ID: "snacks", Title: "Блины, вафли и бутерброды", Tab: "Блины и закуски"},
+	{ID: "sauces", Title: "Соусы и заправки", Tab: "Соусы"},
+	{ID: "desserts", Title: "Кремы и десерты", Tab: "Десерты"},
+	{ID: "drinks", Title: "Домашние напитки", Tab: "Напитки"},
+	{ID: "produce", Title: "Как выбирать и готовить овощи и фрукты", Tab: "Выбор овощей и фруктов"},
+	{ID: "pantry", Title: "Свойства продуктов и отличия сортов", Tab: "Свойства продуктов"},
+	{ID: "flavour", Title: "Как сочетать специи и зелень", Tab: "Вкус и аромат"},
+	{ID: "technique", Title: "Кулинарные приёмы и расчёты", Tab: "Приёмы и расчёты"},
 }
 
 var kitchenArticles, kitchenNotes = readKitchenNotes()
 
 func readKitchenNotes() ([]kitchenEntry, map[string]kitchenNote) {
-	var rows []kitchenNote
+	var rows, lessons []kitchenNote
 	if err := json.Unmarshal(kitchenGuideData, &rows); err != nil {
 		panic(err)
 	}
+	if err := json.Unmarshal(kitchenLessons, &lessons); err != nil {
+		panic(err)
+	}
+	for j := range lessons {
+		lessons[j].Lesson = true
+	}
+	rows = append(rows, lessons...)
 	notes := map[string]kitchenNote{}
 	entries := append([]kitchenEntry(nil), kitchenCalculators...)
 	for _, n := range rows {
@@ -62,7 +90,20 @@ func readKitchenNotes() ([]kitchenEntry, map[string]kitchenNote) {
 	return entries, notes
 }
 
+// Из рецепта ведём к материалу о конкретном приёме. Остальные статьи с тем же
+// ингредиентом остаются доступны через поиск и тематический раздел.
+var kitchenRecipeGuides = func() map[string][]kitchenEntry {
+	m := make(map[string][]kitchenEntry)
+	for _, e := range kitchenArticles {
+		if id := e.Note().Recipe; id != "" {
+			m[id] = append(m[id], e)
+		}
+	}
+	return m
+}()
+
 func (e kitchenEntry) Note() kitchenNote { return kitchenNotes[e.Slug] }
+func (e kitchenEntry) IsLesson() bool    { return e.Note().Lesson }
 func (e kitchenEntry) Section() string {
 	for _, g := range kitchenCategories {
 		if g.ID == e.Kind {
@@ -73,6 +114,20 @@ func (e kitchenEntry) Section() string {
 }
 func (e kitchenEntry) Source() recipeMenuLink {
 	switch e.Slug {
+	case "convection", "oven-level", "oven-two-trays":
+		return recipeMenuLink{"Режимы духовки · KitchenAid", "https://www.kitchenaid.com/pinch-of-help/major-appliances/oven-settings-and-symbols.html"}
+	case "blender-soup":
+		return recipeMenuLink{"Погружной блендер · инструкция Philips", "https://www.documents.philips.com/assets/20210504/1c76e90a6b4a4cf18863ad1e00b181b7.pdf#page=7"}
+	case "dough-rise", "dough-bread", "dough-flour", "dough-pizza", "dough-baguette", "dough-rye":
+		return recipeMenuLink{"Руководство по дрожжевому тесту · King Arthur Baking", "https://www.kingarthurbaking.com/learn/guides/yeast-baking"}
+	case "mixer-dough":
+		return recipeMenuLink{"Скорость замеса крюком · KitchenAid", "https://producthelp.kitchenaid.com/Countertop_Appliances/Stand_Mixers/Product_Info/Stand_Mixer_Tips_and_Tricks/Making_Bread_in_a_KitchenAid_Stand_Mixer"}
+	case "blender-smoothie":
+		return recipeMenuLink{"Как загрузить кувшин · Vitamix", "https://www.vitamix.com/us/en_us/tips"}
+	case "rice-cooker":
+		return recipeMenuLink{"Как пользоваться шкалой для риса · Zojirushi", "https://store.zojirushi.com/pages/rice-cookers-recipes/white-rice"}
+	case "oven-glass":
+		return recipeMenuLink{"Как пользоваться стеклянной формой · Pyrex", "https://pyrexhome.com/pages/frequently-asked-questions"}
 	case "barley-groats":
 		return recipeMenuLink{"Ячневая каша в «Рационе»", "/recipe/kid_barley_porridge"}
 	case "lentils", "lentils-green":
@@ -82,10 +137,33 @@ func (e kitchenEntry) Source() recipeMenuLink {
 	case "spinach", "chicken-breast", "chicken-thigh", "turkey", "ground-beef", "ground-chicken", "beef", "salmon", "cod", "shrimp", "sausages":
 		return recipeMenuLink{"Температура готовности продуктов · FoodSafety.gov", "https://www.foodsafety.gov/food-safety-charts/safe-minimum-internal-temperatures"}
 	}
-	if e.Kind == "vegetables" || e.Kind == "fruit" && e.Ingredient != "walnuts" && !strings.Contains(e.Ingredient, "frozen") && e.Ingredient != "raisins" {
+	freshProduce := e.Kind == "produce" && e.Ingredient != "dried_apricots" && e.Ingredient != "beet_boiled"
+	freshFruit := e.Kind == "fruit" && e.Ingredient != "walnuts" && !strings.Contains(e.Ingredient, "frozen") && e.Ingredient != "raisins"
+	if e.Kind == "vegetables" || freshProduce || freshFruit {
 		return recipeMenuLink{"Как подготовить овощи и фрукты · FDA", "https://www.fda.gov/food/buy-store-serve-safe-food/selecting-and-serving-produce-safely"}
 	}
 	return recipeMenuLink{}
+}
+
+// Значения по умолчанию воспроизводят пример в статье.
+type kitchenCalcField struct {
+	Label   string
+	Default float64
+}
+type kitchenCalc struct {
+	Title, Method string
+	Inputs        []kitchenCalcField
+}
+
+var kitchenMath = map[string]kitchenCalc{
+	"measure-pan":    {"Из круга в прямоугольник", "tray", []kitchenCalcField{{"Диаметр, см", 20}, {"Длина, см", 30}, {"Ширина, см", 20}, {"Продукт в рецепте, г", 200}}},
+	"scale-cake":     {"Новая порция для круглой формы", "circle", []kitchenCalcField{{"Исходный диаметр, см", 18}, {"Новый диаметр, см", 24}, {"Продукт в рецепте, г", 180}}},
+	"portion-pizza":  {"Вес теста на каждую пиццу", "pizza", []kitchenCalcField{{"Диаметр одной исходной пиццы, см", 32}, {"Диаметр каждой новой, см", 22}, {"Сколько новых пицц", 2}, {"Тесто на исходную пиццу, г", 400}}},
+	"halve-recipe":   {"Уменьшить круглый пирог вдвое", "half", []kitchenCalcField{{"Диаметр формы, см", 24}, {"Продукт в рецепте, г", 200}}},
+	"measure-liquid": {"Молоко в мерных ложках", "spoons", []kitchenCalcField{{"Нужный объём, мл", 125}}},
+	"measure-grain":  {"Сколько отмерить крупы", "yield", []kitchenCalcField{{"Сухая крупа, г", 160}, {"Готовая крупа, г", 400}, {"Нужно гарнира, г", 600}}},
+	"portion-pasta":  {"Сколько отмерить макарон", "yield", []kitchenCalcField{{"Сухие макароны, г", 100}, {"После варки, г", 240}, {"Нужно гарнира, г", 480}}},
+	"portion-soup":   {"Сколько приготовить супа", "volume", []kitchenCalcField{{"Одна тарелка, мл", 350}, {"Количество порций", 6}}},
 }
 
 type guideServing struct {
@@ -100,6 +178,7 @@ type guideEvidence struct {
 	Examples []guideServing
 	Related  []kitchenEntry
 	Count    int
+	Jars     bool
 }
 type guideCandidate struct {
 	id            string
@@ -116,13 +195,15 @@ func kitchenEvidence(cat *planner.Catalog, e kitchenEntry) (out guideEvidence) {
 	if !ok {
 		return
 	}
-	candidates := []guideCandidate{}
+	var candidates, jars []guideCandidate
+	note := e.Note()
+	featured := note.Recipe
 	stem := []rune(service.Norm(e.Name))
 	if len(stem) > 5 {
 		stem = stem[:5]
 	}
 	for _, r := range cat.Recipes {
-		if r.Hidden || r.Own || r.Image == "" || r.Slot == "cocktail" || r.IsJar() || strings.HasPrefix(r.ID, "wean_") {
+		if r.Hidden || r.Own || r.Image == "" || r.Slot == "cocktail" || strings.HasPrefix(r.ID, "wean_") {
 			continue
 		}
 		amount, total := 0., 0.
@@ -136,16 +217,31 @@ func kitchenEvidence(cat *planner.Catalog, e kitchenEntry) (out guideEvidence) {
 			continue
 		}
 		score := amount / max(1., total)
-		if e.matches(service.Norm(r.Title)) {
+		title := service.Norm(r.Title)
+		if r.ID == featured {
+			score += 6
+		}
+		if e.matches(title) || note.Focus != "" && strings.Contains(title, note.Focus) {
 			score += 2
 		}
-		if strings.Contains(service.Norm(r.Title), string(stem)) {
+		if strings.Contains(title, string(stem)) {
 			score += .65
 		}
 		if len(r.Ingredients) < 2 {
 			score -= 1
 		}
-		candidates = append(candidates, guideCandidate{r.ID, amount, score})
+		v := guideCandidate{r.ID, amount, score}
+		if r.IsJar() {
+			jars = append(jars, v)
+		} else {
+			candidates = append(candidates, v)
+		}
+	}
+	// В рецепте заготовки количество указано на банку. Единицы одной таблицы
+	// всегда одинаковы, даже когда у продукта есть оба типа рецептов.
+	if len(candidates) == 0 && len(jars) > 0 {
+		candidates = jars
+		out.Jars = true
 	}
 	out.Count = len(candidates)
 	sort.Slice(candidates, func(i, j int) bool {
@@ -175,9 +271,9 @@ func kitchenEvidence(cat *planner.Catalog, e kitchenEntry) (out guideEvidence) {
 			break
 		}
 	}
-	// Соседние темы подбираются по совместному использованию продуктов в блюдах.
+	// Один разбор каждого сопутствующего продукта, даже если его используют в разных разделах.
 	for _, other := range kitchenArticles {
-		if other.Ingredient == e.Ingredient || shared[other.Ingredient] == 0 {
+		if other.Ingredient == e.Ingredient || shared[other.Ingredient] == 0 || other.IsLesson() {
 			continue
 		}
 		out.Related = append(out.Related, other)
@@ -237,7 +333,10 @@ func kitchenLookup(q string) []string {
 		n := e.Note()
 		name, title := service.Norm(e.Name), service.Norm(e.Title+" "+n.Question)
 		score := 0
-		if name == query || e.Slug == query {
+		if title == query || service.Norm(e.Title) == query || e.Slug == query {
+			score += 60
+		}
+		if name == query && !e.IsLesson() {
 			score += 40
 		}
 		if strings.Contains(title, query) {
@@ -318,6 +417,17 @@ func kitchenRecipeLinks(r planner.Recipe) []recipeMenuLink {
 		for _, ri := range r.Ingredients {
 			if ri.IngredientID == e.Ingredient && ri.Amount > 0 {
 				links = append(links, recipeMenuLink{e.Title, e.path()})
+				break
+			}
+		}
+	}
+	for _, lesson := range kitchenRecipeGuides[r.ID] {
+		if len(links) >= 3 {
+			break
+		}
+		for _, ri := range r.Ingredients {
+			if ri.IngredientID == lesson.Ingredient && ri.Amount > 0 {
+				links = append(links, recipeMenuLink{lesson.Title, lesson.path()})
 				break
 			}
 		}
