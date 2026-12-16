@@ -181,6 +181,9 @@ func (s *Server) kidMenuPage(w http.ResponseWriter, r *http.Request, m kidMenuPr
 		"Week": week, "PerDay": perDay, "KcalDay": int(math.Round(kcalSum / 7)), "Items": plan.Totals.Items, "Dishes": dishes, "Age": age,
 		"StartDate": start, "Bought": bought, "PlanHref": pl.P + "/?s=2&kid=" + strconv.Itoa(m.Age) + "&source=kid_menu",
 	}
+	if l == i18n.RU {
+		data["Selections"] = s.selectionLinks("kids-1-3", "")
+	}
 	var buf bytes.Buffer
 	if err := pageTpl.ExecuteTemplate(&buf, "kidmenu.html", data); err != nil {
 		s.log.Error("kid menu page", zap.Error(err))

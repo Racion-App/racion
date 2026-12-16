@@ -57,6 +57,7 @@
   </div>
 </section>
 
+{{with .Selections}}{{template "selection-links" .}}{{end}}
 <section class="agesec colfaq" aria-labelledby="kid-faq">
   <h2 id="kid-faq">{{t .L "coll.faq"}}</h2>
   {{range .FAQ}}<details class="faq"><summary>{{.Q}}</summary><p>{{.A}}</p></details>{{end}}

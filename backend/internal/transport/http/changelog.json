@@ -1,5 +1,14 @@
 [
  {
+  "version": "1.49",
+  "date": "2026-12-16",
+  "title": {"ru": "Детские блюда и цены на четыре порции", "en": "Kids’ meals, budget breakfasts and ingredient pairings"},
+  "items": {
+   "ru": ["На русском языке появились ещё 10 подборок. Из детского меню можно перейти к кашам, супам и блюдам из творога. В каждой карточке видна возрастная отметка из рецепта.", "В недорогих завтраках, супах, ужинах и выпечке теперь видно, сколько стоят продукты на одну и четыре порции.", "Если дома есть курица и рис, картошка и грибы или лаваш и сыр, откройте подборку с этими продуктами."],
+   "en": ["The Russian site has 10 more collections. Weekly kids’ menus now link to porridge, soups and cottage cheese dishes. Each card shows the age label from the recipe.", "Budget breakfasts, soups, dinners and baking recipes show ingredient costs for one and four servings.", "You can also browse recipes by ingredient pair, including chicken and rice, potatoes and mushrooms, or flatbread and cheese."]
+  }
+ },
+ {
   "version": "1.48",
   "date": "2026-12-16",
   "title": {"ru": "Рецепты для быстрого ужина и новогоднего стола", "en": "Quick dinners and New Year recipes"},

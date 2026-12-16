@@ -28,12 +28,15 @@ type selectionSection struct {
 func (g recipeSelection) Path() string { return "/collection/" + g.Parent + "/" + g.Slug }
 
 var selectionParents = map[string]string{
-	"new-year-table": "Новогодний стол",
-	"airfryer":       "Рецепты для аэрогриля",
-	"protein":        "Белковое меню на неделю",
-	"budget-week":    "Недорогие блюда",
-	"dinner-ideas":   "Что приготовить на ужин",
-	"quick20":        "Ужины за 20 минут",
+	"kids-1-3":        "Детское меню от года до трёх лет",
+	"breakfast-ideas": "Что приготовить на завтрак",
+	"desserts":        "Что приготовить на десерт",
+	"new-year-table":  "Новогодний стол",
+	"airfryer":        "Рецепты для аэрогриля",
+	"protein":         "Белковое меню на неделю",
+	"budget-week":     "Недорогие блюда",
+	"dinner-ideas":    "Что приготовить на ужин",
+	"quick20":         "Ужины за 20 минут",
 }
 
 // Один критерий для HTML, входящих ссылок, карты сайта и IndexNow.
@@ -123,9 +126,18 @@ func (s *Server) selectionPage(w http.ResponseWriter, r *http.Request) {
 			if cover == "" {
 				cover = c.Image
 			}
-			if g.Parent == "protein" {
+			switch g.Parent {
+			case "protein":
 				_, protein, _, _ := s.catalog.Nutrition(rc)
-				c.ProteinLabel = strconv.FormatFloat(protein, 'f', 0, 64) + " г белка"
+				c.SelectionLabel = strconv.FormatFloat(protein, 'f', 0, 64) + " г белка"
+			case "kids-1-3":
+				if c.Kid {
+					c.SelectionLabel = "от " + strconv.Itoa(kidMinAge(rc)) + " мес."
+				}
+			case "budget-week":
+				if c.Money != "" {
+					c.SelectionLabel = "4 порции ≈ " + formatMoney(pl.Country, c.Cost*4)
+				}
 			}
 			if c.TimeMin > 0 && (fastest.ID == "" || c.TimeMin < fastest.TimeMin) {
 				fastest = c
@@ -143,10 +155,12 @@ func (s *Server) selectionPage(w http.ResponseWriter, r *http.Request) {
 	parent := recipeMenuLink{selectionParents[g.Parent], "/collection/" + g.Parent}
 	links := s.selectionLinks(g.Parent, g.Slug)
 	switch g.Parent {
+	case "kids-1-3":
+		links = append(links, recipeMenuLink{"Завтраки без молока", "/collection/kids-1-3#breakfasts"})
 	case "protein":
 		links = append(links, recipeMenuLink{"Дневник питания", "/fitness"})
 	case "budget-week":
-		links = append(links, recipeMenuLink{"Меню на неделю для двоих", "/menu/budget"})
+		links = append(links, recipeMenuLink{"Меню на неделю для двоих", "/menu/budget"}, recipeMenuLink{"Собрать меню на свою сумму", "/collection/budget-week#budget-week"})
 	case "new-year-table":
 		links = append(links, recipeMenuLink{"Собрать стол по числу гостей", "/event/newyear"})
 	}

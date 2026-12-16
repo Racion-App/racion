@@ -10,6 +10,7 @@
       {{if .Fastest.ID}}<li><b class="num"><a href="{{.Fastest.Href}}" aria-label="{{.Fastest.Title}}, {{.Fastest.TimeLabel}}">{{.Fastest.TimeLabel}} ↗</a></b><span>Самый быстрый рецепт</span></li>{{end}}
       {{if .Cheapest.ID}}<li><b class="num"><a href="{{.Cheapest.Href}}" aria-label="{{.Cheapest.Title}}, около {{.Cheapest.Money}} за порцию">≈ {{.Cheapest.Money}} ↗</a></b><span>Самая низкая цена за порцию</span></li>{{end}}
     </ul>
+    {{if and (eq .Guide.Parent "budget-week") .Cheapest.ID}}<p class="agesec__lead">Под фото указана стоимость продуктов на одну и четыре порции. В магазине сумма может быть выше, если нужно купить целую упаковку.</p>{{end}}
     <nav class="jarnav" aria-label="Разделы подборки">{{range $i, $section := .Sections}}<a class="chip chip--sm" href="#part-{{$i}}">{{$section.Heading}}</a>{{end}}</nav>
   </div>
 </header>
