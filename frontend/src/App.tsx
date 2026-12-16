@@ -1,19 +1,57 @@
 import React, { Fragment, lazy, Suspense } from "react";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { Quiz } from "./pages/Quiz";
-// Квиз — в основном бандле (главная), остальные страницы подгружаются по маршруту: первый экран легче.
-// Имена чанков постоянные, поэтому после выкладки открытая старая вкладка может получить чанк новой сборки
-// («does not provide an export named …»): тогда один раз перезагружаем страницу, дальше всё свежее.
-function page<T>(load: () => Promise<T>, pick: (m: T) => React.ComponentType): React.LazyExoticComponent<React.ComponentType> {
-  return lazy(() =>
-    load().then((m) => ({ default: pick(m) })).catch((e: unknown) => {
-      const key = "racion.chunk.reload";
-      let again = false;
-      try { again = sessionStorage.getItem(key) === "1"; if (!again) sessionStorage.setItem(key, "1"); } catch { /* приватный режим */ }
-      if (!again) { location.reload(); return new Promise<never>(() => undefined); }
-      throw e;
-    }),
+import { reportError } from "./lib/analytics";
+import { LANG_PREFIXES, LangProvider, useT } from "./i18n";
+import { AuthProvider } from "./lib/auth";
+import { ConfirmProvider } from "./components/Confirm";
+import { UpdateBar } from "./components/UpdateBar";
+import { TelegramBridge } from "./components/TelegramBridge";
+
+function PageLoadError() {
+  const { t } = useT();
+  return (
+    <div className="state" role="alert">
+      <div className="state__box">
+        <p>{t(navigator.onLine ? "api.server" : "api.offline")}</p>
+        <button type="button" className="btn btn-primary" onClick={() => location.reload()}>{t("offline.retry")}</button>
+      </div>
+    </div>
   );
+}
+
+// Квиз — в основном бандле (главная), остальные страницы подгружаются по маршруту: первый экран легче.
+// После выкладки старого файла на сервере может уже не быть. Помечаем попытку в истории
+// этой страницы: даже без sessionStorage и при медленной загрузке не будет цикла обновлений.
+const retryKey = "racion.chunk.reload";
+const importFailure = /dynamically imported module|importing a module script failed|unable to preload CSS/i;
+
+function retryImport(url: string) {
+  if (!navigator.onLine || location.href !== url) return false;
+  try {
+    if (history.state?.[retryKey]) return false;
+    history.replaceState({ ...history.state, [retryKey]: true }, "");
+    location.reload();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function page<T>(load: () => Promise<T>, pick: (m: T) => React.ComponentType): React.LazyExoticComponent<React.ComponentType> {
+  return lazy(async () => {
+    const url = location.href;
+    try {
+      const m = await load();
+      return { default: pick(m) };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      if (!importFailure.test(message) || !retryImport(url)) {
+        reportError(message, error instanceof Error ? error.stack : undefined);
+      }
+      return { default: PageLoadError };
+    }
+  });
 }
 const Plan = page(() => import("./pages/Plan"), (m) => m.Plan);
 const Login = page(() => import("./pages/Login"), (m) => m.Login);
@@ -26,11 +64,6 @@ const Potluck = page(() => import("./pages/Potluck"), (m) => m.Potluck);
 const Taste = page(() => import("./pages/Taste"), (m) => m.Taste);
 const Fitness = page(() => import("./pages/Fitness"), (m) => m.Fitness);
 const Cook = page(() => import("./pages/Cook"), (m) => m.Cook);
-import { AuthProvider } from "./lib/auth";
-import { LANG_PREFIXES, LangProvider } from "./i18n";
-import { ConfirmProvider } from "./components/Confirm";
-import { UpdateBar } from "./components/UpdateBar";
-import { TelegramBridge } from "./components/TelegramBridge";
 
 export function App() {
   return (

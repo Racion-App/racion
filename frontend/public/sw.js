@@ -47,7 +47,22 @@ self.addEventListener("fetch", (e) => {
     );
     return;
   }
-  // скрипты и стили приложения без хеша в имени: сеть первой (после выкладки — свежие), кэш — только офлайн
+  // В одной вкладке могут понадобиться модули прежней сборки. Храним по одному
+  // файлу на модуль, но отдаём его только при полном совпадении URL с хешем.
+  const chunk = url.pathname.match(/^\/assets\/([\w-]+)-[\w-]{8}\.js$/);
+  if (chunk) {
+    const key = "/__chunks/" + chunk[1];
+    e.respondWith((async () => {
+      const cache = await caches.open(VERSION).catch(() => null);
+      const hit = await cache?.match(key).catch(() => null);
+      if (hit && hit.url === req.url) return hit;
+      const res = await fetch(req);
+      if (res.ok && cache) e.waitUntil(cache.put(key, res.clone()).catch(() => {}));
+      return res;
+    })());
+    return;
+  }
+  // У app.js и app.css адрес постоянный: сеть первой, кэш — только офлайн.
   if (url.pathname.startsWith("/assets/")) {
     e.respondWith(fetch(req).then((res) => { if (res.ok) { const copy = res.clone(); caches.open(VERSION).then((c) => c.put(req, copy)).catch(() => {}); } return res; }).catch(() => caches.match(req)));
     return;

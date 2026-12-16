@@ -1,5 +1,14 @@
 [
  {
+  "version": "1.47",
+  "date": "2026-12-16",
+  "title": {"ru": "Анкета и режим готовки", "en": "Questionnaire and cooking mode"},
+  "items": {
+   "ru": ["Если ты оставил вкладку открытой, после обновления сайта режим готовки иногда открывался с пустым экраном. Исправили эту ошибку. Если страницу не удастся загрузить, появится кнопка «Попробовать снова».", "В анкете можно отмечать продукты и приёмы пищи даже с включённым переводом страницы. В кабинете кнопку «Удалить неделю» теперь видит только тот, кто её создал."],
+   "en": ["Cooking mode could open to a blank screen if we updated the site while your tab was open. We fixed this and added a retry button in case the page fails to load.", "You can select foods and meals while your browser translates the questionnaire. Only the person who created a weekly plan sees the delete button in their account."]
+  }
+ },
+ {
   "version": "1.46",
   "date": "2026-12-15",
   "title": {"ru": "Фитнес и выбор блюд по фото", "en": "Fitness and choosing meals by photo"},

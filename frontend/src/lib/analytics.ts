@@ -1,6 +1,8 @@
 // Собственная аналитика + Яндекс.Метрика (если задан VITE_METRIKA_ID).
 // Анонимный sid живёт в localStorage; события копятся и уходят пачкой.
 
+import { BUILD } from "./update";
+
 const SID_KEY = "racion.sid";
 const METRIKA_ID = import.meta.env.VITE_METRIKA_ID as string | undefined;
 const privateTable = !!document.querySelector('meta[name="private-table"]');
@@ -33,13 +35,17 @@ function flush(useBeacon = false) {
   fetch("/api/events", { method: "POST", headers: { "Content-Type": "application/json" }, body, keepalive: true }).catch(() => {});
 }
 
-export function track(name: string, props?: Record<string, unknown>) {
-  queue.push({ name, props, ts: Date.now() });
+function enqueue(event: Ev) {
+  queue.push(event);
   if (queue.length >= 10) flush();
   else {
     if (timer) window.clearTimeout(timer);
     timer = window.setTimeout(() => flush(), 1500);
   }
+}
+
+export function track(name: string, props?: Record<string, unknown>) {
+  enqueue({ name, props, ts: Date.now() });
   metrika("reachGoal", name, props);
 }
 
@@ -53,13 +59,20 @@ export function goal(name: string) {
 // Цели и просмотры этого времени ждут его в очереди, а не теряются; через минуту без счётчика
 // (отказ от аналитики, не racion.app) очередь выбрасывается.
 type Ym = (id: number, method: string, ...args: unknown[]) => void;
+function callCounter(ym: Ym, method: string, ...args: unknown[]) {
+  try {
+    ym(Number(METRIKA_ID), method, ...args);
+  } catch {
+    // Сбой внешнего счётчика не должен прервать отправку анкеты или переход.
+  }
+}
 const pendingYm: unknown[][] = [];
 let ymWait = 0;
 function metrika(method: string, ...args: unknown[]) {
   if (!METRIKA_ID || privateTable) return;
   const ym = (window as unknown as { ym?: Ym }).ym;
   if (ym) {
-    ym(Number(METRIKA_ID), method, ...args);
+    callCounter(ym, method, ...args);
     return;
   }
   if (pendingYm.length < 50) pendingYm.push([method, ...args]);
@@ -73,7 +86,7 @@ function metrika(method: string, ...args: unknown[]) {
       // текущую страницу счётчик посчитал сам при запуске — последний переход на неё второй раз не шлём
       const last = items.map((x) => x[0]).lastIndexOf("hit");
       items.forEach(([m, ...a], i) => {
-        if (!(i === last && a[0] === location.href)) f(Number(METRIKA_ID), m as string, ...a);
+        if (!(i === last && a[0] === location.href)) callCounter(f, m as string, ...a);
       });
     } else if (Date.now() - t0 < 60_000) ymWait = window.setTimeout(tick, 1000);
     else {
@@ -84,23 +97,74 @@ function metrika(method: string, ...args: unknown[]) {
   ymWait = window.setTimeout(tick, 1000);
 }
 
-// Ошибки браузера уходят в аналитику как js_error: их видно в админке. Стек режем, чтобы влезть в лимит события.
-// Шум, а не ошибки: браузер пропустил view transition (React запускает их сам при смене шага), сеть оборвалась
-const NOISE = [/Transition was skipped/i, /Failed to fetch/i, /Load failed/i, /NetworkError/i, /AbortError/i];
-function reportError(message: string, stack?: string) {
-  if (privateTable || NOISE.some((re) => re.test(message))) return;
-  track("js_error", { message: message.slice(0, 300), stack: (stack ?? "").slice(0, 1500), url: location.pathname + location.search, ua: navigator.userAgent.slice(0, 200) });
+// При переходе между документами браузер может отменить только анимацию.
+// Иногда отклонение приходит уже после pageswap, без самого ViewTransition.
+const skippedTransition = /^(?:Transition was skipped|Skipping view transition because skipTransition\(\) was called\.?|Transition was aborted because of invalid state\. (?:ViewTransition opt-in disabled|Viewport size changed))$/i;
+const networkError = /^(?:TypeError: )?(?:Failed to fetch|Load failed|NetworkError when attempting to fetch resource\.?|AbortError)$/i;
+
+// Браузер может прислать десятки одинаковых «Script error.» подряд без стека.
+// Сохраняем число повторов и контекст первого события. Стек и адрес остаются
+// только в своей аналитике, чтобы сбой счётчика не вызывал новый вызов счётчика.
+let opaque: { url: string; ts: number; count: number; context: string; timer: number } | undefined;
+
+function flushOpaque() {
+  if (!opaque) return;
+  const { url, ts, count, context, timer } = opaque;
+  opaque = undefined;
+  window.clearTimeout(timer);
+  const message = count === 1 ? "Script error." : `Script error. ×${count}`;
+  enqueue({ name: "js_error", ts, props: { message, url, stack: context, count, ua: navigator.userAgent.slice(0, 200) } });
+}
+
+function withoutQuery(text: string) {
+  return text.replace(/(https?:\/\/[^\s?#)]+)[?#][^\s)]*/gi, "$1");
+}
+
+export function reportError(message: string, stack?: string) {
+  if (privateTable || networkError.test(message)) return;
+  // В параметрах бывают ссылки сброса пароля и приглашения. Для диагностики нужен только шаг.
+  const step = new URLSearchParams(location.search).get("s");
+  const url = location.pathname + (step && /^[1-7]$/.test(step) ? "?s=" + step : "");
+  const ts = Date.now();
+  if (!stack && message === "Script error.") {
+    if (opaque && opaque.url === url && ts - opaque.ts < 15_000) {
+      opaque.count++;
+      return;
+    }
+    flushOpaque();
+    const hosts = new Set(Array.from(document.scripts, (s) => {
+      if (!s.src) return "";
+      try { return new URL(s.src).hostname; } catch { return ""; }
+    }).filter((h) => h && h !== location.hostname));
+    const context = `Build ${BUILD}\nScripts: ${[...hosts].join(", ").slice(0, 400) || "—"}`;
+    opaque = { url, ts, count: 1, context, timer: window.setTimeout(flushOpaque, 15_000) };
+    return;
+  }
+  enqueue({ name: "js_error", ts, props: {
+    message: withoutQuery(message).slice(0, 300), stack: `Build ${BUILD}\n${withoutQuery(stack ?? "")}`.slice(0, 1500), url, ua: navigator.userAgent.slice(0, 200),
+  } });
 }
 
 export function initAnalytics() {
-  window.addEventListener("error", (e) => reportError(e.message || String(e.error), e.error?.stack));
-  window.addEventListener("unhandledrejection", (e) => {
-    const r = e.reason as { message?: string; stack?: string } | undefined;
-    reportError(r?.message ?? String(e.reason), r?.stack);
+  const watchTransition = (e: PageSwapEvent | PageRevealEvent) => {
+    e.viewTransition?.ready.catch(() => {});
+  };
+  window.addEventListener("pageswap", watchTransition);
+  window.addEventListener("pagereveal", watchTransition);
+  window.addEventListener("error", (e) => {
+    const message = e.message?.trim();
+    const stack = typeof e.error?.stack === "string" ? e.error.stack : undefined;
+    const detail = e.error?.message || stack?.split("\n")[0];
+    reportError((!message || message === "Uncaught") && detail ? String(detail) : message || String(e.error), stack);
   });
-  window.addEventListener("pagehide", () => flush(true));
+  window.addEventListener("unhandledrejection", (e) => {
+    const message = String(e.reason?.message ?? e.reason);
+    if (!skippedTransition.test(message)) reportError(message, typeof e.reason?.stack === "string" ? e.reason.stack : undefined);
+  });
+  const leave = () => { flushOpaque(); flush(true); };
+  window.addEventListener("pagehide", leave);
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "hidden") flush(true);
+    if (document.visibilityState === "hidden") leave();
   });
   if (!METRIKA_ID) return;
   // сам счётчик — inline в index.html (так его видит проверка Метрики); здесь просмотры при переходах внутри

@@ -34,9 +34,11 @@ export default defineConfig({
 
     rollupOptions: {
       output: {
-        // Стабильные имена: страницы рецептов с бэкенда подключают /assets/app.css напрямую.
+        // app.css подключают страницы рецептов, app.js сохраняет офлайн-оболочка.
+        // Остальные модули привязаны к содержимому: старая вкладка не должна
+        // импортировать компоненты новой сборки с другими именами экспортов.
         entryFileNames: "assets/app.js",
-        chunkFileNames: "assets/[name].js",
+        chunkFileNames: "assets/[name]-[hash].js",
         assetFileNames: (info) => (info.name && info.name.endsWith(".css") ? "assets/app.css" : "assets/[name][extname]"),
       },
     },

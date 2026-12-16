@@ -17,7 +17,8 @@ import { InstallCard } from "../components/InstallSheet";
 import { MessengerCard } from "../components/MessengerCard";
 import { inMiniApp } from "../lib/miniapp";
 import { EmptyState } from "../components/EmptyState";
-import { api } from "../lib/api";
+import { api, ApiError } from "../lib/api";
+import { forgetWeek } from "../lib/weeks";
 import { useAuth } from "../lib/auth";
 import { approx, dateShort, weekRange } from "../lib/format";
 import { track } from "../lib/analytics";
@@ -109,6 +110,33 @@ export function Account() {
 
   if (loading) return null;
   if (!user) return <Navigate to={shared ? `/login?next=${encodeURIComponent(`/me?tab=recipes&import=${encodeURIComponent(shared)}`)}` : "/login"} replace />;
+
+  // React не обрабатывает отклонённые промисы из onClick. При ошибке запроса
+  // оставляем данные на экране и показываем ответ, чтобы действие можно было повторить.
+  const action = (run: () => Promise<void>) => async () => {
+    try {
+      await run();
+    } catch (error) {
+      if (!(error instanceof ApiError)) throw error;
+      setToast(error.message);
+    }
+  };
+
+  const removePlan = (id: string) => action(async () => {
+    if (!(await confirm({ title: t("account.plan.confirm"), text: t("account.plan.confirm.text"), ok: t("delete"), danger: true }))) return;
+    try {
+      await api.deletePlan(id);
+      setPlans((list) => list?.filter((x) => x.id !== id) ?? null);
+      forgetWeek(id);
+    } catch (error) {
+      if (!(error instanceof ApiError) || error.status !== 404) throw error;
+      // Неделю могли удалить в соседней вкладке. Сверяемся со списком на сервере.
+      const current = await api.myPlans();
+      setPlans(current);
+      if (!current.some((x) => x.id === id)) forgetWeek(id);
+      setToast(error.message);
+    }
+  });
 
   const logout = async () => {
     await api.logout();
@@ -319,12 +347,12 @@ export function Account() {
                       type="button"
                       className="planrow__del"
                       aria-label={t("account.recipe.delete")}
-                      onClick={async () => {
+                      onClick={action(async () => {
                         if (!(await confirm({ title: t("account.recipe.confirm.title", { title: r.title }), text: t("account.recipe.confirm"), ok: t("delete"), danger: true }))) return;
                         await api.deleteOwnRecipe(r.id);
-                        setOwn((own ?? []).filter((x) => x.id !== r.id));
+                        setOwn((list) => list?.filter((x) => x.id !== r.id) ?? null);
                         setToast(t("account.recipe.deleted"));
-                      }}
+                      })}
                     >
                       <Trash2 size={16} aria-hidden />
                     </button>
@@ -365,11 +393,11 @@ export function Account() {
                   type="button"
                   className="planrow__del"
                   aria-label={t("social.unfav")}
-                  onClick={async () => {
+                  onClick={action(async () => {
                     await api.favorite(f.id, false);
-                    setFavorites(favorites.filter((x) => x.id !== f.id));
+                    setFavorites((list) => list?.filter((x) => x.id !== f.id) ?? null);
                     setToast(t("social.unfav.done"));
-                  }}
+                  })}
                 >
                   <Trash2 size={16} aria-hidden />
                 </button>
@@ -389,11 +417,11 @@ export function Account() {
                   type="button"
                   className="planrow__del"
                   aria-label={t("account.dislike.restore")}
-                  onClick={async () => {
+                  onClick={action(async () => {
                     await api.undislike(d.id);
-                    setDislikes(dislikes.filter((x) => x.id !== d.id));
+                    setDislikes((list) => list?.filter((x) => x.id !== d.id) ?? null);
                     setToast(t("account.restored"));
-                  }}
+                  })}
                 >
                   <Trash2 size={16} aria-hidden />
                 </button>
@@ -441,7 +469,7 @@ export function Account() {
                       </span>
                     </div>
                     {family.owner && !a.you && (
-                      <button type="button" className="planrow__del" aria-label={t("account.family.remove")} onClick={async () => { await api.familyRemove(a.userId); setFamily({ ...family, accounts: family.accounts.filter((x) => x.userId !== a.userId) }); }}>
+                      <button type="button" className="planrow__del" aria-label={t("account.family.remove")} onClick={action(async () => { await api.familyRemove(a.userId); setFamily({ ...family, accounts: family.accounts.filter((x) => x.userId !== a.userId) }); })}>
                         <Trash2 size={16} aria-hidden />
                       </button>
                     )}
@@ -455,7 +483,7 @@ export function Account() {
                     </button>
                   )}
                   {!family.owner && family.id && (
-                    <button type="button" className="btn btn-ghost" onClick={async () => { await api.familyLeave(); setFamily(await api.family()); setToast(t("account.family.left")); }}>
+                    <button type="button" className="btn btn-ghost" onClick={action(async () => { await api.familyLeave(); setFamily(await api.family()); setToast(t("account.family.left")); })}>
                       {t("account.family.leave")}
                     </button>
                   )}
@@ -483,18 +511,11 @@ export function Account() {
                     {p.items > 0 && <> {t("account.plan.bought", { n: p.checked, total: p.items })}</>}
                   </span>
                 </Link>
-                <button
-                  type="button"
-                  className="planrow__del"
-                  aria-label={t("account.plan.delete")}
-                  onClick={async () => {
-                    if (!(await confirm({ title: t("account.plan.confirm"), text: t("account.plan.confirm.text"), ok: t("delete"), danger: true }))) return;
-                    await api.deletePlan(p.id);
-                    setPlans(plans.filter((x) => x.id !== p.id));
-                  }}
-                >
-                  <Trash2 size={16} aria-hidden />
-                </button>
+                {!p.shared && (
+                  <button type="button" className="planrow__del" aria-label={t("account.plan.delete")} onClick={removePlan(p.id)}>
+                    <Trash2 size={16} aria-hidden />
+                  </button>
+                )}
               </div>
             ))}
             {plans && plans.length > 0 && (
@@ -522,7 +543,7 @@ export function Account() {
               <span>{t("account.name")}</span>
               <div className="account__name">
                 <input className="form-control" value={name} onChange={(e) => setName(e.target.value)} maxLength={80} />
-                <button type="button" className="btn btn-secondary" onClick={saveName} disabled={name === user.name}>
+                <button type="button" className="btn btn-secondary" onClick={action(saveName)} disabled={name === user.name}>
                   {t("save")}
                 </button>
               </div>
@@ -556,7 +577,7 @@ export function Account() {
                 <Activity size={16} aria-hidden /> {t("admin.title")}
               </Link>
             )}
-            <button type="button" className="btn btn-ghost" onClick={logout}>
+            <button type="button" className="btn btn-ghost" onClick={action(logout)}>
               <LogOut size={16} aria-hidden /> {t("account.logout")}
             </button>
           </div>

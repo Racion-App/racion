@@ -18,7 +18,6 @@ import { initOffline } from "./lib/offline";
 initAnalytics();
 initOffline();
 if (toWeek) track("pwa_open_week");
-try { window.addEventListener("load", () => setTimeout(() => sessionStorage.removeItem("racion.chunk.reload"), 5000)); } catch { /* приватный режим */ }
 // офлайн-оболочка и список покупок: service worker регистрируется сразу, push подключается к нему же
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {

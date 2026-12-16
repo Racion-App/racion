@@ -864,15 +864,17 @@ export function Quiz() {
                 <Unlock size={15} aria-hidden /> {t("quiz.limits.clear", { n: limitsCount })}
               </button>
             )}
+            {/* Автоперевод заменяет текстовые узлы. Вставляем галочку перед
+                постоянным span, чтобы React не искал в кнопке удалённый текст. */}
             <div className="chips" role="group" aria-label={t("quiz.allergens")}>
               <button type="button" className="chip" aria-pressed={p.allergens.length === 0} onClick={() => set({ allergens: [] })}>
                 {p.allergens.length === 0 && <Check size={16} aria-hidden />}
-                {t("quiz.allergens.none")}
+                <span>{t("quiz.allergens.none")}</span>
               </button>
               {meta?.allergens.map((a) => (
                 <button key={a.id} type="button" className="chip" aria-pressed={p.allergens.includes(a.id)} onClick={() => set({ allergens: toggle(p.allergens, a.id) })}>
                   {p.allergens.includes(a.id) && <Check size={16} aria-hidden />}
-                  {a.label}
+                  <span>{a.label}</span>
                 </button>
               ))}
             </div>
@@ -896,7 +898,7 @@ export function Quiz() {
                 return (
                   <button key={x.id} type="button" className="chip" aria-pressed={on} onClick={() => (x.kind === "tag" ? set({ excludeTags: toggle(p.excludeTags, x.id) }) : set({ exclude: toggle(p.exclude, x.id) }))}>
                     {on && <X size={16} aria-hidden />}
-                    {x.label}
+                    <span>{x.label}</span>
                   </button>
                 );
               })}
@@ -1024,7 +1026,7 @@ export function Quiz() {
                 {meta?.slots.map((s) => (
                   <button key={s.id} type="button" className="chip" aria-pressed={p.slots.includes(s.id)} onClick={() => set({ slots: toggle(p.slots, s.id) })}>
                     {p.slots.includes(s.id) && <Check size={16} aria-hidden />}
-                    {s.label}
+                    <span>{s.label}</span>
                   </button>
                 ))}
               </div>
@@ -1143,18 +1145,18 @@ export function Quiz() {
               }
               go(nextStep);
             }}>
-              {t("next")}
+              <span>{t("next")}</span>
               <ArrowRight size={18} aria-hidden />
             </button>
           ) : (
             <button type="button" className="btn btn-primary" disabled={!canNext || busy} onClick={() => void submit()} aria-busy={busy}>
               {busy ? (
                 <>
-                  <ReceiptLoader label={t("quiz.busy")} /> {t("quiz.busy")}
+                  <ReceiptLoader label={t("quiz.busy")} /><span>{t("quiz.busy")}</span>
                 </>
               ) : (
                 <>
-                  <ChefHat size={18} aria-hidden /> {t("quiz.submit")}
+                  <ChefHat size={18} aria-hidden /><span>{t("quiz.submit")}</span>
                 </>
               )}
             </button>
