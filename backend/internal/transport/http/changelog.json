@@ -1,5 +1,14 @@
 [
  {
+  "version": "1.54",
+  "date": "2026-12-16",
+  "title": {"ru": "Меню с фотографиями и подсказки для кухни", "en": "Weekly menus with photos and cooking tools"},
+  "items": {
+   "ru": ["В чате видно, когда помощник ищет рецепты, собирает меню и считает покупки. Выберите день недели, чтобы открыть блюда с фотографиями, ценами и КБЖУ.", "Отмечайте покупки прямо в чате или скопируйте список в заметки.", "В энциклопедии появились фотографии и фильтры по темам. Переводите граммы в миллилитры и обратно, рассчитывайте замены и запускайте таймер для круп."],
+   "en": ["In the Russian kitchen assistant you can follow the search and calculation steps, browse meals by day, tick off groceries or copy the list.", "The Russian cooking guides now include photos, filters, a two-way weight and volume converter and timers for grains."]
+  }
+ },
+ {
   "version": "1.53",
   "date": "2026-12-16",
   "title": {"ru": "Кухонный помощник и энциклопедия", "en": "Kitchen assistant and cooking guides"},

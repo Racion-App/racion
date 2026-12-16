@@ -57,6 +57,33 @@ func (e kitchenEntry) path() string {
 	return "/kitchen"
 }
 
+// Для круп показываем готовое блюдо. Для мер и замен важнее сам продукт.
+func (e kitchenEntry) Photo() string {
+	if name := map[string]string{
+		"buckwheat": "kid_buckwheat_porridge", "brown-rice": "edamame_salmon_bowl", "bulgur": "side_bulgur",
+		"quinoa": "pp_quinoa_salad_veg", "millet": "millet_pumpkin",
+	}[e.Slug]; name != "" {
+		return "/images/recipes/" + name + ".webp"
+	}
+	if e.Ingredient == "" {
+		return ""
+	}
+	return "/images/ingredients/" + e.Ingredient + ".webp"
+}
+
+func (e kitchenEntry) Unit() string { unit, _, _ := strings.Cut(e.Input, " "); return unit }
+func (e kitchenEntry) Minutes() int {
+	if e.Kind != "grains" {
+		return 0
+	}
+	first, _, _ := strings.Cut(strings.Fields(e.Short)[0], "–")
+	n, _ := strconv.Atoi(first)
+	return n
+}
+func (e kitchenEntry) Proportion() string {
+	return strings.ReplaceAll(strconv.FormatFloat(e.Ratio, 'f', -1, 64), ".", ",")
+}
+
 func kitchenLookup(q string) []string {
 	var result []string
 	query := service.Norm(q)
@@ -72,7 +99,10 @@ func kitchenLookup(q string) []string {
 	return result
 }
 
-type kitchenMeasure struct{ Label, Amount string }
+type kitchenMeasure struct {
+	Label, Amount string
+	Value         int
+}
 
 func (e kitchenEntry) measures() []kitchenMeasure {
 	values := []int{50, 100, 150, 200, 250}
@@ -90,7 +120,7 @@ func (e kitchenEntry) measures() []kitchenMeasure {
 	var rows []kitchenMeasure
 	for _, v := range values {
 		amount := strings.ReplaceAll(strconv.FormatFloat(math.Round(float64(v)*e.Ratio*10)/10, 'f', -1, 64), ".", ",")
-		rows = append(rows, kitchenMeasure{names[v] + strconv.Itoa(v) + " " + e.Input, amount + " " + e.Output})
+		rows = append(rows, kitchenMeasure{names[v] + strconv.Itoa(v) + " " + e.Input, amount + " " + e.Output, v})
 	}
 	return rows
 }
@@ -178,11 +208,17 @@ func (s *Server) kitchenPage(w http.ResponseWriter, r *http.Request) {
 	}
 	data := map[string]any{
 		"Base": pageBase{User: currentUser(r) != nil, Title: e.Title + " · Рацион", Description: e.Intro, Canonical: canonical, OGImage: cover, OGWide: len(cards) == 0, OGType: "website", NoTracking: chat, JSONLD: template.JS(raw)},
-		"L":    pl.L, "P": pl.P, "Country": pl.Country, "Entry": e, "Groups": groups, "Cards": cards, "Measures": e.measures(),
+		"L":    pl.L, "P": pl.P, "Country": pl.Country, "Entry": e, "Groups": groups, "Count": len(kitchenArticles), "Cards": cards, "Measures": e.measures(),
 	}
 	name := "kitchen.html"
 	if chat {
 		name = "kitchen_chat.html"
+		for _, entry := range kitchenArticles {
+			if entry.Slug == r.URL.Query().Get("guide") {
+				data["Guide"] = entry
+				break
+			}
+		}
 		w.Header().Set("Cache-Control", "private, no-store")
 		if rc, ok := s.catalog.RecipeByID[r.URL.Query().Get("recipe")]; ok && !rc.Hidden && !rc.Own {
 			data["Dish"] = s.card(rc, pl)
