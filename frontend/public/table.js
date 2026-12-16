@@ -4,6 +4,15 @@
 (function () {
   var KEY = "racion.table";
 
+  // «Мой стол» загружает блюда после запуска React. Пропускаем анимацию
+  // между документами, пока у браузера нет готового кадра для /table.
+  window.addEventListener("pageswap", function (event) {
+    var url = event.activation?.entry?.url;
+    if (!event.viewTransition || !url || !new URL(url).pathname.endsWith("/table")) return;
+    event.viewTransition.ready.catch(function () {});
+    event.viewTransition.skipTransition();
+  });
+
   function read() {
     try {
       var v = JSON.parse(localStorage.getItem(KEY) || "[]");

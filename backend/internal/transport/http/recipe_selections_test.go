@@ -11,6 +11,18 @@ import (
 	"racion/internal/planner"
 )
 
+func TestWeaningRecipeLinks(t *testing.T) {
+	for _, id := range []string{"wean_apple_puree", "wean_rice_porridge"} {
+		links := recipeMenuLinks(id)
+		if len(links) == 0 || links[0].Href != "/weaning#w-recipes" {
+			t.Errorf("%s has no link to the weaning recipes", id)
+		}
+	}
+	if len(recipeMenuLinks("wean_rice_porridge")) != 3 {
+		t.Error("rice porridge should retain its breakfast and weekly menu links")
+	}
+}
+
 func TestRecipeSelections(t *testing.T) {
 	paths, names, descriptions := map[string]bool{}, map[string]bool{}, map[string]bool{}
 	for _, g := range recipeSelections {
@@ -38,6 +50,11 @@ func TestRecipeSelections(t *testing.T) {
 					s.catalog.RecipeByID[id] = planner.Recipe{ID: id, Slot: "dinner", Title: id, Image: "/images/recipes/" + id + ".webp", TimeMin: 20}
 				}
 			}
+			if g.Parent == "kids-1-3" {
+				rc := s.catalog.RecipeByID[ids[0]]
+				rc.Tags = []string{"kidmenu", "age18"}
+				s.catalog.RecipeByID[ids[0]] = rc
+			}
 			for _, topic := range g.Topics {
 				if len(s.selectionsForTopic(topic)) == 0 {
 					t.Fatalf("missing link from %s", topic)
@@ -64,7 +81,10 @@ func TestRecipeSelections(t *testing.T) {
 			if w.Code != 200 || strings.Count(body, "<h1") != 1 || !strings.Contains(body, `rel="canonical" href="https://example.test`+g.Path()+`"`) || strings.Contains(body, `content="noindex"`) {
 				t.Fatalf("unexpected page: %d %s", w.Code, body[:min(len(body), 550)])
 			}
-			if strings.Contains(body, "Самая низкая цена за порцию") || strings.Contains(body, "≈ 0") {
+			if g.Parent == "kids-1-3" && strings.Count(body, "от 18 мес.") != 1 {
+				t.Error("age label must match the child recipe tag")
+			}
+			if strings.Contains(body, "Самая низкая цена за порцию") || strings.Contains(body, "≈ 0") || strings.Contains(body, "4 порции ≈") {
 				t.Error("empty price book must not invent a price")
 			}
 			_, remaining, ok := strings.Cut(body, `<script type="application/ld+json">`)
