@@ -408,7 +408,16 @@ func (a *kitchenSession) run(ctx context.Context, name string, raw json.RawMessa
 		}
 		return "Подборка не найдена"
 	case "kitchen":
-		return kitchenLookup(args.Query)
+		rows := kitchenLookup(args.Query)
+		for _, row := range rows {
+			for _, entry := range kitchenArticles {
+				if strings.Contains(row, "[["+entry.path()+"]]") {
+					a.links = append(a.links, recipeMenuLink{entry.Title, entry.path()})
+					break
+				}
+			}
+		}
+		return rows
 	}
 	return "Нет такого инструмента"
 }
@@ -580,9 +589,7 @@ func (a *kitchenSession) personal(ctx context.Context, in kitchenInput, uid stri
 
 func (a *kitchenSession) sections(ctx context.Context) []recipeMenuLink {
 	out := append([]recipeMenuLink{{"Спланировать неделю", "/"}, {"Мой стол", "/table"}, {"Энциклопедия", "/kitchen"}}, discoveryLinks...)
-	for _, e := range kitchenArticles {
-		out = append(out, recipeMenuLink{e.Title, e.path()})
-	}
+
 	for _, t := range publicTools(i18n.RU) {
 		out = append(out, recipeMenuLink{t.Title, t.Path})
 	}
@@ -757,7 +764,7 @@ func (s *Server) askKitchen(w http.ResponseWriter, r *http.Request) {
 	if s.cloud != nil {
 		emit("model")
 	}
-	text, err := s.cloud.Ask(ctx, kitchenSystem+" Для ссылки на раздел используй [[/путь]] ровно из разделов. Для запросов про мои данные используй только выбранные_данные. Если их нет, объясни, как включить их в разделе «Что учесть».", string(data), kitchenTools(), func(name string, args json.RawMessage) any {
+	text, err := s.cloud.Ask(ctx, kitchenSystem+" Для ссылки на раздел используй [[/путь]] из разделов или результата kitchen. Для запросов про мои данные используй только выбранные_данные. Если их нет, объясни, как включить их в разделе «Что учесть».", string(data), kitchenTools(), func(name string, args json.RawMessage) any {
 		emit(name)
 		result := a.run(ctx, name, args)
 		emit("answer")

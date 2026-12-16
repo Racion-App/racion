@@ -41,6 +41,22 @@
     update();
   }
 
+  for (const widget of document.querySelectorAll('[data-portions]')) {
+    const less=widget.querySelector('[data-less]'),more=widget.querySelector('[data-more]');
+    let count=2;
+    function change(next) {
+      count=Math.min(12, Math.max(1,next));
+      widget.querySelector('output').textContent=String(count);
+      widget.querySelector('[data-total]').textContent='На '+count+' чел.';
+      less.disabled=count===1;
+      more.disabled=count===12;
+      for(const td of widget.querySelectorAll('[data-qty]')) td.textContent=td.dataset.qty.split('|')[count-1];
+    }
+    less.onclick=()=>change(count-1);
+    more.onclick=()=>change(count+1);
+    widget.querySelector('.cook-count').hidden=false;
+  }
+
   const timer = document.querySelector('.cook-timer');
   if (timer) {
     const duration=Number(timer.dataset.minutes)*60000;
@@ -77,7 +93,9 @@
     const norm=s=>s.toLowerCase().replace(/ё/g,'е').trim();
     let kind='';
     function filter() {
-      const query=norm(input.value).split(/\s+/).map(w=>w.length>3?w.replace(/[уыаеои]$/,''):w);
+      const words=norm(input.value).match(/[а-яa-z0-9]+/g)||[];
+      const terms=words.filter(w=>!/^(как|что|чем|или|для|из|на|по|в|с|и|без|ли|сделать|готовить|приготовить|сварить|варить|сколько|можно|нужно)$/.test(w));
+      const query=(terms.length ? terms : words).map(w=>w.length>3?w.replace(/(ую|ой|ая|ые|ый|ое|ых|ом|ов|ы|у|а|е|о|и|я|ю)$/,''):w);
       let shown=0;
       for(const group of groups) {
         let any=false;

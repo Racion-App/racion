@@ -56,13 +56,22 @@ func (s *Server) pageList() []service.Page {
 			if rc.Own || !hasLang(rc, l) {
 				continue
 			}
+			var guides []recipeMenuLink
+			if l == i18n.RU {
+				guides = kitchenRecipeLinks(rc)
+			}
 			if version := shoppingVersion(cat, rc, l); version != nil {
+				if len(guides) > 0 {
+					version = []any{version, guides}
+				}
 				if l == i18n.RU {
 					if links := shelfLinks(cat, rc.ID); len(links) > 0 {
 						version = []any{version, links}
 					}
 				}
 				localized("/recipe/"+rc.ID, l, version)
+			} else if len(guides) > 0 {
+				localized("/recipe/"+rc.ID, l, []any{guides, recipeHint(rc, l)})
 			} else if hint := recipeHint(rc, l); hint != nil {
 				localized("/recipe/"+rc.ID, l, hint)
 			}
@@ -102,7 +111,18 @@ func (s *Server) pageList() []service.Page {
 	localized("/collections", i18n.RU, []any{s.selectionIndex(), discoveryLinks})
 	localized("/recipes", i18n.RU, []any{discoveryLinks, kitchenRoot, kitchenChat})
 	for _, entry := range kitchenPages() {
-		localized(entry.path(), i18n.RU, []any{entry, entry.Photo(), "kitchen-visual-1"})
+		if entry.Kind == "index" {
+			localized(entry.path(), i18n.RU, []any{entry, kitchenGroups(entry)})
+		} else if entry.Slug != "" {
+			ev := kitchenEvidence(cat, entry)
+			var linked []string
+			for _, ex := range ev.Examples {
+				linked = append(linked, hashes[ex.ID])
+			}
+			localized(entry.path(), i18n.RU, []any{entry, entry.Photo(), entry.Note(), entry.Source(), ev, linked})
+		} else {
+			localized(entry.path(), i18n.RU, []any{entry, entry.Photo(), "kitchen-visual-1"})
+		}
 	}
 	for _, hub := range shelfHubs {
 		if tiles := s.shelfTiles(hub.Section); len(tiles) > 0 {

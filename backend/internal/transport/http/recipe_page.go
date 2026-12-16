@@ -500,6 +500,7 @@ func (s *Server) recipePage(w http.ResponseWriter, r *http.Request) {
 		}
 		if !rc.Hidden {
 			data["AskRecipe"] = rc.ID
+			data["KitchenGuides"] = kitchenRecipeLinks(rc)
 		}
 		menus := append(recipeMenuLinks(rc.ID), s.selectionsForRecipe(rc.ID)...)
 		data["MenuLinks"] = append(menus, shelfLinks(s.catalog, rc.ID)...)

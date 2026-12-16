@@ -6,14 +6,12 @@ import (
 	"html/template"
 	"math"
 	"net/http"
-	"sort"
 	"strconv"
 	"strings"
 
 	"go.uber.org/zap"
 
 	"racion/internal/i18n"
-	"racion/internal/service"
 )
 
 type kitchenEntry struct {
@@ -23,8 +21,8 @@ type kitchenEntry struct {
 }
 
 var kitchenChat = kitchenEntry{Kind: "chat", Title: "Кухонный ИИ-помощник", Intro: "Подберите блюда из того, что есть дома, сравните цены или составьте меню и список покупок. Помощник работает с рецептами «Рациона» через GigaChat 4 в Cloud.ru."}
-var kitchenRoot = kitchenEntry{Kind: "index", Title: "Кулинарная энциклопедия", Intro: "Сколько воды налить в кастрюлю, как отмерить муку без весов и чем заменить сметану. Откройте продукт и пересчитайте количество под свой рецепт."}
-var kitchenArticles = []kitchenEntry{
+var kitchenRoot = kitchenEntry{Kind: "index", Title: "Кулинарная энциклопедия", Intro: "Как готовить продукты, исправлять ошибки и подбирать замены. В каждой статье есть пошаговая инструкция и расчёт количества для разных блюд."}
+var kitchenCalculators = []kitchenEntry{
 	{"grains", "buckwheat", "Сколько варить гречку", "Гречка", "На одну меру ядрицы возьмите две меры воды. После закипания убавьте огонь и готовьте под крышкой около 20 минут.", "Для рассыпчатой каши оставьте кастрюлю на несколько минут под крышкой и разрыхлите крупу вилкой. Для гречневого продела время будет другим.", "20 минут", 2, "мл крупы", "мл воды", "buckwheat"},
 	{"grains", "brown-rice", "Сколько варить бурый рис", "Бурый рис", "На стакан бурого риса понадобится примерно два с половиной стакана воды. Варите под крышкой на слабом огне от 25 до 45 минут.", "Время зависит от сорта. Начните пробовать через 25 минут. Если вода уже впиталась, а середина зерна твёрдая, добавьте немного горячей воды.", "25–45 минут", 2.5, "мл крупы", "мл воды", "rice_brown"},
 	{"grains", "bulgur", "Сколько варить булгур", "Булгур", "Отмерьте две части воды на одну часть булгура. Для крупы среднего помола ориентируйтесь на 10–12 минут после закипания.", "Посмотрите на помол. Мелкий булгур для салата часто достаточно залить кипятком. Для крупного булгура следуйте инструкции на пачке.", "10–12 минут", 2, "мл крупы", "мл воды", "bulgur"},
@@ -59,6 +57,9 @@ func (e kitchenEntry) path() string {
 
 // Для круп показываем готовое блюдо. Для мер и замен важнее сам продукт.
 func (e kitchenEntry) Photo() string {
+	if e.Slug == "barley-groats" {
+		return "/images/recipes/kid_barley_porridge.webp"
+	}
 	if name := map[string]string{
 		"buckwheat": "kid_buckwheat_porridge", "brown-rice": "edamame_salmon_bowl", "bulgur": "side_bulgur",
 		"quinoa": "pp_quinoa_salad_veg", "millet": "millet_pumpkin",
@@ -84,27 +85,15 @@ func (e kitchenEntry) Proportion() string {
 	return strings.ReplaceAll(strconv.FormatFloat(e.Ratio, 'f', -1, 64), ".", ",")
 }
 
-func kitchenLookup(q string) []string {
-	var result []string
-	query := service.Norm(q)
-	for _, e := range kitchenArticles {
-		if strings.Contains(service.Norm(e.Name+" "+e.Title+" "+e.Short+" "+e.Intro), query) {
-			text := e.Title + ". " + e.Intro + " " + e.Tip + " [[" + e.path() + "]]"
-			for _, row := range e.measures() {
-				text += ". " + row.Label + " ≈ " + row.Amount
-			}
-			result = append(result, text)
-		}
-	}
-	return result
-}
-
 type kitchenMeasure struct {
 	Label, Amount string
 	Value         int
 }
 
 func (e kitchenEntry) measures() []kitchenMeasure {
+	if e.Ratio <= 0 {
+		return nil
+	}
 	values := []int{50, 100, 150, 200, 250}
 	names := map[int]string{}
 	if e.Kind == "weight" {
@@ -125,25 +114,6 @@ func (e kitchenEntry) measures() []kitchenMeasure {
 	return rows
 }
 
-func (s *Server) kitchenCards(entry kitchenEntry, pl pageLocale) []recipeCard {
-	var cards []recipeCard
-	if entry.Ingredient == "" {
-		return nil
-	}
-	for _, r := range s.catalog.Recipes {
-		if r.Hidden || r.Own || r.Image == "" || r.Slot == "cocktail" || r.IsJar() || strings.HasPrefix(r.ID, "wean_") {
-			continue
-		}
-		for _, ri := range r.Ingredients {
-			if ri.IngredientID == entry.Ingredient && ri.Amount > 0 {
-				cards = append(cards, s.card(r, pl))
-				break
-			}
-		}
-	}
-	sort.SliceStable(cards, func(i, j int) bool { return cards[i].TimeMin < cards[j].TimeMin })
-	return cards[:min(4, len(cards))]
-}
 func (s *Server) kitchenPage(w http.ResponseWriter, r *http.Request) {
 	pl, ok := s.stableLocale(r)
 	if !ok || pl.L != i18n.RU {
@@ -170,7 +140,14 @@ func (s *Server) kitchenPage(w http.ResponseWriter, r *http.Request) {
 	}
 	crumbs = append(crumbs, [2]string{e.Title, ""})
 	cover := brandOG(base, i18n.RU)
-	cards := s.kitchenCards(e, pl)
+	selection := kitchenEvidence(s.catalog, e)
+	var examples []guideExample
+	var cards []recipeCard
+	for _, row := range selection.Examples {
+		card := s.card(s.catalog.RecipeByID[row.ID], pl)
+		cards = append(cards, card)
+		examples = append(examples, guideExample{card, row.Qty})
+	}
 	if len(cards) > 0 {
 		cover = ogImage(base, cards[0].Image)
 	}
@@ -189,26 +166,25 @@ func (s *Server) kitchenPage(w http.ResponseWriter, r *http.Request) {
 	} else {
 		ld["@type"] = "Article"
 		ld["headline"] = e.Title
-		ld["articleBody"] = e.Intro + " " + e.Tip
+		note := e.Note()
+		ld["articleBody"] = strings.Join([]string{e.Intro, strings.Join(note.Steps, " "), note.Question, note.Answer, note.ExampleTitle, note.Example, e.Tip}, " ")
+		ld["articleSection"] = e.Section()
+		ld["isPartOf"] = map[string]any{"@type": "CollectionPage", "url": base + "/kitchen", "name": kitchenRoot.Title}
+		if source := e.Source(); source.Href != "" {
+			u := source.Href
+			if strings.HasPrefix(u, "/") {
+				u = base + u
+			}
+			ld["citation"] = u
+		}
 		ld["image"] = cover
 		ld["author"] = map[string]any{"@type": "Organization", "name": "Рацион", "url": base + "/"}
 	}
 	raw, _ := json.Marshal(map[string]any{"@context": "https://schema.org", "@graph": []any{ld, breadcrumbLD(crumbs)}})
-	type group struct {
-		ID, Title string
-		Entries   []kitchenEntry
-	}
-	groups := []group{{ID: "grains", Title: "Сколько варить крупу"}, {ID: "weight", Title: "Как отмерить без весов"}, {ID: "swap", Title: "Чем заменить продукт"}}
-	for i, g := range groups {
-		for _, article := range kitchenArticles {
-			if article.Kind == g.ID && article.Slug != e.Slug {
-				groups[i].Entries = append(groups[i].Entries, article)
-			}
-		}
-	}
+	groups := kitchenGroups(e)
 	data := map[string]any{
 		"Base": pageBase{User: currentUser(r) != nil, Title: e.Title + " · Рацион", Description: e.Intro, Canonical: canonical, OGImage: cover, OGWide: len(cards) == 0, OGType: "website", NoTracking: chat, JSONLD: template.JS(raw)},
-		"L":    pl.L, "P": pl.P, "Country": pl.Country, "Entry": e, "Groups": groups, "Count": len(kitchenArticles), "Cards": cards, "Measures": e.measures(),
+		"L":    pl.L, "P": pl.P, "Country": pl.Country, "Entry": e, "Groups": groups, "Count": len(kitchenArticles), "Cards": cards, "Measures": e.measures(), "Examples": examples, "Notes": e.Note(), "Related": selection.Related, "Source": e.Source(), "IngredientName": s.catalog.Ingredients[e.Ingredient].Name,
 	}
 	name := "kitchen.html"
 	if chat {
