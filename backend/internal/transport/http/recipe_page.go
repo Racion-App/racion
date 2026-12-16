@@ -24,11 +24,37 @@ import (
 
 // Страница рецепта: все блоки считаются из данных, ничего не сочиняется.
 
+// recipeQty сохраняет четверти плода и доли грамма в ингредиентах и JSON-LD.
+// Для фасовок в списке покупок остаётся обычное округление.
+func recipeQty(l i18n.Lang, amount float64, unit string) string {
+	switch unit {
+	case "pcs":
+	case "ml", "g":
+		if amount >= 1000 {
+			amount /= 1000
+			if unit == "ml" {
+				unit = "l"
+			} else {
+				unit = "kg"
+			}
+		}
+	default:
+		return formatQty(l, amount, unit)
+	}
+	dec := i18n.Meta(l).Decimal
+	if dec == "" {
+		dec = ","
+	}
+	n := strconv.FormatFloat(math.Round(amount*1000)/1000, 'f', -1, 64)
+	return strings.Replace(n, ".", dec, 1) + " " + i18n.T(l, "unit."+unit)
+}
+
 type ingredientLine struct {
 	N        int
 	ID       string
 	Name     string
 	Amount   float64
+	Quantity string
 	Unit     string
 	Pantry   bool
 	ToTaste  bool   // щепотка: меньше грамма, число не показываем
@@ -187,6 +213,7 @@ func (s *Server) recipePage(w http.ResponseWriter, r *http.Request) {
 		ing := s.catalog.Ingredients[ri.IngredientID]
 		pantry := ing.Pantry && !planner.JarBulk(rc, ri) && (!allHome || ri.Amount < 1)
 		line := ingredientLine{N: i + 1, ID: ing.ID, Name: ing.LocalName(l), Amount: ri.Amount, Unit: ing.Unit, Pantry: pantry, Image: ing.Image}
+		line.Quantity = recipeQty(l, ri.Amount, ing.Unit)
 		line.ToTaste = ing.Pantry && ri.Amount < 1
 		if priced && !pantry {
 			pack, official := s.catalog.IngredientPrice(ing, pl.Country.Code)
@@ -216,7 +243,7 @@ func (s *Server) recipePage(w http.ResponseWriter, r *http.Request) {
 		}
 		grams += gramsOf(ing, ri.Amount)
 		ings = append(ings, line)
-		ingNames = append(ingNames, fmt.Sprintf("%s — %s", line.Name, formatQty(l, ri.Amount, ing.Unit)))
+		ingNames = append(ingNames, fmt.Sprintf("%s — %s", line.Name, line.Quantity))
 	}
 
 	// В тексте шага продукты помечены номерами строк списка.

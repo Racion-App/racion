@@ -33,6 +33,15 @@
   var U=list.dataset,dec=U.dec||',';
   function trim(v){return v.toFixed(2).replace(/\.?0+$/,'').replace('.',dec)}
   function fmt(v,u){if(u==='pcs'){return (v%1?trim(v):v)+' '+U.uPcs}if(u==='ml'){return v>=1000?trim(v/1000)+' '+U.uL:Math.round(v)+' '+U.uMl}return v>=1000?trim(v/1000)+' '+U.uKg:Math.round(v)+' '+U.uG}
+  // Сохраняем ту же точность, что и в исходной строке рецепта.
+  function ingredientQty(value, unit) {
+    var label=unit==='pcs'?U.uPcs:unit==='ml'?U.uMl:U.uG;
+    if(unit!=='pcs' && value>=1000){
+      value/=1000;
+      label=unit==='ml'?U.uL:U.uKg;
+    }
+    return String(Math.round(value*1000)/1000).replace('.',dec)+' '+label;
+  }
   // Стоимость всей покупки по фасовке из каталога, с учётом запасов дома.
   var basket=document.querySelector('[data-shop-check]');
   var updateBasket;
@@ -88,7 +97,7 @@
       glass.querySelector('[data-volume-unit]').textContent=ml>=1000?U.uL:U.uMl;
       glass.querySelector('[data-jugs]').textContent=Math.ceil(ml/1000);
     }
-    cells.forEach(function(c){c.textContent=fmt(Number(c.dataset.amount)*n,c.dataset.unit);c.classList.remove('is-fresh');void c.offsetWidth;c.classList.add('is-fresh')});
+    cells.forEach(function(c){c.textContent=ingredientQty(Number(c.dataset.amount)*n,c.dataset.unit);c.classList.remove('is-fresh');void c.offsetWidth;c.classList.add('is-fresh')});
   })});
 })();
 
