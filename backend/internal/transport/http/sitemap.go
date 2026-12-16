@@ -87,6 +87,20 @@ func (s *Server) sitemapLang(w http.ResponseWriter, r *http.Request) {
 		url("/collection/"+col.Slug, "weekly", "0.7")
 	}
 	if l == i18n.RU {
+		for _, hub := range shelfHubs {
+			if len(s.shelfTiles(hub.Section)) > 0 {
+				fmt.Fprintf(&b, "<url><loc>%s%s</loc>", base, hub.path())
+				lastmod(hub.path())
+				b.WriteString("</url>\n")
+			}
+		}
+		for _, g := range allRecipeShelves {
+			if len(g.members(s.catalog)) > 0 {
+				fmt.Fprintf(&b, "<url><loc>%s%s</loc>", base, g.path())
+				lastmod(g.path())
+				b.WriteString("</url>\n")
+			}
+		}
 		for _, g := range recipeSelections {
 			if !g.available(s.catalog) {
 				continue
@@ -106,6 +120,11 @@ func (s *Server) sitemapLang(w http.ResponseWriter, r *http.Request) {
 		urlTopics := func(path string) {
 			fmt.Fprintf(&b, "<url><loc>%s%s%s</loc>", base, p, path)
 			for _, al := range topicLangs {
+				if slug, ok := strings.CutPrefix(path, "/recipes/from/"); ok {
+					if t, found := topicBySlug(slug); !found || !s.topicAvailable(t, al) {
+						continue
+					}
+				}
 				fmt.Fprintf(&b, `<xhtml:link rel="alternate" hreflang="%s" href="%s%s%s"/>`, al, base, prefix(al), path)
 			}
 			fmt.Fprintf(&b, `<xhtml:link rel="alternate" hreflang="x-default" href="%s%s"/>`, base, path)
@@ -124,7 +143,7 @@ func (s *Server) sitemapLang(w http.ResponseWriter, r *http.Request) {
 			urlTopics("/menu/" + m.Slug)
 		}
 		for _, t := range topics {
-			if len(s.topicRecipes(t)) >= 4 {
+			if s.topicAvailable(t, l) {
 				urlTopics("/recipes/from/" + t.Slug)
 			}
 		}

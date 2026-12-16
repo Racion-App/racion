@@ -412,3 +412,105 @@ document.querySelectorAll(".social-channels [data-channel]").forEach(function(li
     });
   });
 })();
+
+// Быстрый поиск по продуктам без отдельных адресов для каждого запроса.
+(function(){
+  var form=document.querySelector('[data-find-product]');
+  if(!form)return;
+  var input=form.querySelector('input'),status=form.querySelector('p');
+  var cards=Array.from(document.querySelectorAll('[data-product-list] [data-product]'));
+  function normalize(s){return s.toLowerCase().replace(/ё/g,'е').trim();}
+  function filter(){
+    var query=normalize(input.value),count=0;
+    var stem=query.length>=4?query.replace(/ец$/,'ц').replace(/[аоыяи]$/,''):query;
+    cards.forEach(function(card){
+      var words=normalize(card.dataset.product);
+      card.hidden=!words.includes(query)&&!words.includes(stem);
+      if(!card.hidden)count++;
+    });
+    status.textContent=!query?'':count?'Найдено продуктов · '+count:'Такого продукта в списке нет. Попробуйте другое название.';
+    status.hidden=!query;
+  }
+  input.addEventListener('input',filter);
+  form.hidden=false;
+  filter();
+})();
+
+// Сортировка и расчёт цены блюда для всей семьи. Карточки остаются ссылками и без JavaScript.
+(function(){
+  var root=document.querySelector('[data-meal-shelf]');
+  if(!root)return;
+  var grid=root.querySelector('.rgrid'), controls=root.querySelector('.shelf-controls');
+  var items=Array.from(grid.querySelectorAll('[data-meal]'));
+  var limit=controls.querySelector('#meal-limit'), status=controls.querySelector('#meal-status');
+  var selected='',servings=1,order='default',d=root.dataset, digits=Number(d.decimals);
+  var formatter=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:digits,minimumFractionDigits:digits});
+  function money(n){
+    var value=formatter.format(n);
+    return d.prefix==='true'?d.currency+value:value+' '+d.currency;
+  }
+  function mark(key,value){
+    controls.querySelectorAll('[data-'+key+']').forEach(function(b){
+      b.setAttribute('aria-pressed',String(b.dataset[key]===value));
+    });
+  }
+  function reorder(){
+    var sorted=items.slice();
+    if(order!=='default'){
+      function metric(el){
+        if(order==='cost')return Number(el.dataset.cost)||Infinity;
+        if(order==='protein')return -Number(el.dataset.protein);
+        return Number(el.dataset.time);
+      }
+      sorted.sort(function(a,b){return metric(a)-metric(b);});
+    }
+    sorted.forEach(function(el){grid.appendChild(el);});
+    mark('sort',order);
+  }
+  function update(){
+    if(!limit)return;
+    var input=limit.value.trim().replace(/[\s\u00a0]/g,'').replace(',','.');
+    var valid=!input||/^\d+(\.\d{0,2})?$/.test(input);
+    var max=valid&&input?Number(input):Infinity;
+    limit.setAttribute('aria-invalid',String(!valid));
+    mark('slot',selected);
+    controls.querySelector('[data-servings]').textContent=servings;
+    controls.querySelector('[data-change="-1"]').disabled=servings===1;
+    controls.querySelector('[data-change="1"]').disabled=servings===12;
+    var count=0,min=Infinity;
+    items.forEach(function(el){
+      var cost=Number(el.dataset.cost);
+      var total=cost?Number((cost*servings).toFixed(digits)):Infinity;
+      var matches=!selected||el.dataset.meal===selected;
+      if(matches)min=Math.min(min,total);
+      el.hidden=!matches||total>max;
+      if(!el.hidden)count++;
+      if(cost){
+        var extra=el.querySelector('.meal-total');
+        if(!extra){
+          extra=document.createElement('span');
+          extra.className='meal-total num';
+          el.querySelector('.rcard__body').appendChild(extra);
+        }
+        extra.textContent=servings===1?'За порцию ≈ '+money(total):'За '+servings+(servings<=4?' порции':' порций')+' ≈ '+money(total);
+      }
+    });
+    status.textContent=!valid?'Введите сумму числом, например 300.':count?'Блюд на выбор · '+count:
+      isFinite(min)?'Блюд на эту сумму нет. Минимум для выбранных порций — '+money(min)+'.':'Нет блюд с известной ценой.';
+  }
+  controls.addEventListener('click',function(e){
+    var b=e.target.closest('button');
+    if(!b)return;
+    if(b.hasAttribute('data-sort')){order=b.dataset.sort;reorder();return;}
+    if(b.hasAttribute('data-change'))servings=Math.max(1,Math.min(12,servings+Number(b.dataset.change)));
+    if(b.hasAttribute('data-slot'))selected=b.dataset.slot;
+    if(b.hasAttribute('data-reset')){
+      selected='';servings=1;order='default';limit.value='';reorder();
+    }
+    update();
+  });
+  if(limit)limit.addEventListener('input',update);
+  update();
+  controls.hidden=false;
+  if(limit)root.classList.add('has-totals');
+})();

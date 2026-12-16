@@ -30,9 +30,10 @@ var templateFS embed.FS
 var metrikaID string
 
 var pageTpl = template.Must(template.New("").Funcs(template.FuncMap{
-	"ogLocale": ogLocale,
-	"metrika":  func() string { return metrikaID },
-	"lower":    strings.ToLower,
+	"ogLocale":       ogLocale,
+	"discoveryLinks": func() []recipeMenuLink { return discoveryLinks },
+	"metrika":        func() string { return metrikaID },
+	"lower":          strings.ToLower,
 	"countries": func(l i18n.Lang) []countryChoice {
 		out := make([]countryChoice, 0, len(planner.Countries))
 		for _, cy := range planner.Countries {
@@ -196,25 +197,26 @@ func breadcrumbLD(items [][2]string) map[string]any {
 func hasTag(r planner.Recipe, t string) bool { return service.HasTag(r, t) }
 
 type recipeCard struct {
-	ID         string
-	Title      string
-	Slot       string
-	Slot_      string
-	TimeMin    int
-	Kcal       float64
-	Cost       float64
-	Money      string
-	TimeLabel  string
-	KcalLabel  string
-	Image      string
-	Tags       []string
-	Kid        bool
-	Desc       string
-	Href       string
-	AddLabel   string // «Добавить в стол» на языке страницы: внутри шаблона карточки язык недоступен
-	AddedLabel string
-	Have       string // «есть 3 из 5 · докупить: лук, сметана» — при фильтре «есть дома»
-	Jar        bool   // банка: вместо приёма пищи объём, вместо ккал срок, без кнопки «В стол»
+	ProteinGrams int
+	ID           string
+	Title        string
+	Slot         string
+	Slot_        string
+	TimeMin      int
+	Kcal         float64
+	Cost         float64
+	Money        string
+	TimeLabel    string
+	KcalLabel    string
+	Image        string
+	Tags         []string
+	Kid          bool
+	Desc         string
+	Href         string
+	AddLabel     string // «Добавить в стол» на языке страницы: внутри шаблона карточки язык недоступен
+	AddedLabel   string
+	Have         string // «есть 3 из 5 · докупить: лук, сметана» — при фильтре «есть дома»
+	Jar          bool   // банка: вместо приёма пищи объём, вместо ккал срок, без кнопки «В стол»
 
 	SelectionLabel string // Дополнительная подпись в тематических подборках
 }

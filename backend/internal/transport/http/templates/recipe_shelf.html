@@ -1,0 +1,75 @@
+{{define "discovery"}}
+{{if eq .L "ru"}}
+<nav class="recipe-discovery" aria-label="Как выбрать рецепт">
+ {{range discoveryLinks}}<a href="{{.Href}}"{{if and $.DiscoveryPath (eq .Href $.DiscoveryPath)}} aria-current="page"{{end}}>{{.Label}}</a>{{end}}
+</nav>
+{{end}}
+{{end}}
+
+{{template "head" .}}
+<nav class="crumbs" aria-label="Путь к разделу">
+ <a href="/recipes">Рецепты</a><span>›</span>
+ {{if .Parent.Title}}<a href="/recipes/{{.Parent.Section}}">{{.Parent.Title}}</a><span>›</span>{{end}}
+ <span>{{.Guide.Title}}</span>
+</nav>
+<h1 class="pages__title">{{.Guide.Title}}</h1>
+<p class="pages__lead">{{.Guide.Description}}</p>
+{{if .Tiles}}
+ {{template "discovery" .}}
+ <div class="collections-grid shelf-tiles">
+  {{range .Tiles}}<a class="colcard" href="{{.Href}}">
+   <img class="colcard__img" src="{{.Cover}}" alt="" loading="lazy">
+   <span class="colcard__body"><b>{{.Title}}</b><small>{{.Detail}}</small></span>
+  </a>{{end}}
+ </div>
+{{else}}
+ {{if .Guide.Target}}<p class="shelf-range">В одной порции от <b>{{.Min}}</b> до <b>{{.Max}} ккал</b>. Значения рассчитаны по ингредиентам рецепта.</p>{{end}}
+ <div class="meal-shelf" data-meal-shelf data-currency="{{.Country.Symbol}}" data-decimals="{{.Country.Decimals}}" data-prefix="{{.Country.SymbolBefore}}">
+  {{$budget := eq .Guide.Section "budget"}}
+  {{if and $budget (not .Priced)}}<p class="agesec__lead">Цены пока недоступны. Можно выбрать блюдо по времени и составу.</p>{{end}}
+  <div class="shelf-controls" hidden>
+   {{if and $budget .Priced}}
+   <div class="shelf-controls__numbers">
+    <div><b id="serving-label">Порции</b>
+     <div class="shelf-counter" role="group" aria-labelledby="serving-label">
+      <button type="button" data-change="-1" aria-label="Убрать порцию" disabled>−</button>
+      <output data-servings>1</output>
+      <button type="button" data-change="1" aria-label="Добавить порцию">+</button>
+     </div>
+    </div>
+    <label for="meal-limit">На всё блюдо, {{.Country.Symbol}}
+     <input type="text" inputmode="decimal" autocomplete="off" maxlength="12" class="form-control" id="meal-limit" placeholder="Без ограничения" aria-describedby="meal-status">
+    </label>
+   </div>
+   <div class="chips" data-slots role="group" aria-label="Приём пищи">
+    <button type="button" class="chip chip--sm" data-slot="" aria-pressed="true">Все</button>
+    <button type="button" class="chip chip--sm" data-slot="breakfast" aria-pressed="false">Завтрак</button>
+    <button type="button" class="chip chip--sm" data-slot="lunch" aria-pressed="false">Обед</button>
+    <button type="button" class="chip chip--sm" data-slot="dinner" aria-pressed="false">Ужин</button>
+    <button type="button" class="chip chip--sm" data-slot="snack" aria-pressed="false">Перекус</button>
+   </div>
+   {{end}}
+   <div class="chips" data-order role="group" aria-label="Порядок рецептов">
+    <button type="button" class="chip chip--sm" data-sort="default" aria-pressed="true">По списку</button>
+    <button type="button" class="chip chip--sm" data-sort="time" aria-pressed="false">Быстрее</button>
+    {{if .Priced}}<button type="button" class="chip chip--sm" data-sort="cost" aria-pressed="false">Дешевле</button>{{end}}
+    {{if .Guide.Target}}<button type="button" class="chip chip--sm" data-sort="protein" aria-pressed="false">Больше белка</button>{{end}}
+   </div>
+   {{if and $budget .Priced}}<div class="shelf-controls__result">
+    <output id="meal-status" aria-live="polite"></output>
+    <button type="button" data-reset>Сбросить</button>
+   </div>{{end}}
+  </div>
+  {{if $budget}}<p class="agesec__lead">{{.Guide.Tip}}</p>{{end}}
+  <div class="rgrid">
+   {{range .Cards}}<div data-meal="{{.Slot}}" data-time="{{.TimeMin}}" data-cost="{{if .Money}}{{.Cost}}{{end}}"{{if $.Guide.Target}} data-protein="{{.ProteinGrams}}"{{end}}>
+    {{template "card" .}}
+   </div>{{end}}
+  </div>
+ </div>
+ {{if not $budget}}<p class="shelf-tip">{{.Guide.Tip}}</p>{{end}}
+ <p class="agesec__lead">Добавьте блюда в <a href="/table">свой стол</a> и укажите порции для списка покупок.</p>
+ {{template "discovery" .}}
+{{end}}
+<section class="rpage__section"><h2>Что приготовить ещё</h2>{{template "selection-links" .More}}</section>
+{{template "foot" .}}

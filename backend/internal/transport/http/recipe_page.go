@@ -498,7 +498,8 @@ func (s *Server) recipePage(w http.ResponseWriter, r *http.Request) {
 		if priced && cost > 0 && !rc.IsJar() {
 			data["PortionTotals"] = portionTotals(pl.Country, cost)
 		}
-		data["MenuLinks"] = append(recipeMenuLinks(rc.ID), s.selectionsForRecipe(rc.ID)...)
+		menus := append(recipeMenuLinks(rc.ID), s.selectionsForRecipe(rc.ID)...)
+		data["MenuLinks"] = append(menus, shelfLinks(s.catalog, rc.ID)...)
 	}
 	if err := pageTpl.ExecuteTemplate(&buf, "recipe.html", data); err != nil {
 		s.log.Error("recipe page", zap.Error(err))

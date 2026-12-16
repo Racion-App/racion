@@ -32,7 +32,7 @@ type topic struct {
 
 var topicLangs = []i18n.Lang{i18n.RU, i18n.EN, i18n.DE}
 
-var topics = []topic{
+var topics = append([]topic{
 	{"chicken", []string{"chicken_breast", "chicken_thigh", "chicken_drumstick", "chicken_whole", "chicken_wings", "chicken_legs", "ground_chicken", "chicken_mince_breast", "chicken_smoked"}, ofs("из курицы", "with chicken", "mit Hähnchen"), ofs("Курица", "Chicken", "Hähnchen")},
 	{"chicken-breast", []string{"chicken_breast", "chicken_mince_breast"}, ofs("из куриной грудки", "with chicken breast", "mit Hähnchenbrust"), ofs("Куриная грудка", "Chicken breast", "Hähnchenbrust")},
 	{"mince", []string{"ground_beef", "ground_pork", "ground_mixed", "ground_chicken", "turkey_ground", "beef_ground_lean", "ground_lamb", "chicken_mince_breast"}, ofs("из фарша", "with mince", "mit Hackfleisch"), ofs("Фарш", "Mince", "Hackfleisch")},
@@ -78,7 +78,7 @@ var topics = []topic{
 	{"berries", []string{"berries_frozen", "berries_fresh_mix", "strawberry", "blueberry", "raspberry", "cranberry_frozen", "cherries_frozen"}, ofs("из ягод", "with berries", "mit Beeren"), ofs("Ягоды", "Berries", "Beeren")},
 	{"chocolate", []string{"dark_chocolate", "chocolate_milk", "cocoa"}, ofs("из шоколада", "with chocolate", "mit Schokolade"), ofs("Шоколад", "Chocolate", "Schokolade")},
 	{"puff-pastry", []string{"puff_pastry"}, ofs("из слоёного теста", "with puff pastry", "mit Blätterteig"), ofs("Слоёное тесто", "Puff pastry", "Blätterteig")},
-}
+}, ingredientTopics...)
 
 func ofs(ru, en, de string) map[string]string { return map[string]string{"ru": ru, "en": en, "de": de} }
 
@@ -108,11 +108,39 @@ func (s *Server) topicAmount(t topic, rc planner.Recipe) float64 {
 	return sum
 }
 
-// topicRecipes — видимые рецепты базы, где продукта темы не меньше 40 г на порцию; сортировка по времени.
-func (s *Server) topicRecipes(t topic) []planner.Recipe {
+// Морковь в зажарке и несколько ломтиков огурца для украшения
+// не должны вытеснять блюда, где это основной продукт.
+func (t topic) minAmount() float64 {
+	switch t.Slug {
+	case "carrots":
+		return 80
+	case "cucumbers":
+		return 60
+	}
+	return 40
+}
+
+func (s *Server) recipeInTopic(t topic, rc planner.Recipe, l i18n.Lang) bool {
+	return !rc.Hidden && !rc.Own && s.topicAmount(t, rc) >= t.minAmount() && hasLang(rc, l)
+}
+
+func (s *Server) topicAvailable(t topic, l i18n.Lang) bool {
+	n := 0
+	for _, rc := range s.catalog.Recipes {
+		if s.recipeInTopic(t, rc, l) {
+			n++
+			if n >= 4 {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func (s *Server) topicRecipes(t topic, l i18n.Lang) []planner.Recipe {
 	var out []planner.Recipe
 	for _, rc := range s.catalog.Recipes {
-		if rc.Hidden || s.topicAmount(t, rc) < 40 {
+		if !s.recipeInTopic(t, rc, l) {
 			continue
 		}
 		out = append(out, rc)
@@ -153,7 +181,7 @@ func (s *Server) cookPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	l := pl.L
-	recipes := s.topicRecipes(t)
+	recipes := s.topicRecipes(t, l)
 	if len(recipes) < 4 {
 		s.notFoundPage(w, r)
 		return
@@ -298,21 +326,25 @@ func (s *Server) cookPage(w http.ResponseWriter, r *http.Request) {
 		if o.Slug == t.Slug {
 			continue
 		}
-		if c := len(s.topicRecipes(o)); c >= 4 {
+		if c := len(s.topicRecipes(o, l)); c >= 4 {
 			others = append(others, topicLink{o.Name[string(l)], pl.P + "/recipes/from/" + o.Slug, c})
 		}
 	}
 	var alts []altLink
 	for _, al := range topicLangs {
+		if !s.topicAvailable(t, al) {
+			continue
+		}
 		m := i18n.Meta(al)
 		alts = append(alts, altLink{Lang: string(al), Href: base + prefix(al) + "/recipes/from/" + t.Slug, Name: m.Name, English: m.English, Flag: m.Flag})
 	}
 	title := i18n.T(l, "cook.title", of, n, i18n.Plural(l, n, "catalog.recipe"))
 	desc := i18n.T(l, "cook.desc", n, i18n.Plural(l, n, "catalog.recipe"), of, bySlot["breakfast"], bySlot["lunch"], bySlot["dinner"], bySlot["snack"])
 	cover := s.topicCover(t, recipes)
-	ldCards := cards
-	if len(ldCards) > 100 {
-		ldCards = ldCards[:100]
+	// Порядок и состав берём из видимых групп с учётом ограничения на число карточек.
+	var ldCards []recipeCard
+	for _, g := range groups {
+		ldCards = append(ldCards, g.Cards...)
 	}
 	data := map[string]any{
 		"Base": pageBase{User: currentUser(r) != nil, Title: title + " — " + i18n.T(l, "page.brand"), Description: desc, Canonical: base + pl.P + "/recipes/from/" + t.Slug,
@@ -354,18 +386,26 @@ func (s *Server) cookHubPage(w http.ResponseWriter, r *http.Request) {
 	l := pl.L
 	base := s.baseURL(r)
 	type item struct {
-		Name, Of, Href, Cover string
-		Count                 int
+		Name, Of, Href, Cover, Keywords string
+		Count                           int
 	}
 	var items []item
 	total := 0
 	for _, t := range topics {
-		rs := s.topicRecipes(t)
+		rs := s.topicRecipes(t, l)
 		if len(rs) < 4 {
 			continue
 		}
 		cover := s.topicCover(t, rs)
-		items = append(items, item{t.Name[string(l)], t.Of[string(l)], pl.P + "/recipes/from/" + t.Slug, cover, len(rs)})
+		var keywords []string
+		if l == i18n.RU {
+			for _, id := range t.IDs {
+				if ing, ok := s.catalog.Ingredients[id]; ok {
+					keywords = append(keywords, ing.LocalName(l))
+				}
+			}
+		}
+		items = append(items, item{t.Name[string(l)], t.Of[string(l)], pl.P + "/recipes/from/" + t.Slug, cover, strings.Join(keywords, " "), len(rs)})
 		total += len(rs)
 	}
 	var alts []altLink
@@ -375,7 +415,7 @@ func (s *Server) cookHubPage(w http.ResponseWriter, r *http.Request) {
 	}
 	data := map[string]any{
 		"Base": pageBase{User: currentUser(r) != nil, Title: i18n.T(l, "cook.hub.title") + " — " + i18n.T(l, "page.brand"), Description: i18n.T(l, "cook.hub.desc", len(items)), Canonical: base + pl.P + "/recipes/from", OGImage: brandOG(base, l), OGWide: true, Alternates: alts},
-		"L":    l, "P": pl.P, "Country": pl.Country, "NavRecipes": true, "Items": items, "Total": len(items),
+		"L":    l, "P": pl.P, "Country": pl.Country, "NavRecipes": true, "Items": items, "Total": len(items), "DiscoveryPath": "/recipes/from",
 	}
 	var buf bytes.Buffer
 	if err := pageTpl.ExecuteTemplate(&buf, "cook.html", data); err != nil {
@@ -415,7 +455,7 @@ func (s *Server) topicsFor(rc planner.Recipe, l i18n.Lang, p string) []FootLink 
 	}
 	var out []FootLink
 	for _, t := range topics {
-		if s.topicAmount(t, rc) >= 40 {
+		if s.topicAmount(t, rc) >= t.minAmount() && s.topicAvailable(t, l) {
 			out = append(out, FootLink{Name: i18n.T(l, "cook.h1", t.Of[string(l)]), Href: p + "/recipes/from/" + t.Slug})
 		}
 		if len(out) >= 4 {

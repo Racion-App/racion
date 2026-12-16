@@ -57,6 +57,11 @@ func (s *Server) pageList() []service.Page {
 				continue
 			}
 			if version := shoppingVersion(cat, rc, l); version != nil {
+				if l == i18n.RU {
+					if links := shelfLinks(cat, rc.ID); len(links) > 0 {
+						version = []any{version, links}
+					}
+				}
 				localized("/recipe/"+rc.ID, l, version)
 			} else if hint := recipeHint(rc, l); hint != nil {
 				localized("/recipe/"+rc.ID, l, hint)
@@ -90,28 +95,54 @@ func (s *Server) pageList() []service.Page {
 		}
 		pages = append(pages, service.Page{Path: hub.Path, Hash: hex.EncodeToString(sum.Sum(nil)), Langs: topicLangs})
 	}
-	parents, topics := map[string]bool{}, map[string]bool{}
+	parents := map[string]bool{}
 	for _, g := range recipeSelections {
 		parents[g.Parent] = true
-		for _, id := range g.Topics {
-			topics[id] = true
+	}
+	localized("/collections", i18n.RU, []any{s.selectionIndex(), discoveryLinks})
+	localized("/recipes", i18n.RU, discoveryLinks)
+	for _, hub := range shelfHubs {
+		if tiles := s.shelfTiles(hub.Section); len(tiles) > 0 {
+			localized(hub.path(), i18n.RU, []any{hub, tiles, discoveryLinks})
 		}
 	}
-	localized("/collections", i18n.RU, s.selectionIndex())
+	for _, g := range allRecipeShelves {
+		ids := g.members(cat)
+		if len(ids) == 0 {
+			continue
+		}
+		version := []any{g}
+		for _, id := range ids {
+			kcal, protein, _, _ := cat.Nutrition(cat.RecipeByID[id])
+			version = append(version, hashes[id], kcal, protein)
+		}
+		localized(g.path(), i18n.RU, version)
+	}
+	for _, l := range topicLangs {
+		var ingredients []any
+		for _, topic := range topics {
+			recipes := s.topicRecipes(topic, l)
+			if len(recipes) < 4 {
+				continue
+			}
+			version := []any{topic}
+			for _, rc := range recipes {
+				version = append(version, hashes[rc.ID])
+			}
+			ingredients = append(ingredients, topic, len(recipes), s.topicCover(topic, recipes))
+			if l == i18n.RU {
+				version = append(version, ingredientGuideIntro[topic.Slug], s.selectionsForTopic(topic.Slug))
+			}
+			localized("/recipes/from/"+topic.Slug, l, version)
+		}
+		localized("/recipes/from", l, ingredients)
+	}
 	for id := range parents {
 		if id == "new-year-table" {
 			continue
 		} // У этой страницы есть собственное меню выше.
 		if links := s.selectionLinks(id, ""); len(links) > 0 {
 			localized("/collection/"+id, i18n.RU, links)
-		}
-	}
-	for id := range topics {
-		if links := s.selectionsForTopic(id); len(links) > 0 {
-			localized("/recipes/from/"+id, i18n.RU, struct {
-				Intro string
-				Links []recipeMenuLink
-			}{ingredientGuideIntro[id], links})
 		}
 	}
 	for _, g := range recipeSelections {

@@ -1,9 +1,17 @@
 {{template "head" .}}
 <nav class="crumbs" aria-label="breadcrumbs"><a href="{{.P}}/recipes">{{t .L "page.foot.recipes"}}</a><span>›</span><span>{{t .L "cook.hub.title"}}</span></nav>
 <h1 class="pages__title">{{t .L "cook.hub.title"}}</h1>
-<p class="pages__lead">{{t .L "cook.hub.lead" .Total}}</p>
-<div class="colstrip__row colstrip__row--grid">
-  {{range .Items}}<a class="colcard" href="{{.Href}}">
+<p class="pages__lead">{{if eq .L "ru"}}Выберите продукт, который есть дома. На странице каждого продукта можно сравнить блюда по времени, цене и составу.{{else}}{{t .L "cook.hub.lead" .Total}}{{end}}</p>
+{{template "discovery" .}}
+{{if eq .L "ru"}}
+<div class="product-search" data-find-product hidden>
+ <label for="product-name">Найти продукт</label>
+ <input id="product-name" type="search" class="form-control" placeholder="Например, груши или творог" autocomplete="off">
+ <p class="agesec__lead" aria-live="polite"></p>
+</div>
+{{end}}
+<div class="colstrip__row colstrip__row--grid" data-product-list>
+  {{range .Items}}<a class="colcard" href="{{.Href}}" data-product="{{.Name}} {{.Of}} {{.Keywords}}">
     {{if .Cover}}<img class="colcard__img" src="{{.Cover}}" alt="" loading="lazy">{{else}}<span class="colcard__img colcard__img--empty" aria-hidden="true"></span>{{end}}
     <span class="colcard__body"><b>{{t $.L "cook.h1" .Of}}</b><small>{{.Count}} {{t $.L "recipes.n"}}</small></span>
   </a>{{end}}

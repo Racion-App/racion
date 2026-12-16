@@ -1,5 +1,14 @@
 [
  {
+  "version": "1.52",
+  "date": "2026-12-16",
+  "title": {"ru": "Как выбрать блюдо по цене и калорийности", "en": "Find recipes by price and calories"},
+  "items": {
+   "ru": ["Укажите, сколько порций хотите приготовить и сколько готовы потратить на блюдо. В разделе «По бюджету» можно сравнить стоимость завтраков, обедов, ужинов и перекусов.", "В русском каталоге появились рецепты по калорийности и способу приготовления. Можно выбрать, например, ужин на 300 ккал или блюда для мультиварки.", "В разделе «Что приготовить из…» появилось ещё десять продуктов. В русском каталоге их можно найти по названию."],
+   "en": ["The Russian recipe catalog now lets you compare meal costs for several servings, choose recipes by calories and explore cooking methods.", "Ten new ingredient pages are available in English, German and Russian."]
+  }
+ },
+ {
   "version": "1.51",
   "date": "2026-12-16",
   "title": {"ru": "Сколько денег взять в магазин", "en": "Estimate your grocery bill"},
