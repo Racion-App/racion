@@ -441,6 +441,9 @@ func (s *Server) collectionPage(w http.ResponseWriter, r *http.Request) {
 	}
 	s.collectionExtras(col.Slug, pl, recipes, data)
 	if pl.L == i18n.RU {
+		if col.Curated {
+			data["Selections"] = s.selectionLinks(col.Slug, "")
+		}
 		for _, guide := range cocktailGuides {
 			if guide.TableSlug == col.Slug {
 				data["DrinkGuide"] = guide

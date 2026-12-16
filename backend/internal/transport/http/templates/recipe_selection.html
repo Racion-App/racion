@@ -1,0 +1,30 @@
+{{template "head" .}}
+<nav class="crumbs" aria-label="Хлебные крошки"><a href="/collections">Подборки</a><span>›</span><a href="{{.Parent.Href}}">{{.Parent.Label}}</a><span>›</span><span aria-current="page">{{.Guide.Name}}</span></nav>
+<header class="colhead colhead--rich">
+  {{if .Cover}}<img class="colhead__img" src="{{.Cover}}" alt="" width="768" height="512" fetchpriority="high">{{end}}
+  <div class="colhead__body">
+    <p class="colhead__eyebrow">{{.Count}} {{plural .L .Count "catalog.recipe"}}</p>
+    <h1 class="colhead__title">{{.Guide.Name}}</h1>
+    <p class="colhead__lead">{{.Guide.Intro}}</p>
+    <ul class="colfacts">
+      {{if .Fastest.ID}}<li><b class="num"><a href="{{.Fastest.Href}}" aria-label="{{.Fastest.Title}}, {{.Fastest.TimeLabel}}">{{.Fastest.TimeLabel}} ↗</a></b><span>Самый быстрый рецепт</span></li>{{end}}
+      {{if .Cheapest.ID}}<li><b class="num"><a href="{{.Cheapest.Href}}" aria-label="{{.Cheapest.Title}}, около {{.Cheapest.Money}} за порцию">≈ {{.Cheapest.Money}} ↗</a></b><span>Самая низкая цена за порцию</span></li>{{end}}
+    </ul>
+    <nav class="jarnav" aria-label="Разделы подборки">{{range $i, $section := .Sections}}<a class="chip chip--sm" href="#part-{{$i}}">{{$section.Heading}}</a>{{end}}</nav>
+  </div>
+</header>
+{{range $i, $section := .Sections}}
+<section class="rpage__section" aria-labelledby="part-{{$i}}">
+  <div class="rpage__section-head"><h2 id="part-{{$i}}">{{.Heading}}</h2></div>
+  <p class="agesec__lead">{{.Note}}</p>
+  <div class="rgrid">{{range .Cards}}{{template "card" .}}{{end}}</div>
+</section>
+{{end}}
+<p class="agesec__lead">Добавьте блюда в <a href="/table">свой стол</a>, чтобы выбрать число порций и получить общий список покупок.</p>
+<section class="rpage__section" aria-labelledby="more">
+  <div class="rpage__section-head"><h2 id="more">Что приготовить ещё</h2></div>
+  {{template "selection-links" .Related}}
+</section>
+{{template "foot" .}}
+
+{{define "selection-links"}}<nav class="jarnav" aria-label="Похожие подборки">{{range .}}<a class="chip" href="{{.Href}}">{{.Label}}</a>{{end}}</nav>{{end}}

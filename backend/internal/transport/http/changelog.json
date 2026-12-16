@@ -1,5 +1,14 @@
 [
  {
+  "version": "1.48",
+  "date": "2026-12-16",
+  "title": {"ru": "Рецепты для быстрого ужина и новогоднего стола", "en": "Quick dinners and New Year recipes"},
+  "items": {
+   "ru": ["В русской версии сайта появилось 16 подборок. Можно выбрать закуски к Новому году, найти рецепт для аэрогриля или придумать ужин из курицы и картошки.", "В начале каждой подборки есть ссылки на самое быстрое и самое недорогое блюдо. В подборках белковых завтраков, ужинов и перекусов под фото видно, сколько белка в порции."],
+   "en": ["The Russian site has 16 new recipe collections, including New Year starters, air fryer meals and chicken and potato dinners.", "Each collection links to the quickest and least expensive recipes. The high-protein collections also show grams of protein per serving."]
+  }
+ },
+ {
   "version": "1.47",
   "date": "2026-12-16",
   "title": {"ru": "Анкета и режим готовки", "en": "Questionnaire and cooking mode"},

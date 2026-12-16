@@ -62,6 +62,20 @@ func (s *Server) pageList() []service.Page {
 		}
 		pages = append(pages, service.Page{Path: hub.Path, Hash: hex.EncodeToString(sum.Sum(nil)), Langs: topicLangs})
 	}
+	for _, g := range recipeSelections {
+		if !g.available(cat) {
+			continue
+		}
+		raw, _ := json.Marshal(g)
+		sum := sha1.New()
+		sum.Write(raw)
+		for _, section := range g.Sections {
+			for _, id := range section.IDs {
+				sum.Write([]byte(hashes[id]))
+			}
+		}
+		pages = append(pages, service.Page{Path: g.Path(), Hash: hex.EncodeToString(sum.Sum(nil)), Langs: []i18n.Lang{i18n.RU}})
+	}
 	for _, guide := range cocktailGuides {
 		raw, _ := json.Marshal(guide)
 		sum := sha1.New()

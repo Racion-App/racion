@@ -208,7 +208,7 @@ func (s *Server) menuPage(w http.ResponseWriter, r *http.Request) {
 	}
 	h1 := i18n.T(l, "menu."+m.Slug+".h1")
 	title := i18n.T(l, "menu."+m.Slug+".title", formatMoney(pl.Country, plan.Totals.Cost))
-	desc := i18n.T(l, "menu.desc", dishes, formatMoney(pl.Country, plan.Totals.Cost), formatMoney(pl.Country, perPersonDay), int(math.Round(plan.Totals.KcalPerDay)), plan.Totals.Items)
+	desc := i18n.T(l, "menu.desc", dishes, formatMoney(pl.Country, plan.Totals.Cost), formatMoney(pl.Country, perPersonDay), int(math.Round(plan.Totals.KcalPerDay)), plan.Totals.Items, h1)
 	intro := []string{
 		i18n.T(l, "menu."+m.Slug+".intro"),
 		i18n.T(l, "menu.intro2", formatMoney(pl.Country, plan.Totals.Cost), people, formatMoney(pl.Country, perPersonDay), int(math.Round(plan.Totals.KcalPerDay)), plan.Totals.Items, i18n.T(l, "country."+pl.Country.Code)),
@@ -221,6 +221,11 @@ func (s *Server) menuPage(w http.ResponseWriter, r *http.Request) {
 	}
 	type link struct{ Name, Href string }
 	var others []link
+	var selections []recipeMenuLink
+	if l == i18n.RU {
+		parent := map[string]string{"budget": "budget-week", "pp": "protein", "family-2": "quick20", "family-3": "dinner-ideas", "family-4": "dinner-ideas"}[m.Slug]
+		selections = s.selectionLinks(parent, "")
+	}
 	for _, o := range menuPresets {
 		if o.Slug != m.Slug {
 			others = append(others, link{i18n.T(l, "menu."+o.Slug+".h1"), pl.P + "/menu/" + o.Slug})
@@ -239,7 +244,7 @@ func (s *Server) menuPage(w http.ResponseWriter, r *http.Request) {
 		"Base": pageBase{User: currentUser(r) != nil, Title: title + " — " + i18n.T(l, "page.brand"), Description: desc, Canonical: base + pl.P + "/menu/" + m.Slug,
 			OGImage: brandOG(base, l), OGWide: true, OGType: "article", Alternates: alts, JSONLD: menuLD(base, pl, h1, desc, m.Slug, faq)},
 		"L": l, "P": pl.P, "Country": pl.Country, "NavRecipes": true,
-		"H1": h1, "Intro": intro, "Days": days, "Heads": heads, "Lines": lines, "Groups": groups, "Save": save, "FAQ": faq, "Others": others,
+		"Selections": selections, "H1": h1, "Intro": intro, "Days": days, "Heads": heads, "Lines": lines, "Groups": groups, "Save": save, "FAQ": faq, "Others": others,
 		"Stores": s.feastStores(plan, pl), "CountryName": i18n.T(l, "country."+pl.Country.Code),
 		"Week": formatMoney(pl.Country, plan.Totals.Cost), "PerDay": formatMoney(pl.Country, perPersonDay), "KcalDay": int(math.Round(plan.Totals.KcalPerDay)), "Items": plan.Totals.Items, "People": people, "Dishes": dishes,
 		"StartDate": start, "PlanHref": "/?s=1",

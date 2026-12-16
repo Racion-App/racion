@@ -322,6 +322,9 @@ func (s *Server) cookPage(w http.ResponseWriter, r *http.Request) {
 		"CatalogHref": pl.P + "/recipes?q=" + url.QueryEscape(name),
 	}
 	var buf bytes.Buffer
+	if l == i18n.RU {
+		data["Selections"] = s.selectionsForTopic(t.Slug)
+	}
 	if err := pageTpl.ExecuteTemplate(&buf, "topic.html", data); err != nil {
 		s.log.Error("topic page", zap.Error(err))
 		http.Error(w, "template error", 500)

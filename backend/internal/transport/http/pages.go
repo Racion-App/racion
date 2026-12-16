@@ -215,6 +215,8 @@ type recipeCard struct {
 	AddedLabel string
 	Have       string // «есть 3 из 5 · докупить: лук, сметана» — при фильтре «есть дома»
 	Jar        bool   // банка: вместо приёма пищи объём, вместо ккал срок, без кнопки «В стол»
+
+	ProteinLabel string // На страницах белковых подборок, на порцию
 }
 
 func (s *Server) card(r planner.Recipe, pl pageLocale) recipeCard {

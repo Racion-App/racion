@@ -87,6 +87,10 @@
   </div>
 </section>
 
+{{with .Selections}}<section class="rpage__section" aria-labelledby="more-dishes">
+  <div class="rpage__section-head"><h2 id="more-dishes">Чем заменить блюда в меню</h2></div>
+  {{template "selection-links" .}}
+</section>{{end}}
 {{if .Others}}
 <section class="rpage__section colothers" aria-labelledby="more-menus">
   <div class="rpage__section-head"><h2 id="more-menus">{{t .L "menu.others"}}</h2></div>

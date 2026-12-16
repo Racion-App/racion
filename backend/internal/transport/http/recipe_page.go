@@ -502,7 +502,7 @@ func (s *Server) recipePage(w http.ResponseWriter, r *http.Request) {
 	}
 	var buf bytes.Buffer
 	if l == i18n.RU && !rc.Own {
-		data["MenuLinks"] = recipeMenuLinks(rc.ID)
+		data["MenuLinks"] = append(recipeMenuLinks(rc.ID), s.selectionsForRecipe(rc.ID)...)
 	}
 	if err := pageTpl.ExecuteTemplate(&buf, "recipe.html", data); err != nil {
 		s.log.Error("recipe page", zap.Error(err))
