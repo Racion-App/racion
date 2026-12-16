@@ -2,10 +2,24 @@
 <nav class="crumbs" aria-label="breadcrumbs"><a href="{{.P}}/recipes">{{t .L "page.foot.recipes"}}</a><span>›</span><span>{{t .L "coll.public.title"}}</span></nav>
 <h1 class="pages__title">{{t .L "coll.public.title"}}</h1>
 <p class="pages__lead">{{t .L "coll.public.lead"}}</p>
+{{if .Sections}}
+<nav class="jarnav" aria-label="Koleksiyon başlıkları">{{range .Sections}}<a href="#group-{{.Key}}" class="chip chip--sm">{{.Title}}</a>{{end}}</nav>
+{{range .Sections}}
+<section class="rpage__section" aria-labelledby="group-{{.Key}}">
+  <h2 id="group-{{.Key}}">{{.Title}}</h2>
+  {{template "collection-grid" (dict "Cards" .Cards "L" $.L)}}
+</section>
+{{end}}
+{{else}}
+{{template "collection-grid" (dict "Cards" .Collections "L" .L)}}
+{{end}}
+{{template "foot" .}}
+
+{{define "collection-grid"}}
 <div class="collections-grid">
-  {{range .Collections}}<a class="colcard" href="{{.Href}}">
+  {{range .Cards}}<a class="colcard" href="{{.Href}}">
     {{if .Cover}}<img class="colcard__img" src="{{.Cover}}" alt="" loading="lazy">{{else}}<span class="colcard__img colcard__img--empty" aria-hidden="true"></span>{{end}}
     <span class="colcard__body"><b>{{.Name}}</b><small>{{.Count}} {{t $.L "recipes.n"}}{{if .Description}} · {{.Description}}{{end}}</small></span>
   </a>{{end}}
 </div>
-{{template "foot" .}}
+{{end}}

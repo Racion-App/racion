@@ -20,6 +20,11 @@
       <div><dt>{{t .L "recipe.protein"}}</dt><dd class="num">{{t .L "recipe.g" (kcal .Protein)}}</dd></div>
       {{end}}
     </dl>
+    {{with .Hint}}<nav class="rpage__tags recipe-jumps" aria-label="Перейти к разделу рецепта">
+      <a class="chip chip--sm" href="#ings">Продукты</a>
+      <a class="chip chip--sm" href="#steps">Приготовление</a>
+      <a class="chip chip--sm" href="#step-{{.Step}}">Совет к шагу {{.Step}}</a>
+    </nav>{{end}}
     {{if .StoreNote}}<p class="rpage__store">{{.StoreNote}}</p>{{end}}
     {{if .Tags}}<div class="rpage__tags">{{range .Tags}}<a class="chip chip--sm" href="{{.Href}}">{{.Label}}</a>{{end}}</div>{{end}}
     <div class="social" data-recipe="{{.R.ID}}" data-auth="{{if .Viewer}}1{{end}}" data-login="{{.P}}/login" data-l-like="{{t .L "social.like"}}" data-l-unlike="{{t .L "social.unlike"}}" data-l-fav="{{t .L "social.fav"}}" data-l-unfav="{{t .L "social.unfav"}}" data-l-infav="{{t .L "social.infav"}}" data-l-copied="{{t .L "social.copied"}}">
@@ -67,6 +72,12 @@
             <button type="button" class="counter__btn" data-portions="1" aria-label="{{t .L "recipe.more"}}">+</button>
           </div>
         </div>
+        {{with .PortionTotals}}
+        <div class="portion-cost">
+          <output class="num" data-portion-totals="{{range $i, $label := .}}{{if $i}}|{{end}}{{$label}}{{end}}">{{index . 0}}</output>
+          <span>По исходному рецепту, без округления до упаковок</span>
+        </div>
+        {{end}}
         {{with .GlassML}}<p data-glass-ml="{{.}}" aria-live="polite">{{t $.L "feast.drink.glasses"}} <b data-glasses>1</b> · <b data-litres>{{.}}</b> <span data-volume-unit>{{t $.L "unit.ml"}}</span> · {{t $.L "feast.drink.jugs"}} <b data-jugs>1</b></p>{{end}}
         <ol class="ings" data-subs-title="{{t .L "subs.title"}}" data-subs-back="{{t .L "subs.back"}}" data-kcal="{{t .L "kcal"}}" data-u-g="{{t .L "unit.g"}}" data-u-kg="{{t .L "unit.kg"}}" data-u-ml="{{t .L "unit.ml"}}" data-u-l="{{t .L "unit.l"}}" data-u-pcs="{{t .L "unit.pcs"}}" data-dec="{{if eq .L "en"}}.{{else}},{{end}}">
           {{range .Ings}}<li class="ings__row{{if .Pantry}} ings__row--pantry{{end}}" id="ing-{{.N}}">
@@ -81,7 +92,13 @@
       <section class="rpage__section" aria-labelledby="steps">
         <h2 id="steps">{{t .L "recipe.steps"}}</h2>
         <ol class="steps">
-          {{range .Steps}}<li class="steps__item"><p>{{.HTML}}</p></li>{{end}}
+          {{range .Steps}}<li class="steps__item" id="step-{{.Number}}">
+            <p>{{.HTML}}</p>
+            {{with .Hint}}<aside class="step-hint" aria-labelledby="hint-title">
+              <h3 id="hint-title">{{.Question}}</h3>
+              <p>{{.Answer}}</p>
+            </aside>{{end}}
+          </li>{{end}}
         </ol>
       </section>
 
