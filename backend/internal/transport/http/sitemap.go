@@ -39,7 +39,7 @@ func (s *Server) sitemapLang(w http.ResponseWriter, r *http.Request) {
 	b.WriteString(`<?xml version="1.0" encoding="UTF-8"?>` + "\n" + `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">` + "\n")
 	// lastmod — только там, где дата настоящая (service.PageVersions); Google верит lastmod, пока он не врёт
 	lastmod := func(path string) {
-		if t := s.svc.Pages.Changed(path); !t.IsZero() {
+		if t := s.svc.Pages.LocalChanged(path, l); !t.IsZero() {
 			fmt.Fprintf(&b, "<lastmod>%s</lastmod>", t.Format("2006-01-02"))
 		}
 	}
@@ -50,6 +50,7 @@ func (s *Server) sitemapLang(w http.ResponseWriter, r *http.Request) {
 			fmt.Fprintf(&b, `<xhtml:link rel="alternate" hreflang="%s" href="%s%s%s"/>`, al, base, prefix(al), path)
 		}
 		fmt.Fprintf(&b, `<xhtml:link rel="alternate" hreflang="x-default" href="%s%s"/>`, base, path)
+		lastmod(path)
 		if slug, collection := strings.CutPrefix(path, "/collection/"); collection && topicLang(l) {
 			if cover := topicCovers[slug]; cover != "" {
 				fmt.Fprintf(&b, `<image:image><image:loc>%s%s</image:loc></image:image>`, base, cover)

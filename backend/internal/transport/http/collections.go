@@ -443,6 +443,10 @@ func (s *Server) collectionPage(w http.ResponseWriter, r *http.Request) {
 	if pl.L == i18n.RU {
 		if col.Curated {
 			data["Selections"] = s.selectionLinks(col.Slug, "")
+			if col.Slug == "new-year-table" {
+				data["Starters"] = s.partyStarters(pl)
+				data["QuickMenu"] = quickPartyMenu
+			}
 		}
 		for _, guide := range cocktailGuides {
 			if guide.TableSlug == col.Slug {
@@ -493,19 +497,18 @@ func (s *Server) collectionsPage(w http.ResponseWriter, r *http.Request) {
 		s.notFoundPage(w, r)
 		return
 	}
-	type colCard struct {
-		Name, Slug, Description, Cover, Href string
-		Count                                int
-	}
-	var cols []colCard
+	var cols []collectionCard
 	for _, col := range s.svc.Collections.Curated(r.Context()) {
 		col = col.Localized(string(pl.L))
-		cols = append(cols, colCard{Name: col.Name, Slug: col.Slug, Description: col.Description, Cover: col.CoverAuto, Href: pl.P + "/collection/" + col.Slug, Count: len(col.Recipes)})
+		cols = append(cols, collectionCard{Name: col.Name, Slug: col.Slug, Description: col.Description, Cover: col.CoverAuto, Href: pl.P + "/collection/" + col.Slug, Count: len(col.Recipes)})
 	}
 	base := s.baseURL(r)
 	data := map[string]any{
 		"Base": pageBase{User: currentUser(r) != nil, Title: i18n.T(pl.L, "coll.public.title") + " — " + i18n.T(pl.L, "page.brand"), Description: i18n.T(pl.L, "coll.public.lead"), Canonical: base + pl.P + "/collections", OGImage: brandOG(base, pl.L), OGWide: true, Alternates: s.alternates(r, "/collections")},
 		"L":    pl.L, "P": pl.P, "Country": pl.Country, "NavRecipes": true, "Collections": cols,
+	}
+	if pl.L == "tr" {
+		data["Sections"] = groupTurkishCollections(cols)
 	}
 	var buf bytes.Buffer
 	if err := pageTpl.ExecuteTemplate(&buf, "collections.html", data); err != nil {

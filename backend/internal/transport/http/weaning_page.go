@@ -105,19 +105,24 @@ func (s *Server) weaningPage(w http.ResponseWriter, r *http.Request) {
 			recipes = append(recipes, rc)
 		}
 	}
-	age := func(rc planner.Recipe) int {
-		for _, t := range rc.Tags {
-			var n int
-			if k, _ := fmt.Sscanf(t, "age%d", &n); k == 1 {
-				return n
-			}
-		}
-		return 12
+	sort.SliceStable(recipes, func(i, j int) bool { return kidMinAge(recipes[i]) < kidMinAge(recipes[j]) })
+	type ageSection struct {
+		Month int
+		Cards []recipeCard
 	}
-	sort.SliceStable(recipes, func(i, j int) bool { return age(recipes[i]) < age(recipes[j]) })
+	var sections []ageSection
 	cards := make([]recipeCard, 0, len(recipes))
 	for _, rc := range recipes {
-		cards = append(cards, s.card(rc, pl))
+		c := s.card(rc, pl)
+		cards = append(cards, c)
+		if l == i18n.RU {
+			month := kidMinAge(rc)
+			if len(sections) == 0 || sections[len(sections)-1].Month != month {
+				sections = append(sections, ageSection{Month: month})
+			}
+			group := &sections[len(sections)-1]
+			group.Cards = append(group.Cards, c)
+		}
 	}
 
 	faq := []domain.QA{}
@@ -139,7 +144,7 @@ func (s *Server) weaningPage(w http.ResponseWriter, r *http.Request) {
 			OGImage: brandOG(base, l), OGType: "article", OGWide: true, Alternates: alts, JSONLD: weaningLD(base, pl, title, desc, faq)},
 		"L": l, "P": pl.P, "Country": pl.Country, "NavRecipes": true,
 		"H1": i18n.T(l, "weaning.page.h1"), "Intro": []string{i18n.T(l, "weaning.page.intro1"), i18n.T(l, "weaning.page.intro2")},
-		"Table": table, "Order": order, "Days": days, "Cards": cards, "FAQ": faq, "Rules": rules,
+		"Table": table, "Order": order, "Days": days, "Cards": cards, "RecipeAges": sections, "FAQ": faq, "Rules": rules,
 		"Source": i18n.T(l, "weaning.source"), "Scale": ageScale(pl, "weaning"),
 		// сроки, темп и вода — из Программы вскармливания 2019, те же цифры, что в тексте и правилах страницы
 		"Norms": []normTile{{"4–6", i18n.T(l, "weaning.page.mo"), i18n.T(l, "agepage.wean.start")}, {"5–7", i18n.T(l, "agepage.unit.days"), i18n.T(l, "agepage.wean.pace")},

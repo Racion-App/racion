@@ -1,5 +1,14 @@
 [
  {
+  "version": "1.50",
+  "date": "2026-12-16",
+  "title": {"ru": "Подсказки к шагам рецепта", "en": "Cooking tips for individual steps"},
+  "items": {
+   "ru": ["В 48 рецептах на русском появились подсказки. Например, у банановых оладий можно узнать, как проверить густоту теста. Ссылка над рецептом ведёт к нужному шагу.", "Когда меняете число порций, рядом со счётчиком появляется общая стоимость продуктов по исходному рецепту. В разделе «Похожие» теперь можно найти блюда с теми же продуктами.", "В новогоднем меню появились три закуски без плиты и духовки. В разделе прикорма можно перейти к рецептам по возрасту. В турецкой версии подборки разделили по темам."],
+   "en": ["48 Russian recipes now have tips next to individual steps. A link at the top takes you straight to the tip.", "Russian recipe pages now show the estimated ingredient cost for the selected number of servings. Related recipes take shared ingredients into account.", "The Russian New Year menu includes three no-cook starters. You can jump to recipes by age on the Russian weaning page. Turkish collections are grouped by topic."]
+  }
+ },
+ {
   "version": "1.49",
   "date": "2026-12-16",
   "title": {"ru": "Детские блюда и цены на четыре порции", "en": "Kids’ meals, budget breakfasts and ingredient pairings"},

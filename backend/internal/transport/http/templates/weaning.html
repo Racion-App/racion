@@ -52,7 +52,17 @@
 {{if .Cards}}
 <section class="agesec colgroup" aria-labelledby="w-recipes">
   <h2 id="w-recipes">{{t .L "weaning.page.recipes"}} <span class="catsection__n num">{{len .Cards}}</span></h2>
+  {{if .RecipeAges}}
+  <nav class="jarnav" aria-label="Рецепты по возрасту">{{range .RecipeAges}}<a href="#foods-{{.Month}}" class="chip chip--sm">{{.Month}} мес. · {{len .Cards}}</a>{{end}}</nav>
+  {{range .RecipeAges}}
+  <section class="rpage__section" aria-labelledby="foods-{{.Month}}">
+    <h3 id="foods-{{.Month}}">С {{.Month}} мес.</h3>
+    <div class="rgrid">{{range .Cards}}{{template "card" .}}{{end}}</div>
+  </section>
+  {{end}}
+  {{else}}
   <div class="rgrid">{{range .Cards}}{{template "card" .}}{{end}}</div>
+  {{end}}
 </section>
 {{end}}
 

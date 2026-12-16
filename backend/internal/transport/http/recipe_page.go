@@ -9,7 +9,6 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
-	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -40,8 +39,10 @@ type ingredientLine struct {
 }
 
 type stepView struct {
-	Text string
-	HTML template.HTML // текст шага, где первое упоминание продукта — ссылка на его строку с номером
+	Number int
+	Hint   *cookingHint
+	Text   string
+	HTML   template.HTML // текст шага, где первое упоминание продукта — ссылка на его строку с номером
 }
 
 type tagLink struct {
@@ -169,6 +170,9 @@ func (s *Server) recipePage(w http.ResponseWriter, r *http.Request) {
 	s.svc.Recipes.CountView(r.Context(), rc, viewerID(r))
 	l := pl.L
 	tx := rc.Text(l)
+	if l == i18n.RU && !rc.Own {
+		tx = proofreadRecipe(rc.ID, tx)
+	}
 	kcal, prot, fat, carb := s.catalog.Nutrition(rc)
 	cost, priced := s.catalog.PortionCost(rc, pl.Country.Code)
 	pb := s.catalog.PriceBook()
@@ -216,8 +220,13 @@ func (s *Server) recipePage(w http.ResponseWriter, r *http.Request) {
 
 	// В тексте шага продукты помечены номерами строк списка.
 	steps := make([]stepView, 0, len(tx.Steps))
-	for _, st := range tx.Steps {
-		steps = append(steps, stepView{Text: st, HTML: markStep(st, ings)})
+	hint := recipeHint(rc, l)
+	for i, st := range tx.Steps {
+		step := stepView{Number: i + 1, Text: st, HTML: markStep(st, ings)}
+		if hint != nil && hint.Step == step.Number {
+			step.Hint = hint
+		}
+		steps = append(steps, step)
 	}
 
 	var tags []tagLink
@@ -238,27 +247,10 @@ func (s *Server) recipePage(w http.ResponseWriter, r *http.Request) {
 	}
 
 	kid := hasTag(rc, "kidmenu")
-	main := ""
-	if len(rc.Ingredients) > 0 {
-		main = rc.Ingredients[0].IngredientID
-	}
 	var related []recipeCard
-	seen := map[string]bool{rc.ID: true}
-	for pass := 0; pass < 2 && len(related) < 4; pass++ {
-		for _, x := range s.catalog.Recipes {
-			// к банке — другие банки того же рода, к блюду — блюда
-			if len(related) >= 4 || seen[x.ID] || x.Hidden || x.Slot != rc.Slot || hasTag(x, "kidmenu") != kid ||
-				hasTag(x, "preserve") != hasTag(rc, "preserve") || hasTag(x, "quickpickle") != hasTag(rc, "quickpickle") {
-				continue
-			}
-			sameMain := len(x.Ingredients) > 0 && x.Ingredients[0].IngredientID == main
-			if (pass == 0 && sameMain) || pass == 1 {
-				related = append(related, s.card(x, pl))
-				seen[x.ID] = true
-			}
-		}
+	for _, other := range relatedRecipes(s.catalog, rc, l) {
+		related = append(related, s.card(other, pl))
 	}
-	sort.SliceStable(related, func(i, j int) bool { return i < j })
 
 	// «Коротко» — только то, чего нет в шапке и боковой панели.
 	var facts []string
@@ -363,11 +355,11 @@ func (s *Server) recipePage(w http.ResponseWriter, r *http.Request) {
 	if desc == "" {
 		desc = i18n.T(l, "recipe.meta.desc", tx.Title, rc.TimeMin, int(math.Round(kcal)))
 	}
-	ldSteps := make([]map[string]string, 0, len(tx.Steps))
-	for _, st := range tx.Steps {
-		ldSteps = append(ldSteps, map[string]string{"@type": "HowToStep", "text": st})
-	}
 	pageURL := base + pl.P + "/recipe/" + rc.ID
+	ldSteps := make([]map[string]string, 0, len(steps))
+	for _, st := range steps {
+		ldSteps = append(ldSteps, map[string]string{"@type": "HowToStep", "text": st.Text, "url": pageURL + "#step-" + strconv.Itoa(st.Number)})
+	}
 	ld := map[string]any{
 		"@type": "Recipe", "@id": pageURL + "#recipe", "url": pageURL, "mainEntityOfPage": pageURL,
 		"name": tx.Title, "description": desc, "recipeYield": yield,
@@ -393,7 +385,7 @@ func (s *Server) recipePage(w http.ResponseWriter, r *http.Request) {
 	// даты: появление рецепта в базе и последняя настоящая правка (service.PageVersions)
 	if !rc.Created.IsZero() {
 		ld["datePublished"] = rc.Created.Format("2006-01-02")
-		mod := s.svc.Pages.Changed("/recipe/" + rc.ID)
+		mod := s.svc.Pages.LocalChanged("/recipe/"+rc.ID, l)
 		if mod.Before(rc.Created) {
 			mod = rc.Created
 		}
@@ -408,9 +400,6 @@ func (s *Server) recipePage(w http.ResponseWriter, r *http.Request) {
 	}
 	if hasTag(rc, "vegan") {
 		diets = append(diets, "https://schema.org/VeganDiet")
-	}
-	if hasTag(rc, "pp") {
-		diets = append(diets, "https://schema.org/LowCalorieDiet")
 	}
 	if len(diets) > 0 {
 		ld["suitableForDiet"] = diets
@@ -497,11 +486,14 @@ func (s *Server) recipePage(w http.ResponseWriter, r *http.Request) {
 		"Per100": kcal / math.Max(grams, 1) * 100,
 		"Cost":   cost, "Priced": priced, "CostNote": costNote,
 		"JarLabel": jarLabel, "ShelfLabel": shelfLabel, "StoreNote": storeNote, "GlassML": s.catalog.GlassML(rc),
-		"Ings": ings, "Steps": steps, "Related": related, "Kid": kid, "Tags": tags, "Sides": sides, "SidesTitle": sidesTitle, "SideFor": sideFor, "Notes": notesPtr(rc.NotesFor(l)),
+		"Ings": ings, "Steps": steps, "Hint": hint, "Related": related, "Kid": kid, "Tags": tags, "Sides": sides, "SidesTitle": sidesTitle, "SideFor": sideFor, "Notes": notesPtr(rc.NotesFor(l)),
 		"Equipment": eq, "Buy": buy, "Offer": offer, "SlotHref": slotHref, "SlotCrumb": slotCrumb, "AllLabel": allLabel, "Facts": facts,
 	}
 	var buf bytes.Buffer
 	if l == i18n.RU && !rc.Own {
+		if priced && cost > 0 && !rc.IsJar() {
+			data["PortionTotals"] = portionTotals(pl.Country, cost)
+		}
 		data["MenuLinks"] = append(recipeMenuLinks(rc.ID), s.selectionsForRecipe(rc.ID)...)
 	}
 	if err := pageTpl.ExecuteTemplate(&buf, "recipe.html", data); err != nil {
@@ -533,6 +525,23 @@ func ogImage(base, img string) string {
 // brandOG — брендовая картинка 1200×630 на языке (frontend/public/og/<lang>.png).
 func brandOG(base string, l i18n.Lang) string {
 	return base + "/og/" + string(l) + ".png"
+}
+
+// portionTotals использует тот же курс и округление, что цена в шапке.
+// Округляем только итог, чтобы на большую семью не копилась погрешность.
+func portionTotals(country planner.Country, cost float64) []string {
+	totals := make([]string, 12)
+	for i := range totals {
+		n := i + 1
+		unit := "порций"
+		if n == 1 {
+			unit = "порцию"
+		} else if n <= 4 {
+			unit = "порции"
+		}
+		totals[i] = fmt.Sprintf("На %d %s ≈ %s", n, unit, formatMoney(country, float64(n)*cost))
+	}
+	return totals
 }
 
 func kidMinAge(r planner.Recipe) int {

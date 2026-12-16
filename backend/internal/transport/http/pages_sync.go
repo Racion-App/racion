@@ -5,6 +5,9 @@ import (
 	"crypto/sha1"
 	"encoding/hex"
 	"encoding/json"
+	"slices"
+	"strconv"
+	"strings"
 	"time"
 
 	"go.uber.org/zap"
@@ -37,9 +40,23 @@ func (s *Server) pageList() []service.Page {
 	cat := s.svc.Catalog.Base()
 	hashes := make(map[string]string, len(cat.Recipes))
 	pages := make([]service.Page, 0, len(cat.Recipes)+len(jarHubs))
+	localized := func(path string, l i18n.Lang, content any) {
+		raw, _ := json.Marshal(content)
+		sum := sha1.Sum(raw)
+		pages = append(pages, service.LocalPage(path, hex.EncodeToString(sum[:]), l))
+	}
+	localized("/collection/new-year-table", i18n.RU, quickPartyMenu)
+	localized("/collections", "tr", turkishSections)
+	var weaning []string
 	for _, rc := range cat.Recipes {
 		if rc.Hidden {
 			continue
+		}
+		if hint := recipeHint(rc, i18n.RU); hint != nil {
+			localized("/recipe/"+rc.ID, i18n.RU, hint)
+		}
+		if strings.HasPrefix(rc.ID, "wean_") {
+			weaning = append(weaning, rc.ID+"-"+strconv.Itoa(kidMinAge(rc)))
 		}
 		raw, _ := json.Marshal(rc)
 		sum := sha1.Sum(raw)
@@ -52,6 +69,10 @@ func (s *Server) pageList() []service.Page {
 			}
 		}
 		pages = append(pages, service.Page{Path: "/recipe/" + rc.ID, Hash: h, Langs: langs, Created: rc.Created})
+	}
+	if len(weaning) > 0 {
+		slices.Sort(weaning)
+		localized("/weaning", i18n.RU, weaning)
 	}
 	for _, hub := range jarHubs {
 		sum := sha1.New()

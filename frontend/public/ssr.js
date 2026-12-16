@@ -28,12 +28,15 @@
 (function(){
   var out=document.getElementById('portions-out'),list=document.querySelector('.ings');if(!out||!list)return;
   var n=1,cells=document.querySelectorAll('[data-amount]');
+  var total=document.querySelector('[data-portion-totals]');
+  var prices=total ? total.dataset.portionTotals.split('|') : null;
   var U=list.dataset,dec=U.dec||',';
   function trim(v){return v.toFixed(2).replace(/\.?0+$/,'').replace('.',dec)}
   function fmt(v,u){if(u==='pcs'){return (v%1?trim(v):v)+' '+U.uPcs}if(u==='ml'){return v>=1000?trim(v/1000)+' '+U.uL:Math.round(v)+' '+U.uMl}return v>=1000?trim(v/1000)+' '+U.uKg:Math.round(v)+' '+U.uG}
   document.querySelectorAll('[data-portions]').forEach(function(b){b.addEventListener('click',function(){
     var glass=document.querySelector('[data-glass-ml]');
-    n=Math.min(glass?40:12,Math.max(1,n+Number(b.dataset.portions)));out.textContent=n;
+    n=Math.min(glass?40:(prices?prices.length:12),Math.max(1,n+Number(b.dataset.portions)));out.textContent=n;
+    if(total && prices)total.textContent=prices[n-1];
     if(glass){
       var ml=n*Number(glass.dataset.glassMl);
       glass.querySelector('[data-glasses]').textContent=n;
