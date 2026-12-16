@@ -385,3 +385,40 @@
 @media (prefers-reduced-motion:reduce) {
  .cookbook *,.kitchen-chat * {animation:none!important;transition:none!important;scroll-behavior:auto!important;}
 }
+
+.cook-total {display:inline-flex;font-size:14px;font-weight:600;margin-top:16px;padding:5px 12px;border-radius:20px;color:#764015;background:#ffe5bd;}
+.cook-recipe-links {margin-top:10px;}
+.cook-jump {display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:12px;
+ a {display:inline-flex;align-items:center;font-size:15px;font-weight:550;min-height:36px;}
+ a::after {content:"↓";margin-left:5px;}
+}
+.cookbook :is(#convert,#portions,#dishes) {scroll-margin-top:80px;}
+.cookbook .cook-column {display:grid;min-width:0;gap:15px;}
+.cookbook .cook-method ol {display:grid;gap:20px;list-style:none;padding:0;margin:0;counter-reset:guide;}
+.cook-method li {display:grid;grid-template-columns:34px minmax(0,1fr);gap:14px;line-height:1.55;counter-increment:guide;}
+.cook-method li::before {content:counter(guide);background:var(--ds-blue-tint);color:var(--ds-blue);font-size:16px;font-weight:650;display:grid;place-items:center;width:34px;height:34px;border-radius:50%;}
+.cook-trouble {border-left:4px solid #ecac54;}
+.cook-related a {display:flex;justify-content:space-between;font-size:15px;line-height:1.45;gap:14px;}
+.cook-related a+a {border-top:1px solid var(--ds-separator);padding-top:12px;}
+.cook-portions {
+ p {font-size:15px;}
+ .cook-count {display:flex;gap:6px;align-items:center;}
+ .cook-count span {font-weight:550;margin-right:auto;}
+ .cook-count output {font-size:20px;text-align:center;min-width:34px;font-variant-numeric:tabular-nums;color:inherit;}
+ .cook-count button {border-radius:14px;color:var(--ds-blue);background:var(--ds-blue-tint);width:42px;height:42px;font-size:22px;border:none;}
+ table {table-layout:fixed;}
+ th {line-height:1.35;}
+ th:first-child {width:52%;overflow-wrap:anywhere;}
+ thead th {font-size:13px;border-top:none;vertical-align:bottom;color:var(--ds-label-secondary);}
+ thead th:not(:first-child) {text-align:right;}
+ td:last-child {color:var(--ds-blue);}
+}
+.cookbook .cook-filter {row-gap:8px;}
+@media (max-width:710px) {
+ .cook-portions {padding:13px;}
+ .cook-portions table,.cook-portions thead th {font-size:13px;}
+ .cook-portions th:first-child {width:46%;}
+ .cook-total {margin-top:12px;font-size:12px;}
+ .cook-method li {grid-template-columns:27px minmax(0,1fr);gap:10px;font-size:15px;}
+ .cook-method li::before {width:27px;height:27px;font-size:14px;}
+}

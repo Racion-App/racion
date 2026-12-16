@@ -126,6 +126,7 @@
       </section>
 
       {{with .AskRecipe}}<div class="kitchen-links"><a href="/assistant?recipe={{.}}">Спросить ИИ об этом блюде</a><a href="/kitchen">Меры и замены продуктов</a></div>{{end}}
+      {{with .KitchenGuides}}<nav class="kitchen-links cook-recipe-links" aria-label="Из кулинарной энциклопедии">{{range .}}<a href="{{.Href}}">{{.Label}} →</a>{{end}}</nav>{{end}}
       {{with .MenuLinks}}<nav class="rpage__section" aria-labelledby="recipe-menus">
         <h2 id="recipe-menus">Что приготовить ещё</h2>
         <div class="rpage__tags">{{range .}}<a class="chip" href="{{.Href}}">{{.Label}}</a>{{end}}</div>

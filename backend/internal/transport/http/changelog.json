@@ -1,5 +1,14 @@
 [
  {
+  "version": "1.55",
+  "date": "2026-12-16",
+  "title": {"ru": "100 статей в кулинарной энциклопедии", "en": "100 articles in the cooking encyclopedia"},
+  "items": {
+   "ru": ["Узнайте, как сварить кисель без комков, сделать воздушное пюре и выбрать яблоки для шарлотки. В каждом из десяти разделов есть пошаговые инструкции и разбор частых ошибок.", "Выберите от 1 до 12 порций и сравните, сколько продукта понадобится для разных блюд. Из таблицы можно сразу перейти к рецепту."],
+   "en": ["The Russian cooking encyclopedia has grown to 100 guides across ten topics. Each guide includes step-by-step instructions, troubleshooting and recipe examples with adjustable quantities for 1 to 12 servings."]
+  }
+ },
+ {
   "version": "1.54",
   "date": "2026-12-16",
   "title": {"ru": "Меню с фотографиями и подсказки для кухни", "en": "Weekly menus with photos and cooking tools"},

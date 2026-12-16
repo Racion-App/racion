@@ -69,7 +69,7 @@ func TestKitchenIndex(t *testing.T) {
 			t.Fatal(entry.path())
 		}
 		paths[entry.path()] = true
-		if entry.Slug != "" && (entry.Ratio <= 0 || len(entry.measures()) < 4 || entry.Ingredient == "") {
+		if entry.Slug != "" && (entry.Ingredient == "" || entry.Ratio > 0 && len(entry.measures()) < 4 || len(entry.Note().Steps) != 3) {
 			t.Fatal(entry.Slug)
 		}
 	}
@@ -144,5 +144,82 @@ func TestKitchenVisualWeek(t *testing.T) {
 		if !strings.HasPrefix(entry.Photo(), "/images/") || (entry.Kind == "grains" && entry.Minutes() <= 0) {
 			t.Fatal(entry.Slug)
 		}
+	}
+}
+
+func TestKitchenLibrary(t *testing.T) {
+	seen, titles := map[string]bool{}, map[string]bool{}
+	if len(kitchenArticles) < 100 || len(kitchenNotes) != len(kitchenArticles) {
+		t.Fatalf("got %d entries for %d guides", len(kitchenArticles), len(kitchenNotes))
+	}
+	for _, g := range kitchenGroups(kitchenRoot) {
+		for _, e := range g.Entries {
+			n := e.Note()
+			if seen[e.Slug] || titles[e.Title] || e.Ingredient == "" || e.Title == "" || e.Intro == "" || e.Tip == "" ||
+				len(n.Steps) != 3 || n.Question == "" || n.Answer == "" || n.ExampleTitle == "" || n.Example == "" {
+				t.Errorf("incomplete or duplicate guide %q", e.Slug)
+			}
+			seen[e.Slug], titles[e.Title] = true, true
+			for _, section := range kitchenGroups(e) {
+				for _, related := range section.Entries {
+					if related.Slug == e.Slug || related.Kind != e.Kind {
+						t.Errorf("bad related link for %q: %q", e.Slug, related.Slug)
+					}
+				}
+			}
+		}
+	}
+	if len(seen) != len(kitchenArticles) {
+		t.Error("not all guides are in the index")
+	}
+	for slug := range kitchenFocus {
+		if !seen[slug] {
+			t.Errorf("unknown guide on recipe pages: %q", slug)
+		}
+	}
+	for query, path := range map[string]string{"кисель": "/kitchen/starch", "как приготовить зелёную чечевицу": "/kitchen/lentils-green", "пюре как в столовой": "/kitchen/potato"} {
+		results := kitchenLookup(query)
+		if len(results) == 0 || !strings.Contains(results[0], "[["+path+"]]") {
+			t.Errorf("bad guide lookup %q, want %q first", query, path)
+		}
+	}
+}
+
+func TestKitchenEvidence(t *testing.T) {
+	cat := planner.NewCatalog()
+	cat.Ingredients["potato"] = planner.Ingredient{ID: "potato", Name: "Картофель", Unit: "g"}
+	var article kitchenEntry
+	for _, e := range kitchenArticles {
+		if e.Slug == "potato" {
+			article = e
+		}
+	}
+	for _, id := range []string{"hidden", "private", "no-potato", "plain", "puree"} {
+		r := planner.Recipe{ID: id, Image: "example.webp", Title: "Картофельное пюре", Own: id == "private", Hidden: id == "hidden",
+			Ingredients: []planner.RecipeIngredient{{IngredientID: "potato", Amount: 80}, {IngredientID: "potato", Amount: 10}}}
+		if id == "plain" {
+			r.Title = "Картофель с луком"
+		}
+		if id == "no-potato" {
+			r.Ingredients = nil
+		}
+		cat.Recipes = append(cat.Recipes, r)
+		cat.RecipeByID[id] = r
+		links := kitchenRecipeLinks(r)
+		if id == "puree" {
+			if len(links) != 1 || links[0].Href != article.path() {
+				t.Fatalf("bad recipe links %v", links)
+			}
+		} else if len(links) > 0 {
+			t.Errorf("irrelevant link: %q", id)
+		}
+	}
+	ev := kitchenEvidence(cat, article)
+	if len(ev.Examples) != 2 || ev.Examples[0].ID != "puree" {
+		t.Fatalf("unexpected examples %v", ev.Examples)
+	}
+	qty := ev.Examples[0].Qty
+	if len(qty) != 12 || qty[0] != "90 г" || qty[11] != "1080 г" || guideQty(0.5, "pcs") != "0,5 шт." {
+		t.Errorf("wrong quantities: %v", qty)
 	}
 }
