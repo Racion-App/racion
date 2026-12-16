@@ -303,6 +303,7 @@ func main() {
 	srv := &http.Server{
 		Addr: cfg.HTTPAddr,
 		Handler: transport.New(transport.Deps{
+			Cloud:    ai.NewCloud(cfg.CloudRUKey),
 			Services: services, Log: log.Named("http"), Geo: geoResolver,
 			Health:  func() error { return store.Ping(context.Background()) },
 			Monitor: monitor,

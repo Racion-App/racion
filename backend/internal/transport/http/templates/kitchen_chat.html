@@ -1,0 +1,62 @@
+{{template "head" .}}
+<div class="kitchen-chat" data-assistant data-country="{{.Country.Code}}">
+ <div class="kitchen-chat__header">
+  <div class="kitchen-chat__mark" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M10 3c0 6 3 9 9 9-6 0-9 3-9 9 0-6-3-9-9-9 6 0 9-3 9-9Z"/><path d="M19 1v6m-3-3h6"/></svg></div>
+  <div><h1>{{.Entry.Title}}</h1><p>GigaChat 4 · Cloud.ru</p></div>
+  <button type="button" class="kitchen-reset" data-reset-chat hidden>Новый чат</button>
+ </div>
+ <div class="kitchen-chat__layout">
+  <section class="kitchen-main" aria-label="Чат с помощником">
+   <div data-intro>
+    {{with .Dish}}<div class="kitchen-selected" data-dish="{{.ID}}"><img src="{{.Image}}" alt=""><span>Обсуждаем рецепт<b>{{.Title}}</b></span></div>{{end}}
+    <h2>{{if .Dish}}Что подсказать по рецепту?{{else}}Что приготовим?{{end}}</h2>
+    <p>Напишите, что есть в холодильнике, сколько у вас времени и на скольких человек готовите.</p>
+    <div class="kitchen-prompts">
+    {{if .Dish}}
+     <button type="button">Что купить для этого блюда на четыре порции?</button>
+     <button type="button">Какие продукты можно заменить в этом рецепте?</button>
+    {{else}}
+     <button type="button"><img src="/images/recipes/kd_pasta_cheese_bake.webp" alt="">Что приготовить на ужин из макарон и сыра?</button>
+     <button type="button"><img src="/images/recipes/ln_pancakes_banana_oat_vegan.webp" alt="">Посчитай покупки на банановые оладьи для двоих</button>
+     <button type="button"><img src="/images/recipes/oatmeal_banana.webp" alt="">Составь меню на неделю для двоих до 5 000 ₽</button>
+    {{end}}
+    </div>
+   </div>
+   <div data-thread role="log" aria-label="Переписка" aria-live="polite"></div>
+   <p role="status" data-progress hidden>Проверяю рецепты и цены…</p>
+   <form data-ask>
+    <div class="kitchen-compose">
+     <textarea id="kitchen-question" aria-label="Вопрос помощнику" maxlength="2000" rows="3" placeholder="Например, есть творог и яблоки. Что сделать за 15 минут?" required></textarea>
+     <div><button type="button" class="kitchen-reset" data-stop hidden>Остановить</button>
+     <button class="btn btn-primary" type="submit">Спросить <span aria-hidden="true">↑</span></button></div>
+    </div>
+    <p class="kitchen-hint">Текст вопроса, последние реплики и выбранные данные получит Cloud.ru. Не указывайте контакты, пароли и медицинские данные. <a href="/privacy">Подробнее</a></p>
+   </form>
+   <noscript>Для чата нужен JavaScript. <a href="/recipes">Открыть рецепты</a></noscript>
+  </section>
+  <aside class="kitchen-aside">
+   <section>
+    <h2>Что учесть</h2>
+    <p>Каталог рецептов и цены доступны сразу. Личные данные можно добавить на время этого чата.</p>
+    <label><input type="checkbox" data-use-table autocomplete="off"><span>Мой стол<small>Выбранные блюда и порции на этом устройстве</small></span></label>
+    {{if .Base.User}}
+    <label><input type="checkbox" data-use-favorites autocomplete="off"><span>Мои вкусы<small>Избранное и названия своих рецептов. Скрытые блюда уберём из поиска.</small></span></label>
+    <label><input type="checkbox" data-use-week autocomplete="off"><span>Последняя неделя<small>Блюда и список покупок из своего меню</small></span></label>
+    {{else}}<a href="/login">Войти для доступа к меню и избранному</a>{{end}}
+    <p class="kitchen-hint" data-context-note hidden>При изменении выбора начнётся новый чат.</p>
+   </section>
+   <nav aria-label="Ещё в Рационе">
+    <a href="/table">Мой стол <span>↗</span></a>
+    <a href="/recipes/budget">Блюда по бюджету <span>↗</span></a>
+    <a href="/kitchen">Кулинарная энциклопедия <span>↗</span></a>
+   </nav>
+  </aside>
+ </div>
+ <details class="kitchen-about"><summary>Как работает помощник</summary>
+  <p>{{.Entry.Intro}}</p>
+  <p>У <a href="https://cloud.ru/docs/foundation-models/ug/topics/overview__available__models" rel="noopener noreferrer" target="_blank">GigaChat 4</a> контекст до миллиона токенов. Для ответа мы передаём подходящие данные и до десяти последних пар реплик. Этот чат бесплатный. Если модель занята, покажем обычный поиск.</p>
+  <p>Помощник может ошибаться. Проверяйте состав и аллергены в рецепте и на упаковке. Цены ориентировочные. Черновики меню не меняют ваши планы. Чат очистится после перезагрузки страницы.</p>
+ </details>
+</div>
+<script src="/kitchen.js" defer></script>
+{{template "foot" .}}

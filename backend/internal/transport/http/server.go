@@ -13,6 +13,7 @@ import (
 
 	"go.uber.org/zap"
 
+	"racion/internal/ai"
 	"racion/internal/domain"
 	"racion/internal/geo"
 	"racion/internal/i18n"
@@ -25,6 +26,7 @@ import (
 )
 
 type Server struct {
+	cloud     *ai.Cloud
 	svc       *service.Services
 	catalog   *planner.Catalog // общий каталог для страниц и справочников
 	log       *zap.Logger
@@ -44,6 +46,7 @@ type Server struct {
 
 // Deps — всё, что нужно транспорту от приложения.
 type Deps struct {
+	Cloud    *ai.Cloud
 	Services *service.Services
 	Log      *zap.Logger
 	Geo      *geo.Resolver
@@ -80,7 +83,7 @@ func New(d Deps) http.Handler {
 		}
 		return out
 	}
-	s := &Server{svc: d.Services, catalog: d.Services.Catalog.Base(), log: d.Log, geo: d.Geo, health: d.Health, monitor: d.Monitor, lim: newLimits(), publicURL: strings.TrimRight(d.BaseURL, "/"), logs: d.Logs, oauth: d.OAuth, pages: newPageCache(), quota: d.Quota, stats: d.Stats}
+	s := &Server{cloud: d.Cloud, svc: d.Services, catalog: d.Services.Catalog.Base(), log: d.Log, geo: d.Geo, health: d.Health, monitor: d.Monitor, lim: newLimits(), publicURL: strings.TrimRight(d.BaseURL, "/"), logs: d.Logs, oauth: d.OAuth, pages: newPageCache(), quota: d.Quota, stats: d.Stats}
 	s.partnershipSlots = make(chan struct{}, 4)
 	go s.pagesLoop()
 	mux := http.NewServeMux()
@@ -178,6 +181,10 @@ func New(d Deps) http.Handler {
 	mux.HandleFunc("GET /collection/{parent}/{selection}", s.selectionPage)
 	mux.HandleFunc("GET /collection/cocktails/{occasion}", s.cocktailGuidePage)
 	mux.HandleFunc("GET /collection/cocktails/covers/{file}", s.ogCocktailGuide)
+	mux.HandleFunc("GET /assistant", s.kitchenPage)
+	mux.HandleFunc("POST /api/assistant", s.limited(s.lim.kitchen, s.askKitchen))
+	mux.HandleFunc("GET /kitchen", s.kitchenPage)
+	mux.HandleFunc("GET /kitchen/{slug}", s.kitchenPage)
 	mux.HandleFunc("GET /recipes/from", s.cookHubPage)
 	mux.HandleFunc("GET /recipes/calories", s.shelfPage)
 	mux.HandleFunc("GET /recipes/calories/{slug}", s.shelfPage)

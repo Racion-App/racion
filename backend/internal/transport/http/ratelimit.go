@@ -66,24 +66,26 @@ func (l *limiter) sweep() {
 // limits — лимиты по группам ручек. Ключ — IP, для входа ещё и почта, чтобы перебор пароля
 // с разных адресов тоже упирался в потолок.
 type limits struct {
-	api    *limiter // всё /api: 600 в минуту с одного адреса
-	auth   *limiter // вход и регистрация: 10 в минуту с адреса
-	email  *limiter // вход: 20 попыток на почту за 10 минут
-	build  *limiter // сборка недели и замены: 60 в минуту
-	events *limiter // аналитика: 60 пачек в минуту
-	write  *limiter // свои рецепты, товары, отметки: 120 в минуту
+	kitchen *limiter
+	api     *limiter // всё /api: 600 в минуту с одного адреса
+	auth    *limiter // вход и регистрация: 10 в минуту с адреса
+	email   *limiter // вход: 20 попыток на почту за 10 минут
+	build   *limiter // сборка недели и замены: 60 в минуту
+	events  *limiter // аналитика: 60 пачек в минуту
+	write   *limiter // свои рецепты, товары, отметки: 120 в минуту
 
 	partnership *limiter // форма сотрудничества: 2 попытки в минуту
 }
 
 func newLimits() *limits {
 	return &limits{
-		api:    newLimiter(600, 100),
-		auth:   newLimiter(10, 10),
-		email:  newLimiter(2, 20),
-		build:  newLimiter(60, 20),
-		events: newLimiter(60, 30),
-		write:  newLimiter(120, 40),
+		kitchen: newLimiter(8, 5),
+		api:     newLimiter(600, 100),
+		auth:    newLimiter(10, 10),
+		email:   newLimiter(2, 20),
+		build:   newLimiter(60, 20),
+		events:  newLimiter(60, 30),
+		write:   newLimiter(120, 40),
 
 		partnership: newLimiter(2, 4),
 	}

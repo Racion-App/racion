@@ -52,8 +52,8 @@
 <!-- Google Tag Manager (noscript) -->
 <noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-KFMJN8PF" height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 <!-- End Google Tag Manager (noscript) -->
-{{end}}
 <noscript><div><img src="https://mc.yandex.ru/watch/112818312" style="position:absolute; left:-9999px;" alt="" /></div></noscript>
+{{end}}
 <div id="root">
 <div class="shell shell--wide">
 <header class="topbar">
@@ -112,6 +112,7 @@
     <div class="sitefoot__col">
       <h3>{{t .L "foot.recipes"}}</h3>
       <a href="{{.P}}/recipes">{{t .L "page.foot.recipes"}}</a>
+      {{if eq .L "ru"}}<a href="/assistant">Спросить ИИ</a><a href="/kitchen">Кулинарная энциклопедия</a>{{end}}
       <a href="{{.P}}/recipes?slot=breakfast">{{t .L "slot.breakfast"}}</a>
       <a href="{{.P}}/recipes?slot=lunch">{{t .L "slot.lunch"}}</a>
       <a href="{{.P}}/recipes?slot=dinner">{{t .L "slot.dinner"}}</a>

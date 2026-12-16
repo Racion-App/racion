@@ -100,7 +100,10 @@ func (s *Server) pageList() []service.Page {
 		parents[g.Parent] = true
 	}
 	localized("/collections", i18n.RU, []any{s.selectionIndex(), discoveryLinks})
-	localized("/recipes", i18n.RU, discoveryLinks)
+	localized("/recipes", i18n.RU, []any{discoveryLinks, kitchenRoot, kitchenChat})
+	for _, entry := range kitchenPages() {
+		localized(entry.path(), i18n.RU, entry)
+	}
 	for _, hub := range shelfHubs {
 		if tiles := s.shelfTiles(hub.Section); len(tiles) > 0 {
 			localized(hub.path(), i18n.RU, []any{hub, tiles, discoveryLinks})
