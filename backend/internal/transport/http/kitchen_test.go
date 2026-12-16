@@ -223,3 +223,22 @@ func TestKitchenEvidence(t *testing.T) {
 		t.Errorf("wrong quantities: %v", qty)
 	}
 }
+
+func TestRecipeQuantitiesMatchGuides(t *testing.T) {
+	for _, tc := range []struct {
+		v    float64
+		unit string
+		want string
+	}{
+		{0.25, "pcs", "0,25 шт"},
+		{0.35, "pcs", "0,35 шт"},
+		{1.5, "g", "1,5 г"},
+		{1080, "g", "1,08 кг"},
+		{1001, "ml", "1,001 л"},
+		{150, "ml", "150 мл"},
+	} {
+		if got := recipeQty(i18n.RU, tc.v, tc.unit); got != tc.want {
+			t.Errorf("recipeQty(%v, %q) = %q, want %q", tc.v, tc.unit, got, tc.want)
+		}
+	}
+}
