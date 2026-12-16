@@ -2,6 +2,7 @@
 <nav class="crumbs" aria-label="breadcrumbs"><a href="{{.P}}/recipes">{{t .L "page.foot.recipes"}}</a><span>›</span><span>{{t .L "coll.public.title"}}</span></nav>
 <h1 class="pages__title">{{t .L "coll.public.title"}}</h1>
 <p class="pages__lead">{{t .L "coll.public.lead"}}</p>
+{{template "discovery" .}}
 {{with .SelectionIndex}}
 <details class="guide-index">
   <summary>Найти подборку по теме</summary>

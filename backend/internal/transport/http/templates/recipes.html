@@ -8,6 +8,7 @@
   <input class="form-control" type="search" name="q" value="{{.Q}}" placeholder="{{t .L "catalog.placeholder"}}" aria-label="{{t .L "catalog.search"}}" autocomplete="off">
 </form>
 {{if .Collections}}
+{{template "discovery" .}}
 <section class="colstrip" aria-label="{{t .L "coll.public.title"}}">
   <div class="colstrip__head">
     <div>
