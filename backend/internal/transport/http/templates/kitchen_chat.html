@@ -8,13 +8,16 @@
  <div class="kitchen-chat__layout">
   <section class="kitchen-main" aria-label="Чат с помощником">
    <div data-intro>
-    {{with .Dish}}<div class="kitchen-selected" data-dish="{{.ID}}"><img src="{{.Image}}" alt=""><span>Обсуждаем рецепт<b>{{.Title}}</b></span></div>{{end}}
-    <h2>{{if .Dish}}Что подсказать по рецепту?{{else}}Что приготовим?{{end}}</h2>
+    {{with .Dish}}<div class="kitchen-selected" data-dish="{{.ID}}"><img src="{{.Image}}" alt=""><span>Обсуждаем рецепт<b>{{.Title}}</b></span></div>{{else}}{{with .Guide}}<a class="kitchen-selected" href="/kitchen/{{.Slug}}" data-guide="{{.Name}}"><img src="{{.Photo}}" alt=""><span>Из энциклопедии<b>{{.Title}}</b></span></a>{{end}}{{end}}
+    <h2>{{if .Dish}}Что подсказать по рецепту?{{else if .Guide}}Что подсказать про продукт?{{else}}Что приготовим?{{end}}</h2>
     <p>Напишите, что есть в холодильнике, сколько у вас времени и на скольких человек готовите.</p>
     <div class="kitchen-prompts">
     {{if .Dish}}
      <button type="button">Что купить для этого блюда на четыре порции?</button>
      <button type="button">Какие продукты можно заменить в этом рецепте?</button>
+    {{else if .Guide}}
+     <button type="button">{{.Guide.Title}}? Объясни по шагам.</button>
+     <button type="button">Есть такой продукт — {{.Guide.Name}}. Что из него приготовить?</button>
     {{else}}
      <button type="button"><img src="/images/recipes/kd_pasta_cheese_bake.webp" alt="">Что приготовить на ужин из макарон и сыра?</button>
      <button type="button"><img src="/images/recipes/ln_pancakes_banana_oat_vegan.webp" alt="">Посчитай покупки на банановые оладьи для двоих</button>
@@ -23,7 +26,10 @@
     </div>
    </div>
    <div data-thread role="log" aria-label="Переписка" aria-live="polite"></div>
-   <p role="status" data-progress hidden>Проверяю рецепты и цены…</p>
+   <div class="kitchen-live" data-progress hidden>
+    <div class="kitchen-pulse" aria-hidden="true"><i></i><i></i><i></i></div>
+    <div><b role="status" data-step></b><small data-steps></small></div>
+   </div>
    <form data-ask>
     <div class="kitchen-compose">
      <textarea id="kitchen-question" aria-label="Вопрос помощнику" maxlength="2000" rows="3" placeholder="Например, есть творог и яблоки. Что сделать за 15 минут?" required></textarea>
@@ -58,5 +64,5 @@
   <p>Помощник может ошибаться. Проверяйте состав и аллергены в рецепте и на упаковке. Цены ориентировочные. Черновики меню не меняют ваши планы. Чат очистится после перезагрузки страницы.</p>
  </details>
 </div>
-<script src="/kitchen.js" defer></script>
+<script src="/kitchen.js?v=154" defer></script>
 {{template "foot" .}}

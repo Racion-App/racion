@@ -1,44 +1,87 @@
 {{template "head" .}}
 {{$article := .Entry.Slug}}
 <nav class="crumbs" aria-label="Путь к разделу"><a href="/recipes">Рецепты</a><span>›</span>{{if $article}}<a href="/kitchen">Энциклопедия</a><span>›</span><span>{{.Entry.Name}}</span>{{else}}<span>Энциклопедия</span>{{end}}</nav>
-<h1 class="pages__title">{{.Entry.Title}}</h1>
-<p class="pages__lead">{{.Entry.Intro}}</p>
+<div class="cookbook">
 {{if $article}}
+ <header class="cook-article cook-article--{{.Entry.Kind}}">
+  <div><h1>{{.Entry.Title}}</h1><p>{{.Entry.Intro}}</p></div>
+  <div class="cook-portrait"><img src="{{.Entry.Photo}}" alt="" fetchpriority="high"></div>
+ </header>
  <div class="kitchen-guide">
-  <div class="kitchen-calculator">
-   <h2>Пересчитать количество</h2>
-   <div data-conversion data-ratio="{{.Entry.Ratio}}" data-unit="{{.Entry.Output}}" {{if eq $article "eggs"}}data-whole{{end}} hidden>
-    <label for="convert-value">Сколько взять, {{.Entry.Input}}</label>
-    <input class="form-control" id="convert-value" inputmode="decimal" type="text" maxlength="9" value="{{if eq $article "eggs"}}2{{else if eq .Entry.Kind "weight"}}15{{else}}100{{end}}">
-    <output for="convert-value" aria-live="polite"></output>
+  <section class="kitchen-calculator">
+   <h2>{{if eq .Entry.Kind "grains"}}Сколько воды налить{{else if eq .Entry.Kind "weight"}}Перевести объём в вес{{else}}Рассчитать замену{{end}}</h2>
+   <div data-conversion data-ratio="{{.Entry.Ratio}}" data-unit="{{.Entry.Output}}" data-input="{{.Entry.Input}}" {{if eq $article "eggs"}}data-whole{{end}} hidden>
+    <div class="cook-calc">
+     <label><span>Сколько взять, {{.Entry.Input}}</span><input id="convert-value" inputmode="decimal" type="text" maxlength="9" value="{{if eq $article "eggs"}}2{{else if eq .Entry.Kind "weight"}}15{{else}}100{{end}}"></label>
+     {{if eq .Entry.Kind "weight"}}<button type="button" class="cook-flip" aria-label="Поменять единицы местами" data-flip>⇄</button>{{else}}<span aria-hidden="true">→</span>{{end}}
+     <output for="convert-value" aria-live="polite"></output>
+    </div>
+    <div class="cook-amounts">{{range .Measures}}<button type="button" data-amount="{{.Value}}">{{.Value}} {{if eq $article "eggs"}}шт.{{else if eq $.Entry.Kind "grains"}}мл{{else}}{{$.Entry.Unit}}{{end}}</button>{{end}}</div>
    </div>
-   <table><tbody>{{range .Measures}}<tr><th scope="row">{{.Label}}</th><td>{{.Amount}}</td></tr>{{end}}</tbody></table>
-  </div>
-  <div class="kitchen-explain">
-   <h2>Что учесть</h2><p>{{.Entry.Tip}}</p>
-   {{if eq .Entry.Kind "grains"}}<p>Используйте одну меру для сухой крупы и воды. Время варки и объём жидкости могут отличаться у разных производителей. Сверьтесь с инструкцией на упаковке.</p>
-   <a href="https://wholegrainscouncil.org/whole-grains-101/cooking-whole-grains/" rel="noopener noreferrer" target="_blank">Таблица варки Whole Grains Council ↗</a>
-   {{else if eq .Entry.Kind "weight"}}<p>Значения примерные. В расчёте чайная ложка вмещает 5 мл, столовая 15 мл, чашка 240 мл. Для точных пропорций используйте весы.</p>
-   <a href="https://www.kingarthurbaking.com/learn/ingredient-weight-chart" rel="noopener noreferrer" target="_blank">Таблица веса King Arthur Baking ↗</a>
-   {{else}}<p>Пропорции взяты из справочника замен «Рациона». В конкретном рецепте замена зависит от способа приготовления.</p>{{end}}
-  </div>
+   <table><tbody>{{range .Measures}}<tr data-row="{{.Value}}"><th scope="row">{{.Label}}</th><td>{{.Amount}}</td></tr>{{end}}</tbody></table>
+  </section>
+  <aside class="cook-side">
+   {{with .Entry.Minutes}}<section class="cook-timer" data-minutes="{{.}}" hidden>
+    <div><h2>Таймер варки</h2><p>Запустите после закипания. Через {{.}} мин проверьте крупу. Оставьте страницу открытой.</p></div>
+    <div><time>{{.}}:00</time><button type="button" class="btn btn-primary" data-start>Запустить</button><button type="button" data-zero>Сбросить</button></div>
+    <p role="status" hidden>Время вышло. Попробуйте крупу.</p>
+   </section>{{end}}
+   <section class="kitchen-explain">
+    <h2>Что учесть</h2><p>{{.Entry.Tip}}</p>
+    {{if eq .Entry.Kind "grains"}}<p>Используйте одну меру для сухой крупы и воды. Время варки и объём жидкости могут отличаться у разных производителей. Сверьтесь с инструкцией на упаковке.</p>
+    <a href="https://wholegrainscouncil.org/whole-grains-101/cooking-whole-grains/" rel="noopener noreferrer" target="_blank">Таблица варки Whole Grains Council ↗</a>
+    {{else if eq .Entry.Kind "weight"}}<p>В расчёте чайная ложка вмещает 5 мл, столовая 15 мл, чашка 240 мл. Для точных пропорций используйте весы.</p>
+    <a href="https://www.kingarthurbaking.com/learn/ingredient-weight-chart" rel="noopener noreferrer" target="_blank">Таблица веса King Arthur Baking ↗</a>
+    {{else}}<p>Пропорции взяты из справочника замен «Рациона». Учитывайте способ приготовления и состав продуктов.</p>{{end}}
+   </section>
+   <a class="cook-ask" href="/assistant?guide={{$article}}">Спросить помощника об этом продукте <span>↗</span></a>
+  </aside>
  </div>
- {{if .Cards}}<section class="rpage__section"><h2>Рецепты с этим продуктом</h2>
- <div class="rgrid">{{range .Cards}}{{template "card" .}}{{end}}</div></section>{{end}}
+ {{if .Cards}}<section class="rpage__section"><h2>Рецепты с этим продуктом</h2><div class="rgrid">{{range .Cards}}{{template "card" .}}{{end}}</div></section>{{end}}
 {{else}}
 <div class="kitchen-index">
- <div data-article-search hidden><input type="search" class="form-control" placeholder="Поиск по продукту или вопросу" aria-label="Найти статью"><p role="status" hidden>Ничего не нашлось. Попробуйте другое название.</p></div>
- <nav class="kitchen-links" aria-label="Разделы">{{range .Groups}}<a href="#{{.ID}}">{{.Title}}</a>{{end}}</nav>
+ <header class="cook-hero">
+  <div class="cook-cover">
+   <h1>Кулинарная энциклопедия</h1>
+   <p>{{.Entry.Intro}}</p>
+   <form role="search" data-article-search hidden>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="21" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg>
+    <input type="search" placeholder="Например, гречка или мука" aria-label="Найти статью">
+   </form>
+  </div>
+  <div class="cook-still" aria-hidden="true">
+   <img src="/images/ingredients/flour.webp" alt="">
+   <img src="/images/ingredients/honey.webp" alt="">
+   <img src="/images/ingredients/cinnamon.webp" alt="">
+   <img src="/images/ingredients/oats.webp" alt="">
+   <img src="/images/ingredients/raspberry.webp" alt="">
+  </div>
+ </header>
+ <nav class="cook-filter" aria-label="Разделы">
+  <button type="button" data-kind="" aria-pressed="true" hidden>Все <span>{{.Count}}</span></button>
+  {{range .Groups}}<a href="#{{.ID}}" data-kind="{{.ID}}">{{if eq .ID "grains"}}Крупы{{else if eq .ID "weight"}}Меры{{else}}Замены{{end}} <span>{{len .Entries}}</span></a>{{end}}
+ </nav>
+ <div class="cook-miss" role="status" hidden>Статей по этому запросу пока нет. <button type="button">Сбросить фильтры</button></div>
 </div>
 {{end}}
 {{range .Groups}}{{if or (not $article) (eq .ID $.Entry.Kind)}}
-<section class="rpage__section" data-article-group>
+<section class="cook-group cook-group--{{.ID}}" data-article-group="{{.ID}}">
  <h2 id="{{.ID}}">{{if $article}}По этой теме{{else}}{{.Title}}{{end}}</h2>
  <div class="kitchen-articles">{{range .Entries}}
-  <a href="/kitchen/{{.Slug}}" data-article="{{.Name}} {{.Title}} {{.Short}}"><span>{{.Title}}</span><small>{{.Short}}</small></a>
+  <a href="/kitchen/{{.Slug}}" data-article="{{.Name}} {{.Title}} {{.Short}} {{.Intro}}">
+   <div class="cook-photo">
+    <img src="{{.Photo}}" alt="" width="360" height="210" {{if ne .Kind "grains"}}loading="lazy"{{end}}>
+    {{if eq .Kind "grains"}}<small><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="15" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></svg>{{.Short}}</small>{{end}}
+   </div>
+   <div class="cook-text"><b>{{if eq .Kind "grains"}}{{.Name}}{{else}}{{.Title}}{{end}}</b>
+    <small>{{if eq .Kind "grains"}}Крупа и вода · 1 к {{.Proportion}}{{else}}{{.Short}}{{end}}</small>
+   </div>
+   <svg class="cook-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+  </a>
  {{end}}</div>
 </section>
 {{end}}{{end}}
 <div class="kitchen-links"><a href="/assistant">Спросить кухонного помощника</a>{{if $article}}<a href="/kitchen">Вся энциклопедия</a>{{end}}</div>
-<script src="/kitchen.js" defer></script>
+</div>
+<script src="/kitchen.js?v=154" defer></script>
 {{template "foot" .}}

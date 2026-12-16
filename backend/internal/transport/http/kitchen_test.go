@@ -94,3 +94,55 @@ func TestKitchenLocalLimits(t *testing.T) {
 		t.Fatal("unexpected conversion")
 	}
 }
+
+func TestKitchenEventsOnlySendKnownStageNames(t *testing.T) {
+	for _, stream := range []bool{false, true} {
+		r := httptest.NewRequest("POST", "/api/assistant", nil)
+		if stream {
+			r.Header.Set("Accept", "application/x-ndjson")
+		}
+		w := httptest.NewRecorder()
+		event, done := kitchenEvents(&statusWriter{ResponseWriter: w}, r)
+		event("catalog")
+		event("unexpected model tool name")
+		if stream != w.Flushed {
+			t.Fatal("incorrect flush")
+		}
+		if stream && (w.Header().Get("X-Accel-Buffering") != "no" || w.Body.String() != "{\"stage\":\"catalog\"}\n") {
+			t.Fatal(w.Body.String())
+		}
+		if !stream && w.Body.Len() > 0 {
+			t.Fatal(w.Body.String())
+		}
+		done(kitchenReply{Reply: "готово", Source: "catalog"})
+		parts := strings.Split(strings.TrimSpace(w.Body.String()), "\n")
+		var reply kitchenReply
+		if json.Unmarshal([]byte(parts[len(parts)-1]), &reply) != nil || reply.Reply != "готово" {
+			t.Fatal(w.Body.String())
+		}
+	}
+}
+
+func TestKitchenVisualWeek(t *testing.T) {
+	a := kitchenSession{out: kitchenReply{Source: "gigachat", Reply: "Пн: блюда\nВт: блюда", Shopping: &kitchenList{}, Budget: "5000", Week: [][]kitchenDish{{{ID: "first"}}}, Cards: []kitchenDish{{ID: "first"}}}}
+	a.finishWeek()
+	if len(a.out.Cards) > 0 || strings.Contains(a.out.Reply, "Пн") || !strings.Contains(a.out.Reply, "бюджет") {
+		t.Fatal(a.out)
+	}
+	a.out.Warning = "превышение"
+	a.finishWeek()
+	if strings.Contains(a.out.Reply, "укладывается") {
+		t.Fatal(a.out)
+	}
+	a.out.Source = "catalog"
+	a.out.Reply = "Модель занята"
+	a.finishWeek()
+	if a.out.Reply != "Модель занята" {
+		t.Fatal(a.out)
+	}
+	for _, entry := range kitchenArticles {
+		if !strings.HasPrefix(entry.Photo(), "/images/") || (entry.Kind == "grains" && entry.Minutes() <= 0) {
+			t.Fatal(entry.Slug)
+		}
+	}
+}
