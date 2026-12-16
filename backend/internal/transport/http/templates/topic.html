@@ -7,7 +7,7 @@
     <p class="colhead__eyebrow">{{t .L "cook.eyebrow"}}</p>
     <h1 class="colhead__title">{{.H1}}</h1>
     {{if .Facts}}<ul class="colfacts">{{range .Facts}}<li><b class="num">{{.Value}}</b><span>{{.Label}}</span></li>{{end}}</ul>{{end}}
-    {{with .Selections}}{{template "selection-links" .}}{{end}}
+    {{with .Selections}}{{with $.GuideIntro}}<p class="agesec__lead">{{.}}</p>{{end}}{{template "selection-links" .}}{{end}}
     {{if .Cuts}}<div class="rpage__tags">{{range .Cuts}}<a class="chip chip--sm" href="#cut-{{.Key}}">{{.Title}} <span class="num">{{.Total}}</span></a>{{end}}</div>{{end}}
     <div class="coltext">{{range .Intro}}<p>{{.}}</p>{{end}}</div>
     <div class="colhead__actions">

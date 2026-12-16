@@ -324,6 +324,7 @@ func (s *Server) cookPage(w http.ResponseWriter, r *http.Request) {
 	var buf bytes.Buffer
 	if l == i18n.RU {
 		data["Selections"] = s.selectionsForTopic(t.Slug)
+		data["GuideIntro"] = ingredientGuideIntro[t.Slug]
 	}
 	if err := pageTpl.ExecuteTemplate(&buf, "topic.html", data); err != nil {
 		s.log.Error("topic page", zap.Error(err))

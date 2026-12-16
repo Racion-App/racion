@@ -2,6 +2,16 @@
 <nav class="crumbs" aria-label="breadcrumbs"><a href="{{.P}}/recipes">{{t .L "page.foot.recipes"}}</a><span>›</span><span>{{t .L "coll.public.title"}}</span></nav>
 <h1 class="pages__title">{{t .L "coll.public.title"}}</h1>
 <p class="pages__lead">{{t .L "coll.public.lead"}}</p>
+{{with .SelectionIndex}}
+<details class="guide-index">
+  <summary>Найти подборку по теме</summary>
+  <nav aria-label="Подборки по темам">
+    {{range .}}<div><a class="guide-index__heading" href="{{.Parent.Href}}">{{.Parent.Label}}</a>
+      {{range .Links}}<a href="{{.Href}}">{{.Label}}</a>{{end}}
+    </div>{{end}}
+  </nav>
+</details>
+{{end}}
 {{if .Sections}}
 <nav class="jarnav" aria-label="Koleksiyon başlıkları">{{range .Sections}}<a href="#group-{{.Key}}" class="chip chip--sm">{{.Title}}</a>{{end}}</nav>
 {{range .Sections}}

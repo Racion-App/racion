@@ -28,6 +28,10 @@ type selectionSection struct {
 func (g recipeSelection) Path() string { return "/collection/" + g.Parent + "/" + g.Slug }
 
 var selectionParents = map[string]string{
+	"birthday-table":  "Стол на день рождения",
+	"kids-party":      "Детский праздничный стол",
+	"dacha-grill":     "Что приготовить на даче",
+	"pp-breakfasts":   "Идеи для завтрака",
 	"kids-1-3":        "Детское меню от года до трёх лет",
 	"breakfast-ideas": "Что приготовить на завтрак",
 	"desserts":        "Что приготовить на десерт",
@@ -185,4 +189,34 @@ func (s *Server) selectionPage(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	_, _ = buf.WriteTo(w)
+}
+
+// Порядок задаётся редакторским списком, в том числе внутри разделов.
+type selectionChapter struct {
+	Parent recipeMenuLink
+	Links  []recipeMenuLink
+}
+
+func (s *Server) selectionIndex() []selectionChapter {
+	var chapters []selectionChapter
+	seen := make(map[string]bool)
+	for _, g := range recipeSelections {
+		if seen[g.Parent] {
+			continue
+		}
+		seen[g.Parent] = true
+		if links := s.selectionLinks(g.Parent, ""); len(links) > 0 {
+			chapters = append(chapters, selectionChapter{
+				Parent: recipeMenuLink{selectionParents[g.Parent], "/collection/" + g.Parent},
+				Links:  links,
+			})
+		}
+	}
+	return chapters
+}
+
+var ingredientGuideIntro = map[string]string{
+	"chicken-breast": "Если готовите грудку для салата, посмотрите сочетания с виноградом, ананасом и огурцом. Для горячего блюда выберите рубленые котлеты или филе с моцареллой.",
+	"mince":          "Фарш можно разделить на несколько блюд. Часть пойдёт на тефтели в томатном соусе, остальное — на начинку для кабачков или перцев.",
+	"zucchini":       "Для оладий натрите кабачок на тёрке, для лодочек разрежьте вдоль и выньте середину. В подборке есть варианты с сыром, мясной начинкой и рисом.",
 }

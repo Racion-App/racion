@@ -89,6 +89,29 @@
         <p class="rpage__note">{{if .JarLabel}}{{t .L "recipe.pantry.note.jar"}}{{else}}{{t .L "recipe.pantry.note"}}{{end}}</p>
       </section>
 
+      {{with .Shop}}
+      <details class="shop-check" data-shop-check data-locale="{{$.Country.Locale}}" data-decimals="{{$.Country.Decimals}}" data-symbol="{{$.Country.Symbol}}" data-prefix="{{$.Country.SymbolBefore}}" data-ready="{{.Text.Ready}}">
+        <summary><span>{{.Text.Title}}</span><output class="num" aria-live="polite" data-shop-total>≈ {{money $.Country .Total}}</output></summary>
+        <div class="shop-check__body">
+          <p class="shop-check__note">{{.Text.Note}}</p>
+          <div class="shop-check__controls" hidden><b>{{.Text.Prompt}}</b><button type="button" data-shop-clear disabled>{{.Text.Reset}}</button></div>
+          <ul class="shop-check__items">
+          {{range .Items}}
+            <li data-shop-row data-need="{{.Amount}}" data-size="{{.Pack}}" data-price="{{.PackPrice}}" data-weight="{{.Loose}}" data-measure="{{.Unit}}">
+              <label>
+                <input type="checkbox" autocomplete="off" hidden>
+                <span class="shop-check__product">{{.Name}}<small data-shop-qty>{{.Purchase}}</small></span>
+                <span class="num" data-shop-cost>≈ {{money $.Country .Cost}}</span>
+              </label>
+              <small class="shop-check__left" {{if not .Remainder}}hidden{{end}}>{{$.Shop.Text.Left}} <span>{{.Remainder}}</span></small>
+              {{if .Next}}<a href="{{.Next.Href}}" class="shop-check__next" data-next-need="{{.NextAmount}}" {{if not .ShowNext}}hidden{{end}}>{{$.Shop.Text.SeeAlso}} · {{.Next.Title}}</a>{{end}}
+            </li>
+          {{end}}
+          </ul>
+        </div>
+      </details>
+      {{end}}
+
       <section class="rpage__section" aria-labelledby="steps">
         <h2 id="steps">{{t .L "recipe.steps"}}</h2>
         <ol class="steps">
