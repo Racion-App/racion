@@ -47,7 +47,8 @@
     function change(next) {
       count=Math.min(12, Math.max(1,next));
       widget.querySelector('output').textContent=String(count);
-      widget.querySelector('[data-total]').textContent='На '+count+' чел.';
+      widget.querySelector('[data-total]').textContent=widget.hasAttribute('data-jars')
+        ? count+(count===1?' банка':count<5?' банки':' банок') : 'На '+count+' чел.';
       less.disabled=count===1;
       more.disabled=count===12;
       for(const td of widget.querySelectorAll('[data-qty]')) td.textContent=td.dataset.qty.split('|')[count-1];
@@ -86,27 +87,98 @@
     timer.hidden=false;
   }
 
+  const math=document.querySelector('[data-lesson-calc]');
+  if(math) {
+    const method=math.dataset.lessonCalc, inputs=Array.from(math.querySelectorAll('input'));
+    const output=math.querySelector('output');
+    const f=n=>n.toLocaleString('ru-RU',{maximumFractionDigits:2});
+    const result=(factor,original)=>'Умножьте на '+f(factor)+'. Получится примерно '+f(factor*original)+' г.';
+    function calculate() {
+      const values=inputs.map(el=>{
+        const raw=el.value.trim().replace(',','.');
+        return /^\d{1,6}(?:\.\d{1,3})?$/.test(raw) ? Number(raw) : NaN;
+      });
+      const invalid=values.some((v,i)=>!Number.isFinite(v)||v<=0||v>100000 ||
+        ((method==='pizza' && i===2 || method==='volume' && i===1) && !Number.isInteger(v)));
+      if(invalid){output.textContent='Укажите положительные числа до 100 000. Количество порций и пицц должно быть целым.';return;}
+      const [a,b,c,d]=values;
+      switch(method) {
+        case 'tray':output.textContent=result(4*b*c/(Math.PI*a*a),d);break;
+        case 'circle':output.textContent=result((b/a)**2,c);break;
+        case 'pizza': {
+          const per=d*(b/a)**2;
+          output.textContent='По '+f(per)+' г на каждую пиццу. Всего '+f(per*c)+' г теста.';
+          break;
+        }
+        case 'half':output.textContent='Форма около '+f(a/Math.sqrt(2))+' см в диаметре. Возьмите '+f(b/2)+' г.';break;
+        case 'spoons': {
+          const rest=Math.round(a%5*100)/100;
+          output.textContent='Столовых ложек по 15 мл — '+Math.floor(a/15)+', чайных по 5 мл — '+Math.floor(a%15/5)+'.'+(rest?' Ещё '+f(rest)+' мл отмерьте отдельно.':'');
+          break;
+        }
+        case 'yield':output.textContent='Выход из 100 г — '+f(100*b/a)+' г. Понадобится примерно '+f(a*c/b)+' г сухого продукта.';break;
+        case 'volume':output.textContent='Приготовьте '+f(a*b)+' мл супа. Для перемешивания оставьте в кастрюле свободное место.';break;
+      }
+    }
+    math.addEventListener('input',calculate);
+    math.querySelector('button').onclick=()=>{for(const el of inputs)el.value=el.defaultValue;calculate();};
+    calculate();
+    math.hidden=false;
+  }
+
   const search = document.querySelector('[data-article-search]');
   if (search) {
-    const input=search.querySelector('input'), filters=document.querySelectorAll('[data-kind]');
-    const groups=document.querySelectorAll('[data-article-group]'), empty=document.querySelector('.cook-miss');
+    const input=search.querySelector('input'),filters=document.querySelectorAll('[data-kind]');
+    const topics=document.querySelector('.cook-topics'),active=document.querySelector('.cook-current');
+    const empty=document.querySelector('.cook-miss'),found=document.querySelector('.cook-found');
     const norm=s=>s.toLowerCase().replace(/ё/g,'е').trim();
+    const groups=Array.from(document.querySelectorAll('[data-article-group]'),el=>({
+      el,kind:el.dataset.articleGroup,more:el.querySelector('[data-show-group]'),
+      articles:Array.from(el.querySelectorAll('[data-article]'),a=>({
+        a,title:norm(a.querySelector('b').textContent),text:norm(a.dataset.article+' '+a.textContent)
+      }))
+    }));
+    const small=matchMedia('(max-width:710px)');
     let kind='';
     function filter() {
       const words=norm(input.value).match(/[а-яa-z0-9]+/g)||[];
       const terms=words.filter(w=>!/^(как|что|чем|или|для|из|на|по|в|с|и|без|ли|сделать|готовить|приготовить|сварить|варить|сколько|можно|нужно)$/.test(w));
       const query=(terms.length ? terms : words).map(w=>w.length>3?w.replace(/(ую|ой|ая|ые|ый|ое|ых|ом|ов|ы|у|а|е|о|и|я|ю)$/,''):w);
       let shown=0;
+      const preview=!kind && !query.length;
       for(const group of groups) {
-        let any=false;
-        for(const a of group.querySelectorAll('[data-article]')) {
-          a.hidden=!!(kind && group.dataset.articleGroup!==kind) || !query.every(q=>norm(a.dataset.article).includes(q));
-          if(!a.hidden){any=true;shown++;}
+        const match=!kind||group.kind===kind;
+        let count=0;
+        const max=group.kind==='grains'?5:(small.matches?2:3);
+        for(const row of group.articles) {
+          const hit=match && query.every(q=>row.text.includes(q));
+          row.a.hidden=!hit || (preview && count>=max);
+          row.a.style.order=query.length && hit ? String(-query.filter(q=>row.title.includes(q)).length) : '';
+          if(hit)count++;
         }
-        group.hidden=!any;
+        shown+=count;
+        group.el.hidden=!count;
+        group.more.hidden=!preview || count<=max;
+        if(group.kind===kind)active.textContent=group.el.querySelector('h2').textContent;
       }
-      for(const el of filters) el.setAttribute('aria-pressed',String(el.dataset.kind===kind));
+      active.hidden=!kind;
+      for(const el of filters)el.setAttribute('aria-pressed',String(el.dataset.kind===kind));
       empty.hidden=shown>0;
+      found.hidden=!shown||preview;
+      found.textContent='Найдено статей: '+shown;
+    }
+    function choose(id) {
+      kind=id;
+      topics.open=false;
+      filter();
+    }
+    function navigate(id) {
+      if(kind!==id)window.history.pushState(null,'',location.pathname+location.search+(id?'#'+id:''));
+      choose(id);
+    }
+    function fromURL(){
+      const id=location.hash.slice(1);
+      choose(groups.some(g=>g.kind===id)?id:'');
     }
     for(const el of filters) {
       el.hidden=false;
@@ -117,20 +189,32 @@
       el.onclick=e=>{
         if(e.ctrlKey||e.metaKey||e.shiftKey)return;
         e.preventDefault();
-        kind=el.dataset.kind;
-        filter();
+        navigate(el.dataset.kind);
+        if(topics.contains(el))topics.querySelector('summary').focus();
       };
     }
-    empty.querySelector('button').onclick=()=>{input.value='';kind='';filter();input.focus();};
+    for(const group of groups) {
+      group.more.onclick=()=>{
+        navigate(group.kind);
+        search.scrollIntoView({block:'start'});
+        group.el.querySelector('h2').focus({preventScroll:true});
+      };
+    }
+    document.addEventListener('click',e=>{if(!topics.contains(e.target))topics.open=false;});
+    topics.addEventListener('keydown',e=>{if(e.key==='Escape'){topics.open=false;topics.querySelector('summary').focus();}});
+    empty.querySelector('button').onclick=()=>{input.value='';navigate('');input.focus();};
     search.onsubmit=e=>{
       e.preventDefault();
       const hits=document.querySelectorAll('[data-article]:not([hidden])');
       if(hits.length===1)hits[0].click();
       else if(hits.length)hits[0].focus();
     };
+    window.addEventListener('popstate',fromURL);
+    window.addEventListener('pageshow',fromURL);
+    small.addEventListener('change',filter);
     input.addEventListener('input',filter);
     search.hidden=false;
-    filter();
+    fromURL();
   }
 
   const root = document.querySelector('[data-assistant]');

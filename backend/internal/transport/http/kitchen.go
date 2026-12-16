@@ -21,7 +21,7 @@ type kitchenEntry struct {
 }
 
 var kitchenChat = kitchenEntry{Kind: "chat", Title: "Кухонный ИИ-помощник", Intro: "Подберите блюда из того, что есть дома, сравните цены или составьте меню и список покупок. Помощник работает с рецептами «Рациона» через GigaChat 4 в Cloud.ru."}
-var kitchenRoot = kitchenEntry{Kind: "index", Title: "Кулинарная энциклопедия", Intro: "Как готовить продукты, исправлять ошибки и подбирать замены. В каждой статье есть пошаговая инструкция и расчёт количества для разных блюд."}
+var kitchenRoot = kitchenEntry{Kind: "index", Title: "Кулинарная энциклопедия", Intro: "Как выбрать продукты, приготовить блюдо и исправить ошибку. Найдите ответ по названию блюда, продукту или приёму и рассчитайте порции."}
 var kitchenCalculators = []kitchenEntry{
 	{"grains", "buckwheat", "Сколько варить гречку", "Гречка", "На одну меру ядрицы возьмите две меры воды. После закипания убавьте огонь и готовьте под крышкой около 20 минут.", "Для рассыпчатой каши оставьте кастрюлю на несколько минут под крышкой и разрыхлите крупу вилкой. Для гречневого продела время будет другим.", "20 минут", 2, "мл крупы", "мл воды", "buckwheat"},
 	{"grains", "brown-rice", "Сколько варить бурый рис", "Бурый рис", "На стакан бурого риса понадобится примерно два с половиной стакана воды. Варите под крышкой на слабом огне от 25 до 45 минут.", "Время зависит от сорта. Начните пробовать через 25 минут. Если вода уже впиталась, а середина зерна твёрдая, добавьте немного горячей воды.", "25–45 минут", 2.5, "мл крупы", "мл воды", "rice_brown"},
@@ -57,6 +57,9 @@ func (e kitchenEntry) path() string {
 
 // Для круп показываем готовое блюдо. Для мер и замен важнее сам продукт.
 func (e kitchenEntry) Photo() string {
+	if id := e.Note().Recipe; id != "" {
+		return "/images/recipes/" + id + ".webp"
+	}
 	if e.Slug == "barley-groats" {
 		return "/images/recipes/kid_barley_porridge.webp"
 	}
@@ -184,7 +187,7 @@ func (s *Server) kitchenPage(w http.ResponseWriter, r *http.Request) {
 	groups := kitchenGroups(e)
 	data := map[string]any{
 		"Base": pageBase{User: currentUser(r) != nil, Title: e.Title + " · Рацион", Description: e.Intro, Canonical: canonical, OGImage: cover, OGWide: len(cards) == 0, OGType: "website", NoTracking: chat, JSONLD: template.JS(raw)},
-		"L":    pl.L, "P": pl.P, "Country": pl.Country, "Entry": e, "Groups": groups, "Count": len(kitchenArticles), "Cards": cards, "Measures": e.measures(), "Examples": examples, "Notes": e.Note(), "Related": selection.Related, "Source": e.Source(), "IngredientName": s.catalog.Ingredients[e.Ingredient].Name,
+		"L":    pl.L, "P": pl.P, "Country": pl.Country, "Entry": e, "Groups": groups, "Count": len(kitchenArticles), "Cards": cards, "Measures": e.measures(), "LessonCalc": kitchenMath[e.Slug], "Examples": examples, "Jars": selection.Jars, "Notes": e.Note(), "Related": selection.Related, "Source": e.Source(), "IngredientName": s.catalog.Ingredients[e.Ingredient].Name,
 	}
 	name := "kitchen.html"
 	if chat {

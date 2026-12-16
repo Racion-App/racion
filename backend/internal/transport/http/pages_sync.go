@@ -119,7 +119,11 @@ func (s *Server) pageList() []service.Page {
 			for _, ex := range ev.Examples {
 				linked = append(linked, hashes[ex.ID])
 			}
-			localized(entry.path(), i18n.RU, []any{entry, entry.Photo(), entry.Note(), entry.Source(), ev, linked})
+			data := []any{entry, entry.Photo(), entry.Note(), entry.Source(), ev, linked}
+			if calc, ok := kitchenMath[entry.Slug]; ok {
+				data = append(data, calc)
+			}
+			localized(entry.path(), i18n.RU, data)
 		} else {
 			localized(entry.path(), i18n.RU, []any{entry, entry.Photo(), "kitchen-visual-1"})
 		}

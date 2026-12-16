@@ -1,5 +1,14 @@
 [
  {
+  "version": "1.56",
+  "date": "2026-12-16",
+  "title": {"ru": "500 статей и 8 новых кухонных калькуляторов", "en": "500 articles and 8 new kitchen calculators"},
+  "items": {
+   "ru": ["В энциклопедии теперь 26 разделов. Узнайте, как испечь вафли, сохранить цвет борща и приготовить рассыпчатый рис. Можно выбрать раздел или найти статью по нескольким словам.", "Пересчитайте тесто для другой формы, узнайте, сколько сухой крупы взять на гарнир, или определите объём супа на всю семью. В статьях о заготовках можно посчитать продукты на несколько банок."],
+   "en": ["The Russian cooking encyclopedia now has 500 guides in 26 sections. Browse by topic or search for several words at once.", "Eight new calculators help you scale dough for a different pan, estimate how much dry grain to cook and plan soup portions. Where the examples use jars, you can adjust the jar count."]
+  }
+ },
+ {
   "version": "1.55",
   "date": "2026-12-16",
   "title": {"ru": "100 статей в кулинарной энциклопедии", "en": "100 articles in the cooking encyclopedia"},
