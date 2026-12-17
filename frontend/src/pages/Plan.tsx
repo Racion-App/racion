@@ -5,6 +5,7 @@ import { SiteFooter } from "../components/SiteFooter";
 import { InstallNudge } from "../components/InstallSheet";
 import { OfferCard, useOffer } from "../components/OfferCard";
 import { TopBar } from "../components/TopBar";
+import { MenuPoster } from "../components/MenuPoster";
 import { RecipeSheet } from "../components/RecipeSheet";
 import { CartSheet } from "../components/CartSheet";
 import { localGroceryDelivery } from "../lib/cart";
@@ -667,6 +668,10 @@ function PlanView({ id }: { id: string }) {
               <Users size={13} aria-hidden /> {t("plan.family")}: {plan.family.join(", ")}
             </p>
           )}
+          {!storeMode && !shared && !plan.occasion && !plan.basket && plan.days.length === 7 &&
+            (lang === "ru" || lang === "en") && plan.days.some(day => !day.skipped && day.dishes.some(d => !d.own)) && (
+              <MenuPoster plan={plan} lang={lang} />
+            )}
           <div className="receipt__source">
             {official ? (
               <>

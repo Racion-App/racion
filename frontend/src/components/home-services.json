@@ -1,0 +1,6 @@
+[
+  { "route": "taste", "title": "taste.title", "hint": "taste.hook", "ruHint": "Выбор по фото, можно вдвоём" },
+  { "route": "fitness", "title": "fit.name", "hint": "fit.hook", "ruHint": "Тренировки и дневник питания" },
+  { "route": "assistant", "ruTitle": "Спросить ИИ", "ruHint": "Идеи из твоих продуктов" },
+  { "route": "kitchen", "ruTitle": "Энциклопедия", "ruHint": "Время готовки, меры и замены" }
+]

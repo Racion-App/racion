@@ -1,5 +1,14 @@
 [
  {
+  "version": "1.74",
+  "date": "2026-12-17",
+  "title": {"ru": "Сервисы под рукой и меню для сторис", "en": "Quick access to tools and a weekly menu for stories"},
+  "items": {
+   "ru": ["На главной нажми «Сервисы» рядом с «Рецептами». Оттуда можно перейти к меню по лайкам, фитнесу, помощнику и энциклопедии. Под кнопкой «Дальше» у каждого раздела появилась короткая подсказка.", "В готовом меню на неделю нажми «Картинка для сторис». Сохрани картинку с фото блюд и по желанию добавь примерную стоимость продуктов. По QR-коду друзья смогут собрать собственную неделю."],
+   "en": ["Tap Tools next to Recipes on the home page to find meal ideas and workouts. The same shortcuts appear below Next.", "Open a weekly plan and tap Share a story. Save a picture of your dishes with an optional grocery estimate. Friends can scan the QR code to build their own plan."]
+  }
+ },
+ {
   "version": "1.73",
   "date": "2026-12-17",
   "title": {"ru": "От рецепта к меню на неделю", "en": "From one recipe to a weekly meal plan"},

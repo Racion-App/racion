@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { AlertCircle, ArrowLeft, ArrowRight, Baby, CalendarDays, Check, ChefHat, ChevronRight, Dumbbell, FolderOpen, Heart, Home, MapPin, Plus, RefreshCw, Search, Sparkles, BookOpen, Trash2, Unlock, User, X } from "lucide-react";
+import { AlertCircle, ArrowLeft, ArrowRight, Baby, CalendarDays, Check, ChefHat, ChevronRight, FolderOpen, Home, MapPin, Plus, RefreshCw, Search, Trash2, Unlock, User, X } from "lucide-react";
 import { Link } from "react-router-dom";
+import { ServiceButton, ServiceMenu } from "../components/ServiceMenu";
 import { OccasionIcon } from "./Occasion";
 import { SiteFooter } from "../components/SiteFooter";
 import { SocialChannels } from "../components/SocialChannels";
@@ -109,7 +110,7 @@ export function Quiz() {
   // При смене шага URL меняется. Сохраняем только известные точки входа.
   const [entry] = useState(() => {
     const source = sp.get("source");
-    return source === "recipe" || source === "shared_plan" ? { source } : {};
+    return source === "recipe" || source === "shared_plan" || source === "menu_card" ? { source } : {};
   });
   const [kidEntry] = useState(() => {
     const source = sp.get("source");
@@ -541,13 +542,12 @@ export function Quiz() {
 
   const showIntro = !eventPreset && !p.collection;
   const Question = showIntro ? "h2" : "h1";
-  const prefix = lang === "ru" ? "" : `/${lang}`;
   const updateKid = (i: number, patch: Partial<Child>) => set({ kids: p.kids.map((k, j) => (j === i ? { ...k, ...patch } : k)) });
   const addKid = () => set({ kids: [...p.kids, { id: kidId(), ageMonths: 60, ageAt: ymNow(), feeding: "shared", sharesMeals: false, formula: false, formulaBrand: "", formulaMl: 0 }] });
 
   return (
     <div className="shell">
-      <TopBar />
+      <TopBar services={step === 1 && showIntro && <ServiceButton />} />
       <InstallNudge />
       <main className="quiz">
         <div className="quiz__progress" role="progressbar" aria-valuemin={1} aria-valuemax={STEPS} aria-valuenow={step} aria-label={t("quiz.step", { n: step, total: STEPS })}>
@@ -1164,19 +1164,14 @@ export function Quiz() {
         </div>
       </div>
       {step === 1 && showIntro && (
-        <nav className="quiz-discover" aria-label={t("features.title")}>
+        <>
+          <ServiceMenu />
           {testBudgetLink && budgetVariant === "link" && (
-            <a className="quiz-discover__budget" href="/collection/budget-week" onClick={() => track("budget_home_click")}>
-              <CalendarDays size={18} aria-hidden />{t("growth.budget.action")}
+            <a className="quiz-budget-link" href="/collection/budget-week" onClick={() => track("budget_home_click")}>
+              <CalendarDays size={18} aria-hidden />{t("growth.budget.action")}<ChevronRight size={16} aria-hidden />
             </a>
           )}
-          <Link to={`${prefix}/taste`}><Heart size={18} fill="currentColor" aria-hidden />{t("taste.title")}</Link>
-          <a href={`${prefix}/fitness`}><Dumbbell size={18} aria-hidden />{t("fit.name")}</a>
-          {lang === "ru" && <>
-            <a href="/assistant"><Sparkles size={18} aria-hidden />Спросить ИИ</a>
-            <a href="/kitchen"><BookOpen size={18} aria-hidden />Энциклопедия</a>
-          </>}
-        </nav>
+        </>
       )}
       {step === 1 && !eventPreset && <SocialChannels placement="home" />}
       {/* Праздничный стол — отдельный сценарий, а не вопрос анкеты: стоит под «Дальше», чипы ведут
