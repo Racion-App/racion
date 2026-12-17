@@ -1,5 +1,14 @@
 [
  {
+  "version": "1.72",
+  "date": "2026-12-17",
+  "title": {"ru": "Как проверить готовность мяса", "en": "Checking meat for doneness"},
+  "items": {
+   "ru": ["В 104 рецептах мяса и птицы указали, где измерять температуру и до скольких градусов готовить. Например, у бургера щуп вводят с края котлеты до середины, а у фаршированной курицы отдельно проверяют начинку.", "Уточнили переводы шагов и советы по приготовлению. В ризотто с грибами подсказали, чем заменить вино."],
+   "en": ["In 104 meat and poultry recipes we added internal temperatures and where to take the reading. For a burger, insert the probe from the side to reach the centre of the patty. For a stuffed chicken, check the stuffing separately.", "We updated step translations and cooking notes, including an alternative to wine in mushroom risotto."]
+  }
+ },
+ {
   "version": "1.71",
   "date": "2026-12-17",
   "title": {"ru": "Когда добавлять продукты", "en": "When to add each ingredient"},
