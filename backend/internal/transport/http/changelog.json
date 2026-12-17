@@ -1,5 +1,14 @@
 [
  {
+  "version": "1.70",
+  "date": "2026-12-17",
+  "title": {"ru": "Подсказки к блюдам и напиткам", "en": "Tips for dishes and drinks"},
+  "items": {
+   "ru": ["Добавили подсказки к 751 рецепту. Например, как свернуть блин с мороженым, вырезать корзинку из апельсина и налить кофе поверх тоника.", "Уточнили время приготовления, условия хранения и переводы. В рецептах с мясом и рыбой указали, где измерить температуру.", "Пересмотрели метку «Быстро» и заменили 22 иллюстрации."],
+   "en": ["We added cooking tips in Russian to 751 recipes, from folding an ice cream crêpe to floating coffee over tonic.", "We updated cooking times, storage instructions and translations. Selected meat and fish recipes explain where to check the temperature.", "We reviewed the quick recipe tag and replaced 22 illustrations."]
+  }
+ },
+ {
   "version": "1.69",
   "date": "2026-12-17",
   "title": {"ru": "Подсказки к 172 рецептам", "en": "Cooking tips for 172 recipes"},
