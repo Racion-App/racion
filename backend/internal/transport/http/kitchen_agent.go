@@ -428,18 +428,6 @@ func (a *kitchenSession) makeWeek(n, budget int) any {
 		p.ExcludeRecipes = append(p.ExcludeRecipes, id)
 	}
 	plan := a.s.catalog.Build(p)
-	// Бюджет планировщика ориентировочный. Если фасовка увеличила сумму,
-	// проверим ещё до трёх вариантов с запасом на целые упаковки.
-	for _, factor := range []float64{.95, .85, .75} {
-		if budget <= 0 || plan.Totals.Cost <= float64(budget) {
-			break
-		}
-		p.BudgetValue = math.Max(1, math.Round(float64(budget)*factor))
-		candidate := a.s.catalog.Build(p)
-		if candidate.Totals.Cost > 0 && candidate.Totals.Cost < plan.Totals.Cost && len(candidate.Days) == len(plan.Days) {
-			plan = candidate
-		}
-	}
 	a.weekView(plan, budget)
 	a.out.Days = a.days(plan)
 	a.out.Shopping = a.list(plan, n)

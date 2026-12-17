@@ -64,7 +64,7 @@ func (p *Plan) Anonymize() {
 
 var appetiteMult = map[string]float64{"small": 0.85, "normal": 1, "big": 1.2}
 
-const refKcal = 2100 // ориентир для тех, у кого цели нет: только для расчёта долей
+const refKcal = 2100 // ориентир для тех, у кого цели нет: для расчёта долей и размера блюд
 
 // kcalOf — дневной ориентир едока; для цели «без цели» — refKcal.
 func (m Member) kcalOf() float64 {
@@ -101,7 +101,16 @@ func (m Member) normalized(slots []string) Member {
 			own = append(own, s)
 		}
 	}
-	if len(own) == len(slots) {
+	// Остались только приёмы вне общей сетки (например, один человек
+	// ужинает дома, а семья планирует завтраки). Пустой список означал
+	// бы «ест всё», поэтому сохраняем эти действительные отметки.
+	if len(own) == 0 {
+		for _, s := range SlotOrder {
+			if slices.Contains(m.Slots, s) {
+				own = append(own, s)
+			}
+		}
+	} else if len(own) == len(slots) {
 		own = nil // ест всё — храним пусто
 	}
 	m.Slots = own
@@ -129,6 +138,8 @@ func normalizeMembers(p Params) Params {
 		goals[m.Goal]++
 	}
 	switch {
+	case len(p.Members) == 0:
+		p.Goal = "none"
 	case goals["lose"] == len(p.Members):
 		p.Goal = "lose"
 	case goals["lose"] > 0 || goals["healthy"] > 0:
@@ -179,20 +190,19 @@ func NormalizeFamily(p Params) Params {
 	return p
 }
 
-// memberFactors — коэффициенты порций и средний ориентир ккал (0, если ни у кого нет цели).
+// memberFactors — коэффициенты порций и ориентир для одной средней порции.
+// Если цель есть хотя бы у одного взрослого, доли и цель блюда должны опираться
+// на одно и то же среднее. Иначе едок без цели меняет доли, но не размер блюда.
 func memberFactors(p Params) (factors []float64, meanKcal float64) {
 	if len(p.Members) == 0 {
 		return nil, 0
 	}
 	var sum float64
-	withGoal := 0
-	var goalSum float64
+	withGoal := false
 	for _, m := range p.Members {
-		k := m.kcalOf()
-		sum += k
+		sum += m.kcalOf()
 		if GoalKcal[m.Goal] > 0 {
-			withGoal++
-			goalSum += k
+			withGoal = true
 		}
 	}
 	mean := sum / float64(len(p.Members))
@@ -200,8 +210,10 @@ func memberFactors(p Params) (factors []float64, meanKcal float64) {
 	for i, m := range p.Members {
 		factors[i] = math.Round(m.kcalOf()/mean*100) / 100
 	}
-	if withGoal > 0 {
-		meanKcal = math.Round(goalSum / float64(withGoal))
+	if p.KcalTarget > 0 {
+		meanKcal = p.KcalTarget
+	} else if withGoal {
+		meanKcal = math.Round(mean)
 	}
 	return factors, meanKcal
 }
@@ -234,7 +246,9 @@ func memberViews(p Params, l i18n.Lang) []MemberView {
 			slots = p.Slots
 		}
 		kcal := 0.0
-		if GoalKcal[m.Goal] > 0 {
+		if p.KcalTarget > 0 {
+			kcal = math.Round(p.KcalTarget * factors[i])
+		} else if GoalKcal[m.Goal] > 0 {
 			kcal = math.Round(m.kcalOf())
 		}
 		out = append(out, MemberView{Name: m.Name, Goal: m.Goal, GoalLabel: GoalLabel(l, m.Goal), Kcal: kcal, Factor: factors[i], Slots: slots})

@@ -23,10 +23,12 @@ export function RecipeSheet({ recipeId, portions, country, onClose }: { recipeId
   const [swapped, setSwapped] = useState<Record<string, SubOption>>({});
   useEffect(() => {
     if (!recipeId) return;
+    let alive = true;
     setSubs([]);
     setSwapped({});
     setOpenSub(null);
-    api.recipeSubs(recipeId, country).then(setSubs).catch(() => setSubs([]));
+    api.recipeSubs(recipeId, country).then((rows) => alive && setSubs(rows)).catch(() => {});
+    return () => { alive = false; };
   }, [recipeId, lang, country]);
   const subsFor = (id: string) => subs.find((r) => r.ingredientId === id)?.options ?? [];
   useEffect(() => {
@@ -36,21 +38,24 @@ export function RecipeSheet({ recipeId, portions, country, onClose }: { recipeId
   }, [toast]);
 
   useEffect(() => {
-    if (!recipeId) return;
-    let alive = true;
     setRecipe(null);
     setError(null);
+    setCooking(false);
+    if (!recipeId) return;
+    let alive = true;
     api
-      .recipe(recipeId)
+      .recipe(recipeId, country)
       .then((r) => alive && setRecipe(r))
       .catch((e: Error) => alive && setError(e.message));
     return () => {
       alive = false;
     };
-  }, [recipeId, lang]);
+  }, [recipeId, lang, country]);
 
-  const isKid = recipe?.tags.includes("kidmenu") ?? false;
-  const p = isKid ? 1 : Math.max(1, Math.round(portions * 2) / 2);
+  const isKid = recipe?.tags?.includes("kidmenu");
+  const p = Number.isFinite(portions) && portions > 0 ? portions : 1;
+  const changes = Object.values(swapped);
+  const kcal = (recipe?.kcal ?? 0) + changes.reduce((sum, option) => sum + option.kcalDelta, 0);
 
   return (
     <Sheet open={recipeId !== null} onClose={onClose} title={recipe?.title ?? t("recipe")} closeLabel={t("close")}>
@@ -73,11 +78,15 @@ export function RecipeSheet({ recipeId, portions, country, onClose }: { recipeId
             <span>
               <Clock size={14} aria-hidden /> {recipe.timeMin} {t("min")}
             </span>
+            {p !== 1 && <span><span className="num">{Math.round(kcal)}</span> {t("recipe.perPortion")}</span>}
             <span>
-              <Flame size={14} aria-hidden /> <span className="num">{Math.round(recipe.kcal)}</span> {t("recipe.perPortion")}
+              <Users size={14} aria-hidden /> {isKid && p === 1 ? t("recipe.kidPortion") : t("recipe.for", { n: p.toLocaleString(intlLocale(lang)), portions: tn("portions", Number.isInteger(p) ? p : 2) })}
             </span>
-            <span>
-              <Users size={14} aria-hidden /> {isKid ? t("recipe.kidPortion") : t("recipe.for", { n: p.toLocaleString(intlLocale(lang)), portions: tn("portions", Number.isInteger(p) ? p : 5) })}
+            <span className="num">
+              <Flame size={14} aria-hidden /> {p !== 1 && <>{t("fit.total")} · </>}
+              {changes.length ? `${Math.round(kcal * p)} ${t("kcal")}` : t("totals.macros", {
+                kcal: Math.round(kcal * p), p: Math.round(recipe.protein * p), f: Math.round(recipe.fat * p), c: Math.round(recipe.carb * p),
+              })}
             </span>
           </div>
           {recipe.author && <p className="social__by">{t("recipe.by", { nick: recipe.author })}</p>}
@@ -95,7 +104,15 @@ export function RecipeSheet({ recipeId, portions, country, onClose }: { recipeId
               <ChefHat size={18} aria-hidden /> {t("cook.open")}
             </button>
           )}
-          {cooking && <CookMode recipe={recipe} portions={portions} onClose={() => setCooking(false)} />}
+          {cooking && (
+            <CookMode fromPlan portions={p} onClose={() => setCooking(false)} recipe={changes.length ? {
+              ...recipe,
+              ingredients: recipe.ingredients.map(i => {
+                const sw = swapped[i.ingredientId];
+                return sw ? { ...i, name: sw.name, amount: sw.amount, unit: sw.unit, image: undefined } : i;
+              }),
+            } : recipe} />
+          )}
           {toast && (
             <div className="toast toast--sheet" role="status">
               {toast}
@@ -133,9 +150,9 @@ export function RecipeSheet({ recipeId, portions, country, onClose }: { recipeId
                           {o.note && <small>{o.note}</small>}
                           {(o.kcalDelta !== 0 || o.costDelta !== 0) && (
                             <small className="subs__delta">
-                              {o.kcalDelta !== 0 ? `${o.kcalDelta > 0 ? "+" : "−"}${Math.abs(o.kcalDelta)} ${t("kcal")}` : ""}
+                              {o.kcalDelta !== 0 ? `${o.kcalDelta > 0 ? "+" : "−"}${Math.abs(o.kcalDelta * p).toLocaleString(intlLocale(lang))} ${t("kcal")}` : ""}
                               {o.kcalDelta !== 0 && o.costDelta !== 0 ? " · " : ""}
-                              {o.costDelta !== 0 ? `${o.costDelta > 0 ? "+" : "−"}${Math.abs(o.costDelta).toLocaleString(intlLocale(lang))}${o.symbol ? ` ${o.symbol}` : ""}` : ""}
+                              {o.costDelta !== 0 ? `${o.costDelta > 0 ? "+" : "−"}${Math.abs(o.costDelta * p).toLocaleString(intlLocale(lang), { maximumFractionDigits: 2 })}${o.symbol ? ` ${o.symbol}` : ""}` : ""}
                             </small>
                           )}
                         </button>

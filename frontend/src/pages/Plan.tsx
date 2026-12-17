@@ -22,19 +22,58 @@ import { rememberNames, withNames } from "../lib/names";
 import { nextWeekStart } from "../lib/weeks";
 import { slotLabel, type Country, type Dish, type Extra, type Params, type Plan as PlanT, type Weaning } from "../lib/types";
 import { useAuth } from "../lib/auth";
-import { useT } from "../i18n";
+import { intlLocale, useT } from "../i18n";
 import { WeaningCard, WeaningDayRows } from "../components/Weaning";
 import { RemindCard } from "../components/RemindCard";
 import { draftKid, markWeaning } from "../lib/kids";
 import { forgetWeek, rememberWeek } from "../lib/weeks";
 import { pushLinkDevice } from "../lib/push";
 
-// порции в списке заготовок: 4 или 2,5
-const fmtPortions = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1).replace(".", ","));
+// Как в planner.portionsForDish и списке покупок. В день приготовления
+// заготовки готовим на два дня, в день доедания показываем только его порции.
+function cookingPortions(plan: PlanT, dish: Dish) {
+  const count = [dish.servings, dish.portions, plan.slotPortions?.[dish.slot], plan.portions]
+    .find(v => v !== undefined && v > 0) ?? 1;
+  return dish.batch && !dish.leftover ? count * 2 : count;
+}
+
+function coversDay(slots: string[]) {
+  return ["breakfast", "lunch", "dinner"].every(slot => slots.includes(slot));
+}
+
+function fullMenu(day: PlanT["days"][number]) {
+  return coversDay(day.dishes.map(dish => dish.slot));
+}
 
 export function Plan() {
   const { id = "" } = useParams();
   return <PlanView key={id} id={id} />;
+}
+
+function purchaseSummary(plan: PlanT, kidsOnly: boolean) {
+  const { totals, budget } = plan;
+  const week = !kidsOnly && !plan.occasion && !plan.basket;
+  // У стола сумма назначена по факту, у детского меню нет вопроса о бюджете.
+  const hasBudget = week && budget.value > 0 && budget.targetWeek > 0;
+  const scale = 10 ** (plan.country?.decimals ?? 0);
+  const units = (amount: number) => Math.round(amount * scale);
+  const over = hasBudget ? (units(totals.cost) - units(budget.targetWeek)) / scale : 0;
+  const groceries = units(totals.cost) - units(totals.babyCost);
+  let used = units(totals.usedCost);
+  if (week && totals.homeSaved > 0) {
+    // В usedCost входит и еда из домашних запасов. Из чека расходуем лишь купленную часть.
+    let fromPurchases = 0;
+    for (const group of plan.shopping) {
+      if (group.category === "baby") continue;
+      for (const item of group.items) {
+        if (item.pantry || item.atHome || item.buy <= 0) continue;
+        const needed = Math.max(0, item.needed - (item.home ?? 0));
+        fromPurchases += item.cost * Math.min(1, needed / item.buy);
+      }
+    }
+    used = units(fromPurchases);
+  }
+  return { hasBudget, over, used: used / scale, leftover: (groceries - used) / scale };
 }
 
 function PlanView({ id }: { id: string }) {
@@ -61,8 +100,7 @@ function PlanView({ id }: { id: string }) {
   const [checked, setChecked] = useState<Record<string, boolean>>(() => readJSON(`racion.check.${id}`, {}));
   const [extras, setExtras] = useState<Extra[]>([]);
   const [extraForm, setExtraForm] = useState<{ open: boolean; name: string; qty: string; due: string }>({ open: false, name: "", qty: "", due: "" });
-  const [recipeId, setRecipeId] = useState<string | null>(null);
-  const [dishServings, setDishServings] = useState<number>();
+  const [selectedRecipe, selectRecipe] = useState<{ id: string; portions: number } | null>(null);
   const [swapping, setSwapping] = useState<string | null>(null);
   const [fresh, setFresh] = useState<string | null>(null);
   // блок заготовок: свёрнут/развёрнут, итоги по всем дням заготовок
@@ -476,10 +514,17 @@ function PlanView({ id }: { id: string }) {
   // Едоки показываются, когда семья неоднородная: разные цели, доли или приёмы дома, или есть имена.
   const family = useMemo(() => {
     const m = plan?.members ?? [];
-    if (m.length < 2 || plan?.occasion) return null;
-    const varied = m.some((x) => x.name || x.factor !== 1 || x.goal !== m[0].goal || x.slots.length !== m[0].slots.length);
-    return varied ? m : null;
-  }, [plan?.members]);
+    if (!plan || m.length < 2 || plan.occasion || plan.basket) return null;
+    const slots = plan.params.slots ?? [];
+    const partial = m.some(x => x.slots?.length && slots.some(slot => !x.slots.includes(slot)));
+    if (!partial && !m.some(x => x.name || x.factor !== 1 || x.goal !== m[0].goal)) return null;
+    const days = plan.days.filter(day => !day.skipped && day.perMember?.length === m.length);
+    return m.map((member, i) => {
+      const home = member.slots?.length ? member.slots : slots;
+      const average = days.length ? Math.round(days.reduce((sum, day) => sum + day.perMember![i], 0) / days.length) : null;
+      return { ...member, slots: home, partial: !coversDay(home), average };
+    });
+  }, [plan]);
 
   if (error) {
     return (
@@ -528,6 +573,21 @@ function PlanView({ id }: { id: string }) {
   // меню только для детей: взрослых нет, семейных блюд нет — взрослые цифры (цель, ккал, минуты у плиты) не показываем
 
   const kidsOnly = plan.params.adults === 0 && dishCount === 0;
+  const weeklyMeals = !plan.occasion && !plan.basket && !kidsOnly;
+  const partialSlots = !coversDay(plan.params.slots ?? []);
+  const partialMenu = weeklyMeals && (partialSlots || plan.days.some(day => !day.skipped && !fullMenu(day)));
+  const somePartial = family?.some(m => m.partial);
+  const partialFamily = partialMenu || somePartial;
+  const soloSlots = weeklyMeals && plan.members?.length === 1 ? plan.members[0].slots : null;
+  const soloPartial = !!soloSlots?.length && !coversDay(soloSlots);
+  const calorieNote = (day: PlanT["days"][number], kcal: number, target: number, partial = false) => {
+    if (!weeklyMeals || day.skipped || view === "kids") return null;
+    const homeOnly = partial || partialSlots || !fullMenu(day);
+    if (homeOnly && !family && (soloPartial || partialSlots)) return null;
+    if (!homeOnly && !(target > 0 && kcal < 0.85 * target)) return null;
+    const text = homeOnly ? t("plan.member.homeOnly") : t("plan.member.below", { n: Math.floor(100 * kcal / target) });
+    return <span className={family ? undefined : "day__members"}>{homeOnly ? text : <b><Info size={12} aria-hidden /> {text}</b>}</span>;
+  };
   // дневник прикорма: отметка о продукте недели уходит в черновик квиза — следующая неделя её учтёт
   const diaryFor = (child: number, w: Weaning) => {
     const food = w.new?.food;
@@ -552,6 +612,7 @@ function PlanView({ id }: { id: string }) {
   const cy: Country | undefined = plan.country;
   const rub = (v: number) => money(v, cy, lang);
   const approxRub = (v: number) => approx(v, cy, lang);
+  const purchase = purchaseSummary(plan, kidsOnly);
   const official = plan.priceSource.coverage > 0 && plan.priceSource.period !== "";
 
   return (
@@ -605,7 +666,7 @@ function PlanView({ id }: { id: string }) {
             {plan.goal.level !== "none" && !kidsOnly && (
               <span>
                 <Target size={14} aria-hidden /> {plan.goal.label}
-                {plan.goal.kcalTarget > 0 && <> · {plan.goal.kcalTarget} {t("kcal")}</>}
+                {!partialFamily && plan.goal.kcalTarget > 0 && <> · {plan.goal.kcalTarget} {t("kcal")}</>}
               </span>
             )}
             {!kidsOnly && (
@@ -632,14 +693,15 @@ function PlanView({ id }: { id: string }) {
                   <b>{m.name || t("quiz.member.name", { n: i + 1 })}</b>
                   <span className="eaters__meta">
                     {m.goal !== "none" && <span>{m.goalLabel}</span>}
-                    {m.kcal > 0 && (
+                    {m.average !== null && (
                       <span>
-                        <span className="num">{m.kcal}</span> {t("plan.member.kcal.unit")}
+                        <span className="num">{m.average}</span> {t("plan.member.kcal.unit")}
+                        {m.partial || partialMenu ? <> · {t("plan.member.homeOnly")}</> : m.kcal > 0 && <> {t("totals.goal", { n: m.kcal })}</>}
                       </span>
                     )}
                     {m.factor !== 1 && (
                       <span>
-                        {t("plan.member.factor.label")} <span className="num">×{m.factor}</span>
+                        {t("plan.member.factor.label")} <span className="num">×{m.factor.toLocaleString(intlLocale(lang))}</span>
                       </span>
                     )}
                     {m.slots.length < (plan.params.slots?.length ?? 0) && <span>{t("plan.member.slots", { slots: m.slots.map((x) => slotLabel(lang, x).toLowerCase()).join(", ") })}</span>}
@@ -650,12 +712,14 @@ function PlanView({ id }: { id: string }) {
           )}
           <div className="receipt__sums">
             <span>
-              <b className="num text-green">{approxRub(plan.totals.cost)}</b> {t("plan.sum.products")}
+              <b className={purchase.over > 0 ? "num is-over" : "num text-green"}>{approxRub(plan.totals.cost)}</b> {t("plan.sum.products")}
             </span>
             {!kidsOnly && (
               <>
                 <span>
                   <b className="num">{plan.totals.kcalPerDay}</b> {t(plan.occasion ? "plan.sum.kcal.guest" : "plan.sum.kcal")}
+                  {partialFamily && <> · {t("plan.member.homeOnly")}</>}
+                  {soloPartial && <> ({soloSlots.map(s => slotLabel(lang, s).toLowerCase()).join(", ")})</>}
                 </span>
                 <span>
                   <b className="num">{minutes(plan.totals.cookMin)}</b> {t("plan.sum.cook")}
@@ -663,6 +727,15 @@ function PlanView({ id }: { id: string }) {
               </>
             )}
           </div>
+          {purchase.over > 0 && (
+            <p className="receipt__over" role="status">
+              <AlertCircle size={16} aria-hidden />
+              {t("plan.budget.over", { v: rub(purchase.over), target: rub(plan.budget.targetWeek) })}
+            </p>
+          )}
+          {purchase.hasBudget && plan.totals.pantryCost > 0 && (
+            <div className="receipt__pantry">{t("totals.pantry")} <b className="num">+ {approxRub(plan.totals.pantryCost)}</b></div>
+          )}
           {plan.family && plan.family.length > 0 && (
             <p className="eaters__family" aria-label={t("plan.family")}>
               <Users size={13} aria-hidden /> {t("plan.family")}: {plan.family.join(", ")}
@@ -739,20 +812,20 @@ function PlanView({ id }: { id: string }) {
                   ) : (
                     <ol className="prep__rows">
                       {items.map((it) => (
-                        <li key={it.recipeId} className="prep__row">
+                        <li key={`${it.recipeId}:${it.sideId ?? ""}`} className="prep__row">
                           <span className="prep__min num">{it.timeMin} {t("min")}</span>
                           <span className="prep__name">
-                            <button type="button" className="prep__title" onClick={() => setRecipeId(it.recipeId)}>{it.title}</button>
+                            <button type="button" className="prep__title" onClick={() => selectRecipe({ id: it.recipeId, portions: it.portions })}>{it.title}</button>
                             {it.side && (
                               <>
                                 <small> + </small>
-                                <button type="button" className="prep__title prep__title--side" onClick={() => setRecipeId(it.sideId ?? it.recipeId)}>{it.side}</button>
+                                {it.sideId ? <button type="button" className="prep__title prep__title--side" onClick={() => selectRecipe({ id: it.sideId!, portions: it.portions })}>{it.side}</button> : it.side}
                               </>
                             )}
                           </span>
                           <span className="prep__days" aria-label={t("prep.for", { days: it.forDays.map((d) => plan.days[d]?.label).join(", ") })}>
                             {it.forDays.map((d) => <i key={d}>{plan.days[d]?.label}</i>)}
-                            {it.portions > (plan.slotPortions?.[Object.keys(plan.slotPortions)[0]] ?? plan.portions) && <em className="num">×{fmtPortions(it.portions)}</em>}
+                            {it.portions > 0 && it.portions !== 1 && <em className="num">×{it.portions.toLocaleString(intlLocale(lang))}</em>}
                           </span>
                           <span className={"prep__store" + (it.mode === "freezer" ? " is-freezer" : "")} title={t("prep.mode." + it.mode)} aria-label={t("prep.mode." + it.mode)}>
                             {it.mode === "freezer" ? <Snowflake size={14} aria-hidden /> : <Refrigerator size={14} aria-hidden />}
@@ -788,15 +861,16 @@ function PlanView({ id }: { id: string }) {
                 )}
               </div>
             </div>
-            {family && day.perMember && (
+            {family && !day.skipped && day.perMember?.length === family.length ? (
               <div className="day__members">
                 {family.map((m, i) => (
                   <span key={i}>
                     <b>{m.name || t("quiz.member.name", { n: i + 1 })}</b> <span className="num">{Math.round(day.perMember?.[i] ?? 0)}</span> {t("kcal")}
+                    {" "}{calorieNote(day, day.perMember![i], m.kcal, m.partial)}
                   </span>
                 ))}
               </div>
-            )}
+            ) : calorieNote(day, day.kcal, plan.goal.kcalTarget, somePartial)}
             {!day.skipped && day.dishes.map((dish, di) => (
               <DishRow
                 key={dish.course ? `${dish.slot}#${di}` : dish.slot}
@@ -809,12 +883,14 @@ function PlanView({ id }: { id: string }) {
                 busy={swapping === `${day.index}:${dish.course ? `${dish.slot}#${di}` : dish.slot}`}
                 anyBusy={swapping !== null}
                 onOpen={() => {
-                  setRecipeId(dish.recipeId);
-                  setDishServings(dish.servings);
+                  selectRecipe({ id: dish.recipeId, portions: cookingPortions(plan, dish) });
                   track("recipe_open", { id: dish.recipeId });
                 }}
                 onSwap={() => swap(day.index, dish.course ? `${dish.slot}#${di}` : dish.slot)}
-                onOpenSide={dish.side ? () => { setRecipeId(dish.side!.recipeId); track("recipe_open", { id: dish.side!.recipeId, side: true }); } : undefined}
+                onOpenSide={dish.side ? () => {
+                  selectRecipe({ id: dish.side!.recipeId, portions: cookingPortions(plan, dish) });
+                  track("recipe_open", { id: dish.side!.recipeId, side: true });
+                } : undefined}
                 onSwapSide={dish.side && !plan.occasion ? () => swapSide(day.index, dish.slot) : undefined}
                 onDislike={() => dislike(dish, day.index)}
                 ask={!!user && !dish.own && eaten(day.date, dish.slot)}
@@ -824,7 +900,7 @@ function PlanView({ id }: { id: string }) {
                 }}
               />
             ))}
-            {view !== "adult" && plan.kidsMenus?.map((km) => (km.weaning ? <WeaningDayRows key={"w" + km.child} w={km.weaning} day={day.index} ageLabel={kidLabel(km)} onOpen={(id) => { setRecipeId(id); track("recipe_open", { id, weaning: true }); }} /> : null))}
+            {view !== "adult" && plan.kidsMenus?.map((km) => (km.weaning ? <WeaningDayRows key={"w" + km.child} w={km.weaning} day={day.index} ageLabel={kidLabel(km)} onOpen={(id) => { selectRecipe({ id, portions: 1 }); track("recipe_open", { id, weaning: true }); }} /> : null))}
             {plan.kidsMenus?.map((km) => {
               const kd = km.days[day.index];
               if (!kd || kd.dishes.length === 0) return null;
@@ -854,7 +930,7 @@ function PlanView({ id }: { id: string }) {
                           type="button"
                           className="dish__main"
                           onClick={() => {
-                            setRecipeId(x.recipeId);
+                            selectRecipe({ id: x.recipeId, portions: x.factor || km.factor || 1 });
                             track("recipe_open", { id: x.recipeId, kid: true });
                           }}
                           aria-label={t("dish.open", { title: x.title })}
@@ -1051,18 +1127,18 @@ function PlanView({ id }: { id: string }) {
         <footer className="totals">
           <div className="totals__row totals__row--main">
             <span>{t("totals.total")}</span>
-            <span className="num">{approxRub(plan.totals.cost)}</span>
+            <span className={purchase.over > 0 ? "num is-over" : "num"}>{approxRub(plan.totals.cost)}</span>
           </div>
           {/* из чего складывается «Итого»: съедите, останется в упаковках, детское питание */}
           <div className="totals__split">
             <div className="totals__row">
               <span>{t(plan.occasion ? "totals.used.table" : "totals.used")}</span>
-              <span className="num">{approxRub(plan.totals.usedCost)}</span>
+              <span className="num">{approxRub(purchase.used)}</span>
             </div>
-            {plan.totals.cost - plan.totals.babyCost - plan.totals.usedCost > 0 && (
+            {purchase.leftover > 0 && (
               <div className="totals__row">
                 <span>{t(plan.occasion ? "totals.leftover.table" : "totals.leftover")}</span>
-                <span className="num">{approxRub(plan.totals.cost - plan.totals.babyCost - plan.totals.usedCost)}</span>
+                <span className="num">{approxRub(purchase.leftover)}</span>
               </div>
             )}
             {plan.totals.babyCost > 0 && (
@@ -1088,18 +1164,20 @@ function PlanView({ id }: { id: string }) {
               <span className="num">{approxRub(plan.totals.kidsMenuCost)}</span>
             </div>
           )}
-          <div className="totals__row totals__row--goal">
-            <span>
-              {t("totals.budget", { v: plan.occasion ? t("totals.budget.table") : plan.budget.mode === "week" ? t("totals.budget.week") : t("totals.budget.day", { v: rub(plan.budget.perDay) }) })}
-            </span>
-            <span className={"num " + (plan.totals.usedCost > plan.budget.targetWeek * 1.05 ? "is-over" : "is-ok")}>
-              {rub(plan.budget.targetWeek)} → {approxRub(plan.totals.usedCost)}
-            </span>
-          </div>
+          {purchase.hasBudget && (
+            <div className="totals__row totals__row--goal">
+              <span>
+                {t("totals.budget", { v: plan.budget.mode === "week" ? t("totals.budget.week") : t("totals.budget.day", { v: rub(plan.budget.perDay) }) })}
+              </span>
+              <span className={"num " + (purchase.over > 0 ? "is-over" : "is-ok")}>
+                {rub(plan.budget.targetWeek)} → {approxRub(plan.totals.cost)}
+              </span>
+            </div>
+          )}
           <div className="totals__row totals__row--stack" hidden={kidsOnly}>
             <span>
               {t(plan.occasion ? "totals.perGuest" : "totals.perDay")}
-              {plan.goal.kcalTarget > 0 && <> {t("totals.goal", { n: plan.goal.kcalTarget })}</>}
+              {partialFamily ? <> · {t("plan.member.homeOnly")}</> : plan.goal.kcalTarget > 0 && <> {t("totals.goal", { n: plan.goal.kcalTarget })}</>}
             </span>
             <span className="num">{t("totals.macros", { kcal: plan.totals.kcalPerDay, p: plan.totals.proteinPerDay, f: plan.totals.fatPerDay, c: plan.totals.carbPerDay })}</span>
           </div>
@@ -1133,7 +1211,7 @@ function PlanView({ id }: { id: string }) {
           <button type="button" className="btn btn-link btn-sm" onClick={() => setMoving(null)}>{t("dish.move.cancel")}</button>
         </div>
       )}
-      <RecipeSheet recipeId={recipeId} portions={dishServings ?? plan.portions} country={plan.country.code} onClose={() => { setRecipeId(null); setDishServings(undefined); }} />
+      <RecipeSheet recipeId={selectedRecipe?.id ?? null} portions={selectedRecipe?.portions ?? 1} country={plan.country.code} onClose={() => selectRecipe(null)} />
       {user && <PlanChat planId={plan.id} open={chatOpen} onClose={() => setChatOpen(false)} onPlan={(p) => { setPlan(p); setToast(t("chat.applied")); }} />}
       <CartSheet open={cartOpen} onClose={() => setCartOpen(false)} planId={plan.id} storeCart={!!plan.priceSource.store} storeCode={plan.store.code} storeName={plan.store.name} country={plan.country.code} region={region || undefined} delivery={delivery} items={cartItems} onToast={setToast} />
 
@@ -1246,6 +1324,7 @@ function DishRow({ dish, cy, fresh, busy, anyBusy, onOpen, onSwap, onOpenSide, o
             </>
           )}
         </div>
+        {!!dish.portionScale && dish.portionScale > 1 && <div className="dish__portion">{t("plan.member.factor", { f: dish.portionScale.toLocaleString(intlLocale(lang)) })}</div>}
         {dish.kidPortion && <div className="dish__portion">{dish.kidPortion}</div>}
         {!!dish.course && !!dish.servings && <div className="dish__portion">{dish.drinkMl
           ? t("feast.drink.yield", {0:dish.servings, 1:(dish.drinkMl / 1000).toLocaleString(lang) + " " + t("unit.l"), 2:Math.ceil(dish.drinkMl / 1000)})
