@@ -154,4 +154,36 @@
   @container (min-width: 585px) {
     &__styles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   }
+  &--embedded { border: 0; }
+  &--compact &__styles {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+    .chip {
+      display: inline-flex;
+      gap: 6px;
+      padding: 7px 12px;
+      font-size: 15px;
+      max-width: 100%;
+      &[aria-pressed="false"] { background: var(--ds-fill-4); border-color: transparent; }
+      &[aria-pressed="true"] { box-shadow: none; }
+    }
+  }
+  &__extra {
+    border-top: 1px solid var(--ds-separator);
+    summary {
+      display: flex;
+      gap: 5px;
+      align-items: center;
+      min-height: 44px;
+      list-style: none;
+      color: var(--dinner-active);
+      font-weight: 600;
+      font-size: 15px;
+      cursor: pointer;
+      &::-webkit-details-marker { display: none; }
+      svg { margin-inline-start: auto; }
+    }
+    &[open] summary svg { transform: rotate(180deg); }
+  }
 }

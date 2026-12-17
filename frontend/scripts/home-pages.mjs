@@ -13,6 +13,7 @@ import path from "node:path";
 
 const dist = path.resolve("dist");
 const seo = JSON.parse(fs.readFileSync(path.resolve("home-seo.json"), "utf8"));
+const quizModes = JSON.parse(fs.readFileSync(path.resolve("src/i18n/quiz-modes.json"), "utf8"));
 const services = JSON.parse(fs.readFileSync(path.resolve("src/components/home-services.json"), "utf8"));
 const holidayLinks = JSON.parse(fs.readFileSync(path.resolve("src/components/holiday-links.json"), "utf8"));
 const src = fs.readFileSync(path.join(dist, "index.html"), "utf8");
@@ -127,9 +128,9 @@ function shell(lang) {
   // строка с примером недели приходит со справочником; до него — невидимая заготовка той же длины, как в Quiz.tsx
   const dishes = t.plural === "east-slavic" ? t["dishes.one"] : t["dishes.many"]; // 21 по pluralKey: «21 блюдо», «21 dishes»
   const sample = `<p class="quiz__sample" aria-hidden="true" style="visibility:hidden"><span class="quiz__example">${esc(t["quiz.sample"].replace("{store}", "Пятёрочка"))}</span> <span class="quiz__fact"><span class="num">21</span> ${esc(dishes)}</span> · <span class="quiz__fact num">≈ 6 888 ₽</span> · <span class="quiz__fact"><span class="num">65</span> ${esc(t["items.many"])}</span></p>`;
-  return `<div class="shell" id="homeshell">
+  return `<div class="shell quiz-shell" id="homeshell">
         <header class="topbar topbar--services"><a href="${p || "/"}" class="topbar__brand" aria-label="${esc(t["brand.home"])}">${RECEIPT}${esc(t.brand)}</a><div class="topbar__right pages-nav">${menu}<a href="${p}/recipes" class="pages-nav__link">${esc(t["nav.recipes"])}</a><span class="theme-btn"></span><span class="theme-btn"></span><span class="theme-btn"></span></div></header>
-        <main class="quiz"><div class="quiz__progress">${progress}</div><section class="quiz__step"><div class="quiz__promise">
+        <main class="quiz"><div class="quiz-mode" aria-hidden="true"><button type="button" aria-pressed="true" disabled>${esc(quizModes[lang].steps)}</button><button type="button" disabled>${esc(quizModes[lang].pro)}</button></div><div class="quiz__progress">${progress}</div><section class="quiz__step"><div class="quiz__promise">
           <div class="quiz__headline"><h1 class="quiz__lead" elementtiming="homeshell">${esc(t["quiz.promise"])}</h1><span class="quiz__help" aria-hidden="true"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4m0-4h.01"/></svg></span></div>
           <p class="quiz__trust">${esc(t["quiz.trust"])}</p>${sample}</div>
           <h2 class="quiz__title">${esc(t["quiz.q1"])}</h2><div class="quiz__group quiz__group--tight"><span class="quiz__label">${esc(t["quiz.country"])}</span><div class="skeleton" style="min-height:48px"></div></div><div class="tiles">${tiles}</div><p class="quiz__hint">${esc(hint)}</p></section></main>
@@ -144,7 +145,7 @@ function shell(lang) {
 // другой язык (выбран раньше или у телефона), анкета не с первого шага, событие или подборка в адресе,
 // не главная (service worker отдаёт эту же страницу и для недели, когда нет сети).
 // Скрипт один на все языки — его хеш стоит в CSP (frontend/nginx.conf), сборка это проверяет.
-const GUARD = '(function(){try{var d=document,s=d.getElementById("homeshell");if(!s)return;var L="ru en de es fr it pt pl uk tr kk nl cs zh ja".split(" "),q=new URLSearchParams(location.search),g=location.pathname.split("/"),pre=L.indexOf(g[1])>=0,home=location.pathname==="/"||(pre&&g.length<=3&&!g[2]),l=pre?g[1]:(q.get("lang")||(localStorage.getItem("racion.lang")||"").replace(/"/g,"")||(d.cookie.match(/(?:^|; )racion_lang=(\\w+)/)||[])[1]);if(!l){var n=navigator.languages||[navigator.language];for(var i=0;i<n.length&&!l;i++){var c=(n[i]||"").slice(0,2).toLowerCase();if(L.indexOf(c)>=0)l=c}}if(!home||(l&&l!==d.documentElement.lang)||Number(q.get("s"))>1||q.has("event")||q.has("collection"))s.remove()}catch(e){}})()';
+const GUARD = '(function(){try{var d=document,s=d.getElementById("homeshell");if(!s)return;var L="ru en de es fr it pt pl uk tr kk nl cs zh ja".split(" "),q=new URLSearchParams(location.search),g=location.pathname.split("/"),pre=L.indexOf(g[1])>=0,home=location.pathname==="/"||(pre&&g.length<=3&&!g[2]),l=pre?g[1]:(q.get("lang")||(localStorage.getItem("racion.lang")||"").replace(/"/g,"")||(d.cookie.match(/(?:^|; )racion_lang=(\\w+)/)||[])[1]);if(!l){var n=navigator.languages||[navigator.language];for(var i=0;i<n.length&&!l;i++){var c=(n[i]||"").slice(0,2).toLowerCase();if(L.indexOf(c)>=0)l=c}}if(!home||q.get("mode")==="pro"||(!q.has("mode")&&localStorage.getItem("racion.quiz.mode")==="pro")||(l&&l!==d.documentElement.lang)||Number(q.get("s"))>1||q.has("event")||q.has("collection"))s.remove()}catch(e){}})()';
 
 const guardHash = "sha256-" + crypto.createHash("sha256").update(GUARD, "utf8").digest("base64");
 if (!fs.readFileSync(path.resolve("nginx.conf"), "utf8").includes(`'${guardHash}'`)) {
