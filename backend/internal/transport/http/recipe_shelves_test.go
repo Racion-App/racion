@@ -49,15 +49,20 @@ func TestShelfAvailabilityAndLinks(t *testing.T) {
 	cat := planner.NewCatalog()
 	for _, id := range budgetShelf.IDs[:4] {
 		cat.RecipeByID[id] = planner.Recipe{ID: id, Slot: "breakfast", Image: "/photo.webp"}
+		cat.Recipes = append(cat.Recipes, cat.RecipeByID[id])
 	}
 	if ids := budgetShelf.members(cat); !slices.Equal(ids, budgetShelf.IDs[:4]) {
 		t.Errorf("available %v", ids)
 	}
-	if got := shelfLinks(cat, budgetShelf.IDs[0]); len(got) != 1 || got[0].Href != "/recipes/budget" {
+	hasBudget := func(l recipeMenuLink) bool { return l.Href == "/recipes/budget" }
+	hasNoCook := func(l recipeMenuLink) bool { return l.Href == "/recipes/method/nocook" }
+	got := shelfLinks(cat, budgetShelf.IDs[0])
+	if !slices.ContainsFunc(got, hasBudget) || !slices.ContainsFunc(got, hasNoCook) {
 		t.Errorf("backlinks %+v", got)
 	}
 	delete(cat.RecipeByID, budgetShelf.IDs[3])
-	if len(budgetShelf.members(cat)) != 0 || len(shelfLinks(cat, budgetShelf.IDs[0])) != 0 {
+	cat.Recipes = cat.Recipes[:3]
+	if len(budgetShelf.members(cat)) != 0 || slices.ContainsFunc(shelfLinks(cat, budgetShelf.IDs[0]), hasBudget) {
 		t.Error("sparse shelf must not appear")
 	}
 }
@@ -65,7 +70,7 @@ func TestShelfAvailabilityAndLinks(t *testing.T) {
 func TestShelfDefinitions(t *testing.T) {
 	paths := map[string]bool{}
 	for _, g := range allRecipeShelves {
-		if paths[g.path()] || len(g.IDs) < 4 || g.Title == "" || g.Description == "" || g.Tip == "" {
+		if paths[g.path()] || (g.Section != "method" && len(g.IDs) < 4) || (g.Section == "method" && (g.Equipment == "" || g.CoverID == "")) || g.Title == "" || g.Description == "" || g.Tip == "" {
 			t.Errorf("invalid shelf %s", g.path())
 		}
 		ids := map[string]bool{}

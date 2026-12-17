@@ -700,31 +700,7 @@ func (s *Server) recipesPage(w http.ResponseWriter, r *http.Request) {
 			data["CatalogIntro"] = batchDescription
 		}
 	}
-	if page > 1 {
-		data["Prev"] = link(active, page-1)
-	}
-	if page < pages {
-		data["Next"] = link(active, page+1)
-	}
-	// номера страниц: первая, последняя, соседи текущей; пропуски — многоточием
-	type pageLink struct {
-		N    int
-		Href string
-		On   bool
-		Gap  bool
-	}
-	var pager []pageLink
-	last := 0
-	for n := 1; n <= pages; n++ {
-		if n == 1 || n == pages || (n >= page-2 && n <= page+2) {
-			if last > 0 && n-last > 1 {
-				pager = append(pager, pageLink{Gap: true})
-			}
-			pager = append(pager, pageLink{N: n, Href: link(active, n), On: n == page})
-			last = n
-		}
-	}
-	data["Pager"] = pager
+	addRecipePager(data, page, pages, func(n int) string { return link(active, n) })
 	// страна цен: чипы в фильтрах, текущая помечена; ссылка ставит cookie
 	type countryLink struct {
 		Code, Label, Symbol, Href string
@@ -1090,4 +1066,32 @@ func (s *Server) haveLine(rc planner.Recipe, have []string, l i18n.Lang) string 
 		names = append(names[:4], "…")
 	}
 	return i18n.T(l, "catalog.have.some", used, need, strings.Join(names, ", "))
+}
+
+func addRecipePager(data map[string]any, page, pages int, href func(int) string) {
+	if page > 1 {
+		data["Prev"] = href(page - 1)
+	}
+	if page < pages {
+		data["Next"] = href(page + 1)
+	}
+	// номера страниц: первая, последняя, соседи текущей; пропуски — многоточием
+	type pageLink struct {
+		N    int
+		Href string
+		On   bool
+		Gap  bool
+	}
+	var pager []pageLink
+	last := 0
+	for n := 1; n <= pages; n++ {
+		if n == 1 || n == pages || (n >= page-2 && n <= page+2) {
+			if last > 0 && n-last > 1 {
+				pager = append(pager, pageLink{Gap: true})
+			}
+			pager = append(pager, pageLink{N: n, Href: href(n), On: n == page})
+			last = n
+		}
+	}
+	data["Pager"] = pager
 }
