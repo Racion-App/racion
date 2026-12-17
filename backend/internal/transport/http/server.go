@@ -183,6 +183,8 @@ func New(d Deps) http.Handler {
 	mux.HandleFunc("GET /collection/cocktails/covers/{file}", s.ogCocktailGuide)
 	mux.HandleFunc("GET /assistant", s.kitchenPage)
 	mux.HandleFunc("POST /api/assistant", s.limited(s.lim.kitchen, s.askKitchen))
+	mux.HandleFunc("GET /products", s.productPage)
+	mux.HandleFunc("GET /products/{slug}", s.productPage)
 	mux.HandleFunc("GET /kitchen", s.kitchenPage)
 	mux.HandleFunc("GET /kitchen/{slug}", s.kitchenPage)
 	mux.HandleFunc("GET /recipes/from", s.cookHubPage)

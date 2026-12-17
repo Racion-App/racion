@@ -41,7 +41,7 @@
   </section>
   {{if .LessonCalc.Method}}<section class="kitchen-calculator cook-math" data-lesson-calc="{{.LessonCalc.Method}}" hidden>
    <h2>{{.LessonCalc.Title}}</h2>
-   <div>{{range .LessonCalc.Inputs}}<label>{{.Label}}<input type="text" inputmode="decimal" maxlength="9" value="{{.Default}}"></label>{{end}}</div>
+   <div>{{range .LessonCalc.Inputs}}<label>{{.Label}}<input class="ym-disable-keys" type="text" inputmode="decimal" maxlength="9" value="{{.Default}}"></label>{{end}}</div>
    <output aria-live="polite"></output>
    <button type="button">Вернуть пример</button>
   </section>{{end}}
@@ -59,7 +59,7 @@
    <h2>{{if eq .Entry.Kind "grains"}}Сколько воды налить{{else if eq .Entry.Kind "weight"}}Перевести объём в вес{{else}}Рассчитать замену{{end}}</h2>
    <div data-conversion data-ratio="{{.Entry.Ratio}}" data-unit="{{.Entry.Output}}" data-input="{{.Entry.Input}}" {{if eq $article "eggs"}}data-whole{{end}} hidden>
     <div class="cook-calc">
-     <label><span>Сколько взять, {{.Entry.Input}}</span><input id="convert-value" inputmode="decimal" type="text" maxlength="9" value="{{if eq $article "eggs"}}2{{else if eq .Entry.Kind "weight"}}15{{else}}100{{end}}"></label>
+     <label><span>Сколько взять, {{.Entry.Input}}</span><input class="ym-disable-keys" id="convert-value" inputmode="decimal" type="text" maxlength="9" value="{{if eq $article "eggs"}}2{{else if eq .Entry.Kind "weight"}}15{{else}}100{{end}}"></label>
      {{if eq .Entry.Kind "weight"}}<button type="button" class="cook-flip" aria-label="Поменять единицы местами" data-flip>⇄</button>{{else}}<span aria-hidden="true">→</span>{{end}}
      <output for="convert-value" aria-live="polite"></output>
     </div>
@@ -83,6 +83,7 @@
     {{if .Source.Href}}<a href="{{.Source.Href}}" rel="noopener noreferrer" target="_blank">{{.Source.Label}} ↗</a>{{end}}
    </section>
    {{if .Related}}<nav class="kitchen-explain cook-related" aria-label="Связанные статьи"><h2>Ещё для этих блюд</h2>{{range .Related}}<a href="/kitchen/{{.Slug}}">{{.Title}} <span>→</span></a>{{end}}</nav>{{end}}
+   {{range .Products}}<a class="food-link" href="{{.Href}}">{{.Label}} · Калории, цена и хранение →</a>{{end}}
    <a class="cook-ask" href="/assistant?guide={{$article}}">Спросить помощника об этом продукте <span>↗</span></a>
   </aside>
  </div>
@@ -96,8 +97,9 @@
    <p>{{.Entry.Intro}}</p>
    <form role="search" data-article-search hidden>
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="21" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg>
-    <input type="search" placeholder="Например, сырники" aria-label="Найти статью">
+    <input class="ym-disable-keys" type="search" placeholder="Например, сырники" aria-label="Найти статью">
    </form>
+   <a class="food-link" href="/products">Справочник продуктов и калькулятор КБЖУ →</a>
   </div>
   <div class="cook-still" aria-hidden="true">
    <img src="/images/ingredients/flour.webp" alt="">

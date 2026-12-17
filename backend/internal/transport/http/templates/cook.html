@@ -4,6 +4,7 @@
 <p class="pages__lead">{{if eq .L "ru"}}Выберите продукт, который есть дома. На странице каждого продукта можно сравнить блюда по времени, цене и составу.{{else}}{{t .L "cook.hub.lead" .Total}}{{end}}</p>
 {{template "discovery" .}}
 {{if eq .L "ru"}}
+<div class="kitchen-links"><a href="/products">Справочник продуктов и калькулятор калорий →</a></div>
 <div class="product-search" data-find-product hidden>
  <label for="product-name">Найти продукт</label>
  <input id="product-name" type="search" class="form-control" placeholder="Например, груши или творог" autocomplete="off">

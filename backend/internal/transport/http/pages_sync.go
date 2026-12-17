@@ -110,9 +110,10 @@ func (s *Server) pageList() []service.Page {
 	}
 	localized("/collections", i18n.RU, []any{s.selectionIndex(), discoveryLinks})
 	localized("/recipes", i18n.RU, []any{discoveryLinks, kitchenRoot, kitchenChat})
+	productSync(cat, hashes, localized)
 	for _, entry := range kitchenPages() {
 		if entry.Kind == "index" {
-			localized(entry.path(), i18n.RU, []any{entry, kitchenGroups(entry)})
+			localized(entry.path(), i18n.RU, []any{entry, kitchenGroups(entry), "/products"})
 		} else if entry.Slug != "" {
 			ev := kitchenEvidence(cat, entry)
 			var linked []string
@@ -120,6 +121,9 @@ func (s *Server) pageList() []service.Page {
 				linked = append(linked, hashes[ex.ID])
 			}
 			data := []any{entry, entry.Photo(), entry.Note(), entry.Source(), ev, linked}
+			if links := productLinks(cat, entry.Ingredient); len(links) > 0 {
+				data = append(data, links)
+			}
 			if calc, ok := kitchenMath[entry.Slug]; ok {
 				data = append(data, calc)
 			}
@@ -159,8 +163,14 @@ func (s *Server) pageList() []service.Page {
 			ingredients = append(ingredients, topic, len(recipes), s.topicCover(topic, recipes))
 			if l == i18n.RU {
 				version = append(version, ingredientGuideIntro[topic.Slug], s.selectionsForTopic(topic.Slug))
+				if links := productLinks(cat, topic.IDs...); len(links) > 0 {
+					version = append(version, links)
+				}
 			}
 			localized("/recipes/from/"+topic.Slug, l, version)
+		}
+		if l == i18n.RU {
+			ingredients = append(ingredients, "/products")
 		}
 		localized("/recipes/from", l, ingredients)
 	}
