@@ -13,6 +13,7 @@ import path from "node:path";
 
 const dist = path.resolve("dist");
 const seo = JSON.parse(fs.readFileSync(path.resolve("home-seo.json"), "utf8"));
+const services = JSON.parse(fs.readFileSync(path.resolve("src/components/home-services.json"), "utf8"));
 const holidayLinks = JSON.parse(fs.readFileSync(path.resolve("src/components/holiday-links.json"), "utf8"));
 const src = fs.readFileSync(path.join(dist, "index.html"), "utf8");
 const base = "https://racion.app";
@@ -45,7 +46,7 @@ function toolInfo(lang, id) {
   return { href, title, description };
 }
 
-const SHELL_KEYS = ["brand", "brand.home", "nav.recipes", "quiz.promise", "quiz.sample", "dishes.one", "dishes.many", "items.many", "quiz.trust", "taste.title", "taste.hook", "fit.name", "fit.hook", "quiz.q1", "quiz.q1.hint", "quiz.q1.hint.RU", "quiz.country",
+const SHELL_KEYS = ["brand", "brand.home", "nav.recipes", "nav.services", "quiz.promise", "quiz.sample", "dishes.one", "dishes.many", "items.many", "quiz.trust", "taste.title", "taste.hook", "fit.name", "fit.hook", "quiz.q1", "quiz.q1.hint", "quiz.q1.hint.RU", "quiz.country",
   "features.title", "features.home", "features.all", ...FEATURES.map((n) => `features.${n}.t`)];
 const shellFile = path.resolve("home-shell.json");
 const localesDir = path.resolve("../backend/locales");
@@ -109,15 +110,16 @@ const RECEIPT = '<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" 
 function shell(lang) {
   const t = texts[lang];
   const p = lang === "ru" ? "" : `/${lang}`;
-  const discovery = (route, label, path) => `<a href="${p}/${route}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg>${esc(label)}</a>`;
-  const links = [
-    discovery("taste", t["taste.title"], "M12 21 3 12a6 6 0 0 1 9-8 6 6 0 0 1 9 8Z"),
-    discovery("fitness", t["fit.name"], "m6 4 14 14m-18-9 7-7m6 20 7-7M4 13l9-9m-2 16 9-9"),
-    ...(lang === "ru" ? [
-      discovery("assistant", "Спросить ИИ", "M11 3 8 10 2 13l6 2 3 7 3-7 6-2-6-3zM19 2v6m-3-3h6"),
-      discovery("kitchen", "Энциклопедия", "M12 7Q8 4 2 5v14q6-1 10 2 4-3 10-2V5q-6-1-10 2v14"),
-    ] : []),
-  ].join("");
+  const paths = {
+    taste: "M12 21 3 12a6 6 0 0 1 9-8 6 6 0 0 1 9 8Z",
+    fitness: "m6 4 14 14m-18-9 7-7m6 20 7-7M4 13l9-9m-2 16 9-9",
+    assistant: "M11 3 8 10 2 13l6 2 3 7 3-7 6-2-6-3zM19 2v6m-3-3h6",
+    kitchen: "M12 7Q8 4 2 5v14q6-1 10 2 4-3 10-2V5q-6-1-10 2v14",
+  };
+  const navTitle = lang === "ru" ? "Сервисы Рациона" : t["nav.services"];
+  const links = services.filter(s => s.title || lang === "ru").map(({ route, title, ruTitle, hint, ruHint }) =>
+    `<a href="${p}/${route}" data-service="${route}"><span class="service-icon"><svg width="23" height="23" viewBox="0 0 24 24" fill="${route === "taste" ? "currentColor" : "none"}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[route]}"/></svg></span><b>${esc(title ? t[title] : ruTitle)}</b><small>${esc(lang === "ru" ? ruHint : t[hint])}</small><span class="service-arrow">${CHEVRON}</span></a>`).join("");
+  const menu = `<a href="#services" class="service-button"><svg width="17" height="17" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>${esc(t["nav.services"])}</a>`;
   const hint = t.country === "RU" ? t["quiz.q1.hint.RU"] : t["quiz.q1.hint"];
   const progress = Array.from({ length: 7 }, (_, i) => (i === 0 ? '<span class="is-current"></span>' : "<span></span>")).join("");
   const tiles = Array.from({ length: 9 }, () => '<div class="skeleton" style="min-height:88px"></div>').join("");
@@ -125,13 +127,13 @@ function shell(lang) {
   const dishes = t.plural === "east-slavic" ? t["dishes.one"] : t["dishes.many"]; // 21 по pluralKey: «21 блюдо», «21 dishes»
   const sample = `<p class="quiz__sample" aria-hidden="true" style="visibility:hidden"><span class="quiz__example">${esc(t["quiz.sample"].replace("{store}", "Пятёрочка"))}</span> <span class="quiz__fact"><span class="num">21</span> ${esc(dishes)}</span> · <span class="quiz__fact num">≈ 6 888 ₽</span> · <span class="quiz__fact"><span class="num">65</span> ${esc(t["items.many"])}</span></p>`;
   return `<div class="shell" id="homeshell">
-        <header class="topbar"><a href="${p || "/"}" class="topbar__brand" aria-label="${esc(t["brand.home"])}">${RECEIPT}${esc(t.brand)}</a><div class="topbar__right pages-nav"><a href="${p}/recipes" class="pages-nav__link">${esc(t["nav.recipes"])}</a><span class="theme-btn"></span><span class="theme-btn"></span><span class="theme-btn"></span></div></header>
+        <header class="topbar topbar--services"><a href="${p || "/"}" class="topbar__brand" aria-label="${esc(t["brand.home"])}">${RECEIPT}${esc(t.brand)}</a><div class="topbar__right pages-nav">${menu}<a href="${p}/recipes" class="pages-nav__link">${esc(t["nav.recipes"])}</a><span class="theme-btn"></span><span class="theme-btn"></span><span class="theme-btn"></span></div></header>
         <main class="quiz"><div class="quiz__progress">${progress}</div><section class="quiz__step"><div class="quiz__promise">
           <div class="quiz__headline"><h1 class="quiz__lead" elementtiming="homeshell">${esc(t["quiz.promise"])}</h1><span class="quiz__help" aria-hidden="true"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4m0-4h.01"/></svg></span></div>
           <p class="quiz__trust">${esc(t["quiz.trust"])}</p>${sample}</div>
           <h2 class="quiz__title">${esc(t["quiz.q1"])}</h2><div class="quiz__group quiz__group--tight"><span class="quiz__label">${esc(t["quiz.country"])}</span><div class="skeleton" style="min-height:48px"></div></div><div class="tiles">${tiles}</div><p class="quiz__hint">${esc(hint)}</p></section></main>
         <div class="actionbar actionbar--flow"><div class="skeleton" style="min-height:48px"></div></div>
-        <nav class="quiz-discover" aria-label="${esc(t["features.title"])}">${links}</nav>
+        <nav id="services" class="quiz-discover" aria-label="${esc(navTitle)}"><h2>${esc(navTitle)}</h2><div class="quiz-discover__links">${links}</div></nav>
         ${features(lang)}
       </div>
       <script>${GUARD}</script>`;

@@ -28,18 +28,19 @@ function ThemeButton() {
   );
 }
 
-export function TopBar({ right }: { right?: ReactNode }) {
+export function TopBar({ right, services }: { right?: ReactNode; services?: ReactNode }) {
   const { user } = useAuth();
   const { t, lang } = useT();
   const prefix = lang === "ru" ? "" : `/${lang}`;
   return (
-    <header className={"topbar" + (right ? " topbar--busy" : "")}>
+    <header className={"topbar" + (right ? " topbar--busy" : "") + (services ? " topbar--services" : "")}>
       <Link to="/" className="topbar__brand" aria-label={t("brand.home")}>
         <ReceiptText size={22} strokeWidth={2.2} aria-hidden />
         {t("brand")}
       </Link>
       <div className="topbar__right pages-nav">
         {right}
+        {services}
         <a href={`${prefix}/recipes`} className="pages-nav__link">
           {t("nav.recipes")}
         </a>
