@@ -1,5 +1,14 @@
 [
  {
+  "version": "1.67",
+  "date": "2026-12-17",
+  "title": {"ru": "Что и когда добавлять в 34 блюдах", "en": "Clearer steps for 34 recipes"},
+  "items": {
+   "ru": ["Уточнили, на каком масле жарить и что оставить для соуса, начинки или гарнира. В грибных оладьях теперь есть время жарки, а в пасте с креветками количество масла совпадает со списком продуктов.", "Добавили подсказки к отдельным шагам. Например, как отмерить яйцо для теста, сохранить складки у гёдза и проверить густоту глазури. Обновили семь иллюстраций.", "В 123 коротких рецептах объяснили тонкости готовки. Например, как запечь пирог с зефиром и ягодами и проверить, пропёкся ли он в середине."],
+   "en": ["We clarified which oil or butter to use at each step. Mushroom fritters now include frying times, and garlic shrimp pasta uses the amount of oil listed in the ingredients.", "New tips explain how to measure beaten egg, keep gyoza pleats intact and check the consistency of a glaze. Seven recipes have new illustrations.", "We added cooking tips to 123 short recipes in Russian, including how to test the center of a cake filled with berries and marshmallows."]
+  }
+ },
+ {
   "version": "1.66",
   "date": "2026-12-17",
   "title": {"ru": "Точные порции и подсказки для 12 блюд", "en": "Precise portions and tips for 12 recipes"},
