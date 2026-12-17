@@ -1,5 +1,14 @@
 [
  {
+  "version": "1.57",
+  "date": "2026-12-17",
+  "title": {"ru": "Справочник продуктов", "en": "Ingredient guide"},
+  "items": {
+   "ru": ["Найдите продукт и укажите количество в граммах, миллилитрах или штуках. Калькулятор покажет калории, белки, жиры, углеводы и примерную стоимость порции. Отдельно видно, сколько придётся заплатить за целые упаковки.", "В 60 подробных статьях собраны советы по выбору, хранению и приготовлению продуктов. В карточках можно подобрать замену и перейти к рецептам."],
+   "en": ["The new Russian-language ingredient guide estimates calories, protein, fat, carbs and cost for any quantity. You can compare the cost of a portion with the price of whole packs.", "Explore 60 in-depth guides to choosing, storing and cooking ingredients, with recipe ideas and substitutions."]
+  }
+ },
+ {
   "version": "1.56",
   "date": "2026-12-16",
   "title": {"ru": "500 статей и 8 новых кухонных калькуляторов", "en": "500 articles and 8 new kitchen calculators"},

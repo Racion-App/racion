@@ -87,6 +87,18 @@ func (s *Server) sitemapLang(w http.ResponseWriter, r *http.Request) {
 		url("/collection/"+col.Slug, "weekly", "0.7")
 	}
 	if l == i18n.RU {
+		fmt.Fprintf(&b, "<url><loc>%s/products</loc>", base)
+		lastmod("/products")
+		b.WriteString("</url>\n")
+		for _, i := range productDirectory(s.catalog) {
+			if _, ok := productNotes[i.ID]; !ok {
+				continue
+			}
+			path := productPath(i.ID)
+			fmt.Fprintf(&b, "<url><loc>%s%s</loc>", base, path)
+			lastmod(path)
+			b.WriteString("</url>\n")
+		}
 		for _, entry := range kitchenPages() {
 			fmt.Fprintf(&b, "<url><loc>%s%s</loc>", base, entry.path())
 			lastmod(entry.path())

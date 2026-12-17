@@ -189,6 +189,7 @@ func (s *Server) kitchenPage(w http.ResponseWriter, r *http.Request) {
 		"Base": pageBase{User: currentUser(r) != nil, Title: e.Title + " · Рацион", Description: e.Intro, Canonical: canonical, OGImage: cover, OGWide: len(cards) == 0, OGType: "website", NoTracking: chat, JSONLD: template.JS(raw)},
 		"L":    pl.L, "P": pl.P, "Country": pl.Country, "Entry": e, "Groups": groups, "Count": len(kitchenArticles), "Cards": cards, "Measures": e.measures(), "LessonCalc": kitchenMath[e.Slug], "Examples": examples, "Jars": selection.Jars, "Notes": e.Note(), "Related": selection.Related, "Source": e.Source(), "IngredientName": s.catalog.Ingredients[e.Ingredient].Name,
 	}
+	data["Products"] = productLinks(s.catalog, e.Ingredient)
 	name := "kitchen.html"
 	if chat {
 		name = "kitchen_chat.html"

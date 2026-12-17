@@ -1,0 +1,85 @@
+{{template "head" .}}
+<nav class="crumbs" aria-label="Путь к разделу"><a href="/kitchen">Энциклопедия</a><span>›</span>{{if .Product}}<a href="/products">Продукты</a><span>›</span><span>{{.Tile.Name}}</span>{{else}}<span>Продукты</span>{{end}}</nav>
+<div class="foods" data-products>
+{{if not .Product}}
+ <header class="foods-hero">
+  <div><p class="foods-caption">Кулинарная энциклопедия</p>
+   <h1>Справочник продуктов</h1>
+   <p>Посчитайте калории и стоимость своей порции. Узнайте, что приготовить и чем заменить ингредиент.</p>
+   <div class="foods-search" hidden><label><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="20" height="20" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><input class="ym-disable-keys" type="search" placeholder="Например, творог" aria-label="Найти продукт"></label></div>
+  </div>
+  <div class="foods-spread" aria-hidden="true"><img src="/images/ingredients/broccoli.webp" alt=""><img src="/images/ingredients/eggplant.webp" alt=""><img src="/images/ingredients/tomato.webp" alt=""><img src="/images/ingredients/garlic.webp" alt=""></div>
+ </header>
+ <nav class="foods-filter" aria-label="Фильтр продуктов" hidden>
+  <button type="button" aria-pressed="true" data-section="">Все {{.Total}}</button>
+  <button type="button" aria-pressed="false" data-section="articles">С советами · {{.Detailed}}</button>
+  <details><summary>Категории</summary><div>{{range .Groups}}<button type="button" data-section="{{.ID}}" aria-pressed="false">{{.Name}} <span>{{len .Tiles}}</span></button>{{end}}</div></details>
+ </nav>
+ <div class="foods-count" role="status" hidden></div>
+ <button type="button" class="btn btn-soft" data-reset-food hidden>Показать все продукты</button>
+ {{range .Groups}}<section class="foods-group" data-food-group="{{.ID}}" id="{{.ID}}">
+  <div class="foods-group-top"><h2 tabindex="-1">{{.Name}}</h2><button type="button" data-expand-food hidden>Все {{len .Tiles}} →</button></div>
+  <div class="foods-grid">{{range .Tiles}}
+   <a class="foods-tile" href="{{.Href}}" data-food="{{.Name}}" {{if .Detailed}}data-full{{end}}>
+    {{if .Image}}<img loading="lazy" decoding="async" src="{{.Image}}" width="84" height="84" alt="">{{end}}
+    <span><b>{{.Name}}</b><small>{{.Kcal}} ккал · {{.Basis}}</small></span>
+   </a>
+  {{end}}</div>
+ </section>{{end}}
+{{else}}
+ {{$p := .Product}}{{$food := $p.Food}}{{$tile := .Tile}}
+ <div class="food-card">
+  <div class="food-about">
+   <header class="food-heading">
+    <div>{{if $tile.Detailed}}<p class="foods-caption">Как выбрать</p>{{end}}<h1>{{$tile.Name}}</h1>
+     {{if $tile.Detailed}}<p>{{$p.Note.Pick}}</p>{{end}}
+    </div>
+    {{if $tile.Image}}<img src="{{$tile.Image}}" fetchpriority="high" alt="">{{end}}
+   </header>
+   {{if $tile.Detailed}}
+   <section class="food-tips"><h2>Когда покупать</h2><p>{{$p.Note.Season}}.</p>
+   <h2>Как готовить</h2><p>{{$p.Note.Use}}</p>
+   <h2>Как хранить</h2><p>{{$p.Note.Keep}}</p>
+   <small>Учитывайте срок и условия на упаковке. {{if or (eq $food.Category "vegetables") (eq $food.Category "fruits")}}Сезон местного урожая зависит от региона.{{end}}</small>
+   <a class="food-source" href="{{.Source.Href}}" target="_blank" rel="noopener">{{.Source.Label}} ↗</a>
+   {{if or (eq $food.Category "meat") (eq $food.Category "fish") (eq $food.ID "eggs")}}<a class="food-source" href="https://www.foodsafety.gov/food-safety-charts/cold-food-storage-charts" target="_blank" rel="noopener">Сроки хранения · FoodSafety.gov ↗</a>{{end}}
+   </section>
+   {{end}}
+  </div>
+  <aside class="food-cost">
+   <section class="food-block food-calc" data-food-calc data-base="{{.Amount}}" data-energy="{{$food.Kcal}}" data-protein="{{$food.Protein}}" data-fat="{{$food.Fat}}" data-carbs="{{$food.Carb}}" data-pack="{{$food.Pack}}" data-price="{{.Price}}" data-currency="{{.Country.Symbol}}" data-unit="{{.Unit}}">
+    <h2>Калории и БЖУ</h2>
+    <div class="food-input" hidden>
+     <label>Количество, {{.Unit}}<input class="ym-disable-keys" type="text" inputmode="decimal" maxlength="10" autocomplete="off" value="{{.Amount}}"></label>
+     <div>{{if and $tile.Detailed (ne $p.Note.Portion .Amount)}}<button type="button" data-amount="{{$p.Note.Portion}}">{{.Portion}} {{.Unit}}</button>{{end}}<button type="button" data-amount="{{.Amount}}">{{$tile.Basis}}</button>{{if ne $food.Pack .Amount}}<button type="button" data-amount="{{$food.Pack}}">{{.Pack}}</button>{{end}}</div>
+    </div>
+    <div class="food-res ym-hide-content" aria-live="polite" aria-atomic="true">
+     <p class="food-err" hidden>Введите количество от 0,01 до 100 000.</p>
+     <div class="food-valid">
+      <div class="food-energy"><b><span data-val>{{index .Values 0}}</span> ккал</b><span>на <span data-size>{{$tile.Basis}}</span></span></div>
+      <dl>{{range $i,$label := .Values}}{{if $i}}<div><dt>{{if eq $i 1}}Белки{{else if eq $i 2}}Жиры{{else}}Углеводы{{end}}</dt><dd><span data-val>{{$label}}</span> г</dd></div>{{end}}{{end}}</dl>
+      <div class="food-money"><span>Стоимость порции</span><b data-spend>≈ {{.AmountPrice}}</b></div>
+      <div class="food-buy" hidden></div>
+     </div>
+    </div>
+    <small>За {{.Pack}} ≈ {{.PackPrice}}. {{.Reference}}. В магазине цена может отличаться.</small>
+    <small>КБЖУ указаны по базе «Рациона». {{if eq $food.Unit "pcs"}}Вес одной штуки может отличаться.{{else if eq $food.Category "grains"}}Для круп и макарон указывайте сухой вес.{{else}}Учитывайте съедобную часть продукта.{{end}}</small>
+   </section>
+  </aside>
+ </div>
+ {{if or $tile.Detailed $p.Swaps}}
+ <section class="food-replace">
+  <h2>Чем заменить</h2>
+  {{if $p.Note.Swap}}<p>{{$p.Note.Swap}}</p>{{end}}
+  {{if $p.Swaps}}<div class="food-swap-list">{{range $p.Swaps}}
+   <a class="food-block" href="{{.Href}}"><b>{{.Name}} →</b><span class="ym-hide-content" data-ratio="{{.Ratio}}" data-unit="{{.Unit}}">{{.Amount}} вместо {{$tile.Basis}}</span><p>{{.Text}}</p></a>
+  {{end}}</div><small>Количество зависит от блюда. Перед заменой проверьте состав и аллергены на упаковке.</small>{{end}}
+ </section>{{end}}
+ {{with .Cards}}<section class="rpage__section"><h2>Что приготовить</h2>
+  <div class="rgrid">{{range .}}{{template "card" .}}{{end}}</div></section>{{end}}
+ {{with $p.Guides}}<section class="food-guides"><h2>Кулинарные советы</h2><div>{{range .}}<a href="{{.Href}}">{{.Label}} →</a>{{end}}</div></section>{{end}}
+ <div class="kitchen-links"><a href="/products">Все продукты →</a><a href="/kitchen">Кулинарная энциклопедия →</a></div>
+{{end}}
+</div>
+<script src="/products.js?v=157" defer></script>
+{{template "foot" .}}

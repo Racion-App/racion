@@ -226,6 +226,13 @@
     });
   }
 })();
+// Только факт перехода к рецепту. Строка поиска и введённые количества не передаются.
+document.addEventListener("click", function(event) {
+  var link=event.target.closest('a[href^="/recipe/"]');
+  if (!link || event.defaultPrevented || !window.ym || document.cookie.indexOf("racion_analytics=0")>=0) return;
+  if (link.closest("[data-products]")) window.ym(112818312,"reachGoal","product_recipe");
+  else if (link.closest(".cookbook")) window.ym(112818312,"reachGoal","kitchen_recipe");
+});
 // Та же цель, что в SocialChannels.tsx. Переход на площадку не означает подписку.
 document.querySelectorAll(".social-channels [data-channel]").forEach(function(link){
   link.addEventListener("click", function(){
