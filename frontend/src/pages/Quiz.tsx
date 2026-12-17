@@ -12,6 +12,9 @@ import { Select } from "../components/Select";
 import { StoreMark, WITH_LOGO } from "../components/StoreMark";
 import { EquipmentIcon } from "../components/EquipmentIcon";
 import { EnergyCalculator } from "../components/EnergyCalculator";
+import { DinnerPreferences } from "../components/DinnerPreferences";
+import { dinnerText } from "../i18n/dinner";
+import { cleanDinnerPrefs, dinnerConflict, familyDinnerPrefs, removeDinnerGuest } from "../lib/dinner";
 import { ReceiptLoader } from "../components/ReceiptLoader";
 import { Welcome } from "../components/Welcome";
 import { api } from "../lib/api";
@@ -193,7 +196,7 @@ export function Quiz() {
     if (!init.wants) init.wants = [];
     if (!init.have) init.have = [];
     init.kcalTarget = personalTarget(init.members, init.kcalTarget);
-    return init;
+    return cleanDinnerPrefs(init);
   });
   const limitsCount = p.allergens.length + p.excludeTags.length + p.exclude.length;
   // Пришли с выбранным возрастом (?kid= со страницы «Меню ребёнка в N лет» или из детской подборки): на шаге
@@ -323,7 +326,11 @@ export function Quiz() {
         const kids = grownKids(f.kids);
         const requested = prev.kids.find((k) => k.ageMonths === kidParam);
         if (requested && !kids.some((k) => k.ageMonths === kidParam)) kids.push(requested);
-        return { ...prev, members, adults: members.length, goal: members[0]?.goal ?? prev.goal, kids, kcalTarget: personalTarget(members, prev.kcalTarget) };
+        return cleanDinnerPrefs({
+          ...prev, members, adults: members.length, goal: members[0]?.goal ?? prev.goal, kids,
+          kcalTarget: personalTarget(members, prev.kcalTarget),
+          dinnerPrefs: familyDinnerPrefs(prev, members, kids),
+        });
       });
       setFromFamily(true);
     }).catch(() => undefined);
@@ -397,7 +404,7 @@ export function Quiz() {
       if (requested && !values.kids.some((k) => k.ageMonths === kidParam)) values.kids = [...values.kids, requested];
       if (budgetEntry) Object.assign(values, { country: prev.country, store: prev.store, region: prev.region, collection: "", adults: prev.adults, members: budgetMembers(values.members, prev.adults), budgetMode: prev.budgetMode, budgetValue: prev.budgetValue });
       values.kcalTarget = personalTarget(values.members, values.kcalTarget);
-      return values;
+      return cleanDinnerPrefs({ ...values, dinnerPrefs: d.dinnerPrefs, buyPantry: d.buyPantry });
     });
     try {
       localStorage.setItem(PREFILL_KEY, user.id);
@@ -423,7 +430,10 @@ export function Quiz() {
   useEffect(() => {
     if (step === 3 && skipGoal) setSp({ s: "4" }, { replace: true });
   }, [step, skipGoal, setSp]);
-  const set = (patch: Partial<Params>) => setP((prev) => ({ ...prev, ...patch }));
+  const set = (patch: Partial<Params>) => {
+    setSubmitError(null);
+    setP((prev) => cleanDinnerPrefs({ ...prev, ...patch }));
+  };
 
   const country = useMemo(() => meta?.countries.find((c) => c.code === p.country), [meta, p.country]);
   const stores = useMemo(() => storesForRegion(meta?.stores ?? [], p.country, p.region), [meta, p.country, p.region]);
@@ -441,7 +451,10 @@ export function Quiz() {
     }
   }, [meta, stores, p.store]);
   // Семья: список едоков; adults и goal хранятся для совместимости и выводятся из списка.
-  const setMembers = (members: Member[]) => set({ members, adults: members.length, goal: members[0]?.goal ?? p.goal, kcalTarget: personalTarget(members, p.kcalTarget) });
+  const setMembers = (members: Member[], removed?: number) => set({
+    members, adults: members.length, goal: members[0]?.goal ?? p.goal, kcalTarget: personalTarget(members, p.kcalTarget),
+    ...(removed !== undefined && { dinnerPrefs: removeDinnerGuest(p, "adult", removed) }),
+  });
   const updateMember = (i: number, patch: Partial<Member>) => {
     const members = p.members.map((m, j) => (j === i ? { ...m, ...patch } : m));
     if (patch.mom !== undefined && patch.mom !== p.members[i].mom && members.length === 1) {
@@ -486,6 +499,8 @@ export function Quiz() {
   };
 
   const missingMeal = p.members.some(m => m.slots.length && !m.slots.some(s => p.slots.includes(s)));
+  const conflictingDinners = dinnerConflict(p.dinnerPrefs);
+  const dinner = dinnerText(lang);
   const canNext = useMemo(() => {
     switch (step) {
       case 1:
@@ -495,17 +510,18 @@ export function Quiz() {
       case 3:
         return p.members.every((m) => m.goal !== "") && (!p.kcalTarget || (p.kcalTarget >= 1000 && p.kcalTarget <= 6000 && Number.isInteger(p.kcalTarget)));
       case 6:
-        return p.equipment.length > 0 && p.slots.length > 0 && !missingMeal;
+        return p.equipment.length > 0 && p.slots.length > 0 && !missingMeal && !conflictingDinners;
       case 7:
-        return p.budgetValue > 0;
+        return p.budgetValue > 0 && !conflictingDinners;
       default:
         return true;
     }
-  }, [step, p, stores, missingMeal]);
+  }, [step, p, stores, missingMeal, conflictingDinners]);
 
   // startDate — для «Собрать следующую неделю»: неделя сразу после последней, а не та же самая
   const submit = async (startDate?: string) => {
     if (busy) return;
+    if (conflictingDinners) { go(6); return; }
     setBusy(true);
     setSubmitError(null);
     if (startDate) {
@@ -730,7 +746,7 @@ export function Quiz() {
                       <input className="form-control" value={m.name} maxLength={40} placeholder={t("quiz.member.name", { n: i + 1 })} onChange={(e) => updateMember(i, { name: e.target.value })} aria-label={t("quiz.member.name.aria", { n: i + 1 })} />
                     </label>
                     {(p.members.length > 1 || p.kids.length > 0) && (
-                      <button type="button" className="kid__remove" onClick={() => setMembers(p.members.filter((_, j) => j !== i))} aria-label={t("quiz.member.remove")}>
+                      <button type="button" className="kid__remove" onClick={() => setMembers(p.members.filter((_, j) => j !== i), i)} aria-label={t("quiz.member.remove")}>
                         <Trash2 size={16} aria-hidden />
                       </button>
                     )}
@@ -776,7 +792,7 @@ export function Quiz() {
                     <span className="kid__title">
                       <Baby size={18} aria-hidden /> {t("quiz.child")} {p.kids.length > 1 ? i + 1 : ""}
                     </span>
-                    <button type="button" className="kid__remove" onClick={() => set({ kids: p.kids.filter((_, j) => j !== i) })} aria-label={t("quiz.child.remove")}>
+                    <button type="button" className="kid__remove" onClick={() => set({ kids: p.kids.filter((_, j) => j !== i), dinnerPrefs: removeDinnerGuest(p, "child", i) })} aria-label={t("quiz.child.remove")}>
                       <Trash2 size={16} aria-hidden />
                     </button>
                   </div>
@@ -999,6 +1015,7 @@ export function Quiz() {
               )}
             </div>
             <div className="quiz__group quiz__group--sep">
+              <Switch label={dinner.pantry} sub={dinner.pantryHint} checked={!!p.buyPantry} onChange={(buyPantry) => set({ buyPantry })} />
               <label className="quiz__label" htmlFor="have-search">
                 {t("quiz.have")} <small>{t("quiz.optional")}</small>
               </label>
@@ -1067,6 +1084,7 @@ export function Quiz() {
               )}
             </div>
             )}
+            <DinnerPreferences params={p} onChange={(dinnerPrefs) => set({ dinnerPrefs })} />
             {skipGoal ? (
               <div className="quiz__group quiz__fresh">
                 <p className="quiz__label">{t("quiz.prep")}</p>
@@ -1151,6 +1169,7 @@ export function Quiz() {
               )}
               <Select id="start" aria-label={t("quiz.week")} value={p.startDate ?? ""} onChange={(v) => set({ startDate: v || undefined })} options={nextMondays(4, lang, t("quiz.week.this"), t("quiz.week.next")).map((m, i) => ({ value: i === 0 ? "" : m.iso, label: m.label }))} />
             </div>
+            {conflictingDinners && <p className="error-inline" role="alert">{dinner.conflict}</p>}
             {submitError && (
               <p className="error-inline" role="alert">
                 <AlertCircle size={18} aria-hidden /> {submitError}

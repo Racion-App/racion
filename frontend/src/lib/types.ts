@@ -69,7 +69,7 @@ export type Child = {
   id?: string; // постоянный номер ребёнка: по нему отметка дневника из плана находит ребёнка в аккаунте
   diary?: DiaryEntry[]; // дневник прикорма: что и когда ввели, на что была реакция; свежие сверху
   sex?: string; // m | f — с 11 лет нормы мальчиков и девочек разные
-  away?: string; // по будням: "" дома, kindergarten — в саду, school — в школе
+  away?: string; // "" | kindergarten | school (обед) | schoolBreakfast | schoolBoth
   introduced?: string[]; // прикорм: продукты, которые малыш уже ест
 };
 
@@ -89,6 +89,12 @@ export type Weaning = {
 };
 export type WeaningFood = { id: string; group: string; from: number; name: string; img?: string };
 
+export type DinnerPref = {
+  for: string; // adult:0, child:0 — индекс в своём списке, включая тех, кто не ужинает дома
+  style: "home" | "europe" | "asia" | "georgia" | "fast_food";
+  frequency: "once" | "twice" | "often" | "only";
+};
+
 export type Params = {
   newYear?: { style: string; january: number[]; alcohol?: boolean; tableWine?: boolean; cocktail?: string; glasses?: number };
   lang?: string;
@@ -103,6 +109,8 @@ export type Params = {
   budgetMode: "perPersonDay" | "week";
   budgetValue: number;
   compact?: boolean; // «меньше разных продуктов»
+  dinnerPrefs?: DinnerPref[];
+  buyPantry?: boolean; // докупить и базовые продукты, кроме отмеченных в have
   allergens: string[];
   exclude: string[];
   excludeTags: string[];
@@ -123,6 +131,7 @@ export type MemberView = { name: string; goal: string; goalLabel: string; kcal: 
 export const APPETITES = ["small", "normal", "big"] as const;
 
 export type Dish = {
+  dinnerStyles?: string[];
   picked?: boolean;
   drinkMl?: number;
   kidNote?: string; // как подать малышу, который ест с общего стола: «виноград — на четвертинки»

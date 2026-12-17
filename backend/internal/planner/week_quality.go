@@ -69,7 +69,7 @@ func asLeftover(dish Dish, lang i18n.Lang) Dish {
 // Сколько добавит к чеку именно это блюдо. Как в finish, сначала
 // списываем домашний запас, затем округляем развес или целые упаковки.
 func addedCost(pr pricer, ing Ingredient, before, add float64, have []string) float64 {
-	if ing.Pantry || ing.Pack <= 0 || add <= 0 {
+	if pr.atHome(ing) || ing.Pack <= 0 || add <= 0 {
 		return 0
 	}
 	if slices.Contains(have, ing.ID) {
@@ -88,19 +88,59 @@ func addedCost(pr pricer, ing Ingredient, before, add float64, have []string) fl
 	return cost(before+add) - cost(before)
 }
 
-// Плавно добавляем до трети базовой порции вместо попытки закрыть
-// большой дефицит одним перекусом. Только для взрослых и для блюд,
-// где можно отмерить все ингредиенты (никаких 1,15 яйца).
-func (c *Catalog) portionScale(r Recipe, kcal, want float64) float64 {
-	if kcal <= 0 || want < kcal*1.08 || r.Slot == "snack" || NeedsSide(r) || r.Own {
+const normalPortionLimit = 1.35
+
+// Только явная цель выше старшего пресета расширяет диапазон порций.
+// Доли детей заданы отдельно и не должны расти вместе с целью взрослого.
+func weeklyPortionLimit(p Params) float64 {
+	if len(p.Kids) > 0 {
 		return 1
 	}
+	extra := max(0, p.KcalTarget-GoalKcal["gain"])
+	return min(3.5, normalPortionLimit+math.Ceil(extra/50)/20)
+}
+
+func (c *Catalog) portionScale(r Recipe, kcal, want, limit, portions float64) float64 {
+	large := limit > normalPortionLimit
+	if kcal <= 0 || want < kcal*1.08 || (r.Slot == "snack" && !large) || NeedsSide(r) || r.Own {
+		return 1
+	}
+	var pieces []float64
+	var weight float64
 	for _, ri := range r.Ingredients {
 		if c.Ingredients[ri.IngredientID].Unit == "pcs" {
-			return 1
+			if !large {
+				return 1
+			}
+			// Не превращаем омлет из двух яиц в омлет из семи на одного.
+			if ri.IngredientID == "eggs" && ri.Amount > 0 {
+				limit = min(limit, 4/ri.Amount)
+			}
+			pieces = append(pieces, ri.Amount*portions)
+		} else {
+			weight += ri.Amount
 		}
 	}
-	return math.Min(1.35, math.Round(want/kcal*20)/20)
+	// Для больших целей предпочитаем более плотные блюда. Не раздуваем
+	// суп до нескольких литров. Объём считаем до готовки, г и мл вместе.
+	if large && weight > 0 {
+		limit = min(limit, math.Floor(900/weight*20)/20)
+	}
+	ratio := want / kcal
+	if len(pieces) == 0 {
+		return max(1, min(limit, math.Round(ratio*20)/20))
+	}
+	// Увеличиваем рецепт с яйцами только до целого числа штук на всех.
+	best := 1.0
+	for step := 21; float64(step)/20 <= limit; step++ {
+		scale := float64(step) / 20
+		if math.Abs(scale-ratio) < math.Abs(best-ratio) && !slices.ContainsFunc(pieces, func(n float64) bool {
+			return math.Abs(n*scale-math.Round(n*scale)) > 1e-8
+		}) {
+			best = scale
+		}
+	}
+	return best
 }
 
 func (c *Catalog) weeklyDish(s scored, slot string, portions float64, pr pricer) Dish {
@@ -118,7 +158,39 @@ func (c *Catalog) weeklyDish(s scored, slot string, portions float64, pr pricer)
 // В каталоге есть разные рецепты одного блюда. Первым ингредиентом
 // блинов бывает и молоко, и мука, поэтому одного mainIngredient мало.
 func mealFamily(r Recipe) string {
-	for _, word := range strings.FieldsFunc(strings.ToLower(r.Title), func(ch rune) bool { return ch == ' ' || ch == '-' || ch == ',' }) {
+	return recipeFamily(r.Title, false)
+}
+
+func recipeFamily(title string, extended bool) string {
+	title = strings.ToLower(title)
+	if extended {
+		switch {
+		case strings.Contains(title, "хот-дог"), strings.Contains(title, "хот дог"):
+			return "хот-дог"
+		case strings.Contains(title, "рулет") && strings.Contains(title, "из лаваша"):
+			return "рулет из лаваша"
+		case strings.Contains(title, "блинный пирог"), strings.Contains(title, "блинная запеканка"):
+			return "блины"
+		case strings.Contains(title, "салат") && strings.Contains(title, "крабов"):
+			return "крабовый салат"
+		case strings.Contains(title, "тофу") && strings.Contains(title, "рисовой лапшой"):
+			return "тофу с рисовой лапшой"
+		}
+	}
+	for word := range strings.FieldsFuncSeq(title, func(ch rune) bool {
+		return ch == ' ' || ch == '-' || ch == ',' || (extended && (ch == '«' || ch == '»' || ch == '"' || ch == ':'))
+	}) {
+		if extended {
+			switch word {
+			case "пышки", "блин", "овсяноблин", "овсяноблины":
+				return "блины"
+			case "бургеры":
+				return "бургер"
+			case "мимоза", "хачапури", "хинкали", "лобио", "карри", "ризотто", "лазанья", "бургер", "паста",
+				"окрошка", "солянка", "рассольник", "винегрет", "чебуреки", "кесадилья", "наггетсы", "оливье", "круассан", "сэндвич", "шницель":
+				return word
+			}
+		}
 		switch word {
 		case "блины", "блинчики", "панкейки", "оладьи", "оладушки":
 			return "блины"
@@ -131,10 +203,16 @@ func mealFamily(r Recipe) string {
 	return ""
 }
 
-func noteMeal(mains map[int][]string, day int, r Recipe) {
+func noteMeal(mains map[int][]string, day int, r Recipe, leftover ...bool) {
 	mains[day] = append(mains[day], mainIngredient(r))
 	if family := mealFamily(r); family != "" {
 		mains[day] = append(mains[day], family)
+	}
+	// Доедание влияет на соседство продуктов, но второй готовкой не считается.
+	if len(leftover) == 0 || !leftover[0] {
+		if family := recipeFamily(r.Title, true); family != "" {
+			mains[day] = append(mains[day], "cook:"+family)
+		}
 	}
 }
 
@@ -166,7 +244,7 @@ func weeklySide(r Recipe) bool {
 		return false
 	}
 	title := strings.ToLower(r.Title)
-	for _, term := range []string{"тесто", "для пиццы", "подлива", "чили-масло", "паштет", "для блинов", "соус для", "к любому блюду", "под начинку", "релиш"} {
+	for _, term := range []string{"тесто", "для пиццы", "подлива", "чили-масло", "паштет", "для блинов", "соус для", "к любому блюду", "под начинку", "релиш", "закуска", "нарезка"} {
 		if strings.Contains(title, term) {
 			return false
 		}

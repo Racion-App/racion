@@ -211,14 +211,19 @@ func normalizeName(s string) string {
 // Россия: Росстат по региону × индекс сети, иначе ручная цена. Другие страны: живой источник
 // страны, иначе ручной ориентир в местной валюте, иначе рублёвая цена × курс-множитель.
 type pricer struct {
-	pb      *PriceBook
-	local   *LocalPrices
-	store   *StorePrices // цены из каталога самой сети; nil — у сети каталога нет
-	region  string
-	idx     float64
-	country Country
-	lang    i18n.Lang
+	buyPantry bool
+	pb        *PriceBook
+	local     *LocalPrices
+	store     *StorePrices // цены из каталога самой сети; nil — у сети каталога нет
+	region    string
+	idx       float64
+	country   Country
+	lang      i18n.Lang
 }
+
+// Признак в каталоге общий для всех. У семьи без запасов покупка специи
+// влияет и на цену порции, и на стоимость добавления упаковки в корзину.
+func (p pricer) atHome(ing Ingredient) bool { return ing.Pantry && !p.buyPantry }
 
 // round — деньги с точностью страны.
 func (p pricer) round(v float64) float64 { return p.country.RoundMoney(v) }

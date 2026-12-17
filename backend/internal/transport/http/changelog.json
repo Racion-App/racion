@@ -1,5 +1,14 @@
 [
  {
+  "version": "1.76",
+  "date": "2026-12-17",
+  "title": {"ru": "Любимые кухни и семейные ужины", "en": "Favourite cuisines and family dinners"},
+  "items": {
+   "ru": ["В разделе «Кухня на ужин» выбери для каждого, что ему нравится и как часто это готовить. Если за столом разные вкусы, будем чередовать ужины.", "Для школьника можно указать, какие приёмы пищи даёт школа по будням. На выходные вернём домашние порции.", "Если дома нет масла, соли и специй, включи «Купить и базовые продукты». Учтём целые упаковки при подборе меню.", "При подборе проверяем похожие блюда и сочетания с гарниром. Например, к капустным котлетам поищем гарнир без капусты.", "Если задашь высокую цель по калориям для взрослых, подберём порции побольше. Для полного дня в меню видны цель, среднее за день и разница. Количество продуктов в рецептах и покупках учитывает размер порций."],
+   "en": ["Choose a dinner preference and frequency for each person. When tastes differ, the weekly menu takes turns.", "Select school breakfast, lunch or both. Home portions are included at weekends.", "If you need to buy pantry staples, include them in your grocery budget. The planner accounts for whole packs.", "We check for similar dishes and sides that repeat the main ingredient, such as cabbage served with cabbage patties.", "Adult menus with higher calorie targets can now include larger servings. For full days, compare the daily average with your target and see the difference. Recipe quantities and groceries reflect the serving sizes."]
+  }
+ },
+ {
   "version": "1.75",
   "date": "2026-12-17",
   "title": {"ru": "Калории, порции и бюджет на неделю", "en": "Calories, servings and your weekly grocery budget"},
