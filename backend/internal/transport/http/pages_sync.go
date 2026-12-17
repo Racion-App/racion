@@ -134,7 +134,7 @@ func (s *Server) pageList() []service.Page {
 	}
 	for _, hub := range shelfHubs {
 		if tiles := s.shelfTiles(hub.Section); len(tiles) > 0 {
-			localized(hub.path(), i18n.RU, []any{hub, tiles, discoveryLinks})
+			localized(hub.path(), i18n.RU, []any{hub, tiles, discoveryLinks, "browse-shelves-1"})
 		}
 	}
 	for _, g := range allRecipeShelves {
@@ -145,6 +145,8 @@ func (s *Server) pageList() []service.Page {
 		version := []any{g}
 		if g.Section == "budget" {
 			version = append(version, "budget-layout-2")
+		} else {
+			version = append(version, "browse-shelves-1")
 		}
 		for _, id := range ids {
 			kcal, protein, _, _ := cat.Nutrition(cat.RecipeByID[id])

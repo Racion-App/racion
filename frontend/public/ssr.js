@@ -552,6 +552,10 @@ document.querySelectorAll(".social-channels [data-channel]").forEach(function(li
   root.addEventListener('click',function(e){
     var b=e.target.closest('button');
     if(!b||b.hasAttribute('data-table-add'))return;
+    if(b.classList.contains('calorie-toggle')){
+      b.setAttribute('aria-expanded',String(b.getAttribute('aria-expanded')!=='true'));
+      return;
+    }
     if(b.hasAttribute('data-sort')){order=b.dataset.sort;reorder();}
     if(b.hasAttribute('data-change'))servings=Math.max(1,Math.min(12,servings+Number(b.dataset.change)));
     if(b.hasAttribute('data-slot'))selected=b.dataset.slot;

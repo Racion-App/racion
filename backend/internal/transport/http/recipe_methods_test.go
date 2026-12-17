@@ -89,6 +89,11 @@ func TestMethodResults(t *testing.T) {
 	if !ok || m.Total != 51 || m.Found != 25 || len(m.Cards) != 1 || m.Cards[0].TimeMin != 50 {
 		t.Fatal("expected the last of 25 lunch recipes")
 	}
+	if !slices.ContainsFunc(m.Meals, func(link methodFilter) bool {
+		return link.Active && link.Label == "Обед" && link.Count == 25
+	}) {
+		t.Errorf("meal totals must be calculated before paging: %+v", m.Meals)
+	}
 	for _, query := range []string{"page=0", "page=4", "page=3&slot=lunch", "order=other", "slot=other"} {
 		if _, ok := get(query); ok {
 			t.Errorf("accepted %s", query)
