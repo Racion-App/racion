@@ -1,4 +1,5 @@
 [
+  { "route": "recipes/cuisine", "ruTitle": "Кухни мира", "ruHint": "Выбери несколько кухонь для себя или всей семьи" },
   { "route": "taste", "title": "taste.title", "hint": "taste.hook", "ruHint": "Выбор по фото, можно вдвоём" },
   { "route": "fitness", "title": "fit.name", "hint": "fit.hook", "ruHint": "Тренировки и дневник питания" },
   { "route": "assistant", "ruTitle": "Спросить ИИ", "ruHint": "Идеи из твоих продуктов" },

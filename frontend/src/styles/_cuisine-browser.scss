@@ -1,0 +1,128 @@
+.cuisine-trail {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 10px 0;
+  a {
+    padding: 6px 12px;
+    background: var(--ds-bg-elevated);
+    color: light-dark(#0759b8, #87beff);
+    font-weight: 550;
+    font-size: 14px;
+    text-decoration: none;
+    border-radius: 20px;
+  }
+}
+
+.recipe-browser {
+  .cuisine-picker { display: grid; min-width: 0; gap: 24px; }
+  .cuisine-picker h2 { font-size: 21px; font-weight: 680; margin: 0 0 12px; letter-spacing: -.025em; }
+  .cuisine-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    &[data-count="2"] { grid-template-columns: repeat(2, minmax(0,1fr)); }
+    &[data-count="6"] { grid-template-columns: repeat(3, minmax(0,1fr)); }
+    &[data-count="5"] { grid-template-columns: repeat(5, minmax(0,1fr)); }
+    .shelf-tile {
+      height: 100%;
+      img { aspect-ratio: 2; }
+      span { grid-template-columns: minmax(0,1fr); gap: 5px; }
+    }
+    &[data-count="2"] img { aspect-ratio: 3; }
+  }
+  .cuisine-item {
+    position: relative;
+    min-width: 0;
+    &:has(input:checked) .shelf-tile { outline: 3px solid var(--ds-blue); background: var(--browse-tint); }
+  }
+  .cuisine-pick {
+    position: absolute;
+    top: 5px;
+    right: 5px;
+    width: 46px;
+    height: 46px;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    input {
+      appearance: none;
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      cursor: pointer;
+      opacity: 0;
+    }
+    svg {
+      width: 36px;
+      height: 36px;
+      padding: 7px;
+      border-radius: 50%;
+      color: #0759b8;
+      background: rgba(255,255,255,.96);
+      box-shadow: 0 1px 5px #0003;
+      path:last-child { display: none; }
+    }
+    input:checked + svg {
+      background: var(--browse-link);
+      color: var(--ds-bg-elevated);
+      path:first-child { display: none; }
+      path:last-child { display: initial; }
+    }
+    input:focus-visible + svg { outline: 3px solid var(--ds-blue); outline-offset: 3px; }
+  }
+  .cuisine-bar {
+    display: none;
+    position: sticky;
+    top: 12px;
+    z-index: 4;
+    padding: 10px 12px 10px 18px;
+    align-items: center;
+    gap: 18px;
+    background: var(--ds-bg-elevated);
+    border-radius: var(--ds-radius-lg);
+    box-shadow: var(--ds-shadow-md);
+    font-size: 15px;
+    margin-bottom: -10px;
+    > span { flex: 1; }
+    b { font-variant-numeric: tabular-nums; color: var(--browse-link); }
+  }
+  .cuisine-picker:has(input:checked) .cuisine-bar { display: flex; }
+  .cuisine-plan {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: white;
+    background: #0864cc;
+    padding: 10px 16px;
+    border-radius: var(--ds-radius-md);
+    font-weight: 620;
+    font-size: 15px;
+    min-height: 44px;
+    gap: 8px;
+    text-decoration: none;
+    &:hover { opacity: 1; background: #0656af; }
+    &:focus-visible { outline: 2px solid currentColor; outline-offset: -5px; }
+  }
+  .cuisine-tip {
+    font-size: 14px;
+    line-height: 1.5;
+    summary { font-weight: 600; color: var(--browse-link); }
+    p { margin: 6px 0 0; }
+  }
+  @media (max-width: 1050px) {
+    .cuisine-grid, .cuisine-grid[data-count="5"] { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  }
+  @media (max-width: 760px) {
+    .cuisine-grid, .cuisine-grid[data-count] { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
+    .cuisine-grid .shelf-tile img { aspect-ratio: 4 / 3; }
+    .cuisine-grid[data-count="5"] .cuisine-item:last-child { grid-column: 1/-1; img { aspect-ratio: 3; } }
+    .cuisine-grid[data-count="2"] .shelf-tile img { aspect-ratio: 4/3; }
+    .cuisine-plan { padding-inline: 12px; font-size: 14px; }
+    .browse-heading .cuisine-plan { margin-top: 12px; }
+    .cuisine-picker h2 { font-size: 19px; }
+    .cuisine-bar { top: 5px; font-size: 13px; gap: 8px; padding: 6px 8px 6px 10px; }
+    .cuisine-bar .browse-icon { display: none; }
+    .cuisine-pick { top: 0; right: 0; svg { width: 32px; height: 32px; } }
+  }
+}

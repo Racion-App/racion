@@ -52,18 +52,21 @@
     &[aria-current] { box-shadow: inset 0 -3px var(--ds-blue); }
     &:focus-visible { outline: 3px solid var(--ds-blue); outline-offset: -3px; }
   }
-  @media(max-width: 670px) {
+  .cuisine-nav-icon { margin-right: 6px; color: var(--browse-link); flex-shrink: 0; }
+  @media(max-width: 800px) {
+    .cuisine-nav-icon { display: none; }
     gap: 0;
     justify-content: space-between;
     a {
       padding: 6px 2px 9px;
       min-height: 44px;
       font-size: 14px;
-      span:first-child { display: none; }
+      span:not(.discovery-short) { display: none; }
       .discovery-short { display: inline; }
     }
   }
-  @media(max-width: 365px) { a { font-size: 13px; } }
+  @media(max-width: 395px) { a { font-size: 13px; } }
+  @media(max-width: 350px) { a { font-size: 12px; padding-inline: 0; } }
 }
 
 .recipe-browser {

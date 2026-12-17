@@ -1,8 +1,8 @@
-import { useId, useState } from "react";
-import { AlertCircle, Baby, ChevronDown, CookingPot, User } from "lucide-react";
+import { useId, useRef, useState } from "react";
+import { ArrowUpRight, Baby, Check, ChevronDown, CookingPot, Users, User, RotateCcw } from "lucide-react";
 import { useT } from "../i18n";
 import { dinnerText } from "../i18n/dinner";
-import { dinnerConflict, dinnerFrequencies, dinnerGuests, dinnerStyles } from "../lib/dinner";
+import { dinnerFrequencies, dinnerGuests, dinnerStyles } from "../lib/dinner";
 import type { DinnerPref, Params } from "../lib/types";
 import { Select } from "./Select";
 
@@ -13,57 +13,113 @@ export function DinnerPreferences({ params, onChange }: Props) {
   const copy = dinnerText(lang);
   const id = useId();
   const prefs = params.dinnerPrefs ?? [];
-  const [open, setOpen] = useState(() => prefs.length > 0);
   const guests = dinnerGuests(params);
+  const [open, setOpen] = useState(true);
+  const [emptyPersonal, setPersonal] = useState(() => prefs.some(d => d.for !== "family"));
+  const [person, setPerson] = useState<string>();
+  // Смена вкладки обратима. В анкету и запрос уходит только активный вариант.
+  const saved = useRef<{ family: DinnerPref[]; individual: DinnerPref[] }>({ family: [], individual: [] });
   if (!guests.length) return null;
+  const multi = guests.length > 1;
+  const personal = prefs.length ? prefs.some(d => d.for !== "family") : emptyPersonal;
+  const individual = multi && personal;
+  const active = guests.find(g => g.id === person) ?? guests.find(g => prefs.some(d => d.for === g.id)) ?? guests[0];
+  const family = multi ? !personal : prefs.some(d => d.for === "family");
+  const owner = family ? "family" : active.id;
+  const dinner = family ? guests.some(g => g.dinner) : active.dinner;
+  const selected = prefs.filter(d => d.for === owner);
+  const others = prefs.filter(d => d.for !== owner);
+  const summary = [...new Set(prefs.map(d => copy.styles[d.style]))].join(", ");
+  const frequency = selected[0]?.frequency ?? "often";
 
-  const styles = [{ value: "", label: copy.any }, ...dinnerStyles.map((value) => ({ value, label: copy.styles[value] }))];
-  const frequencies = dinnerFrequencies.map((value) => ({ value, label: copy.frequencies[value] }));
-  const conflict = dinnerConflict(prefs);
-  const selected = [...new Set(prefs.map((d) => copy.styles[d.style]))].join(" · ");
+  function switchScope(next: boolean) {
+    if (next === personal) return;
+    saved.current[personal ? "individual" : "family"] = prefs;
+    setPersonal(next);
+    onChange(saved.current[next ? "individual" : "family"]);
+  }
+  function toggle(style: DinnerPref["style"]) {
+    setPerson(active.id);
+    setPersonal(personal);
+    const next = selected.some(d => d.style === style)
+      ? selected.filter(d => d.style !== style)
+      : selected.concat({ for: owner, style, frequency });
+    onChange([...others, ...next]);
+  }
 
   return (
     <div className="dinner-prefs">
       <button type="button" className="dinner-prefs__toggle" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>
-        <CookingPot size={21} aria-hidden />
+        <CookingPot size={22} aria-hidden />
         <span>
           <strong>{copy.title}</strong>
-          <small>{selected || copy.intro}</small>
+          {!open && <small>{summary || copy.any}</small>}
         </span>
         <ChevronDown size={18} aria-hidden />
       </button>
       <div id={id} hidden={!open} className="dinner-prefs__body">
+        {multi && (
+          <div className="dinner-prefs__scope" role="group" aria-label={copy.title}>
+            <button type="button" data-scope="family" aria-pressed={!individual} onClick={() => switchScope(false)}>
+              <Users size={17} aria-hidden />{copy.family}
+            </button>
+            <button type="button" data-scope="individual" aria-pressed={individual} onClick={() => switchScope(true)}>
+              <User size={17} aria-hidden />{copy.individual}
+            </button>
+          </div>
+        )}
+        {individual && (
+          <div className="dinner-prefs__people" role="group" aria-label={copy.individual}>
+            {guests.map(g => {
+              const name = g.name?.trim() || (g.kind === "adult" ? t("quiz.member.name", { n: g.index + 1 }) : t("quiz.child") + " " + (g.index + 1));
+              const count = prefs.filter(d => d.for === g.id).length;
+              const Icon = g.kind === "adult" ? User : Baby;
+              return (
+                <button type="button" className="ym-hide-content" key={g.id} data-person={g.id}
+                  aria-pressed={active.id === g.id} onClick={() => setPerson(g.id)}>
+                  <Icon size={16} aria-hidden />{name}{count > 0 && <b>{count}</b>}
+                </button>
+              );
+            })}
+          </div>
+        )}
         <p>{copy.hint}</p>
-        {open && guests.map((guest) => {
-          const current = prefs.find((d) => d.for === guest.id);
-          const name = guest.name?.trim() || (guest.kind === "adult"
-            ? t("quiz.member.name", { n: guest.index + 1 })
-            : `${t("quiz.child")} ${guest.index + 1}`);
-          const Icon = guest.kind === "adult" ? User : Baby;
-          const others = prefs.filter((d) => d.for !== guest.id);
-          return (
-            <div className="dinner-prefs__row" key={guest.id} role="group" aria-label={name}>
-              <span className="dinner-prefs__person ym-hide-content"><Icon size={16} aria-hidden />{name}</span>
-              <div className="dinner-prefs__controls">
-                <Select aria-label={`${copy.style} · ${name}`} value={current?.style ?? ""} options={styles}
-                  onChange={(v) => {
-                    const style = dinnerStyles.find((s) => s === v);
-                    onChange(style ? [...others, { for: guest.id, style, frequency: current?.frequency ?? "once" }] : others);
-                  }} />
-                {current && (
-                  <Select aria-label={`${copy.frequency} · ${name}`} value={current.frequency} options={frequencies}
-                    onChange={(v) => {
-                      const frequency = dinnerFrequencies.find((f) => f === v);
-                      if (frequency) onChange([...others, { ...current, frequency }]);
-                    }} />
-                )}
-              </div>
-            </div>
-          );
-        })}
-        {!conflict && prefs.some((d) => d.frequency === "only") && <p>{copy.priority}</p>}
+        <div className="dinner-prefs__styles" role="group" aria-label={copy.title}>
+          {dinnerStyles.map(style => (
+            <button type="button" data-cuisine={style} key={style} className="chip"
+              aria-pressed={selected.some(d => d.style === style)} onClick={() => toggle(style)}>
+              <Check size={15} strokeWidth={2.8} aria-hidden />{copy.styles[style]}
+            </button>
+          ))}
+        </div>
+        <div className="dinner-prefs__selection">
+          <span aria-live="polite">{selected.map(d => copy.styles[d.style]).join(", ") || copy.any}</span>
+          {selected.length > 0 && (
+            <button type="button" className="dinner-prefs__clear" onClick={() => {
+              setPerson(active.id);
+              setPersonal(personal);
+              onChange(others);
+            }}>
+              <RotateCcw size={14} aria-hidden /><span>{t("catalog.reset").trim()}</span>
+            </button>
+          )}
+        </div>
+        {dinner && selected.length > 0 && (
+          <div className="dinner-prefs__frequency">
+            <label htmlFor={id + "-frequency"}>{copy.frequency}</label>
+            <Select id={id + "-frequency"} aria-label={copy.frequency} value={frequency}
+              options={dinnerFrequencies.map(value => ({ value, label: copy.frequencies[value] }))}
+              onChange={v => {
+                const f = dinnerFrequencies.find(value => value === v);
+                if (f) onChange([...others, ...selected.map(d => ({ ...d, frequency: f }))]);
+              }} />
+          </div>
+        )}
+        {!dinner ? <p>{copy.soft}</p> : selected.length > 0 && <p>{copy.combined} {frequency === "only" && copy.priority}</p>}
+        <a className="dinner-prefs__catalog" href="/recipes/cuisine" target="_blank" rel="noopener noreferrer">
+          {copy.catalog} <ArrowUpRight size={16} aria-hidden />
+        </a>
       </div>
-      {conflict && <p className="error-inline" role="alert"><AlertCircle size={18} aria-hidden />{copy.conflict}</p>}
     </div>
   );
 }

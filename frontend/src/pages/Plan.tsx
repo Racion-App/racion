@@ -26,6 +26,7 @@ import { slotLabel, type Country, type Dish, type Extra, type Params, type Plan 
 import { useAuth } from "../lib/auth";
 import { intlLocale, useT } from "../i18n";
 import { dinnerStyle, dinnerText } from "../i18n/dinner";
+import { dinnerResults } from "../lib/dinner";
 import { WeaningCard, WeaningDayRows } from "../components/Weaning";
 import { RemindCard } from "../components/RemindCard";
 import { draftKid, markWeaning } from "../lib/kids";
@@ -577,15 +578,8 @@ function PlanView({ id }: { id: string }) {
 
   const kidsOnly = plan.params.adults === 0 && dishCount === 0;
   const weeklyMeals = !plan.occasion && !plan.basket && !kidsOnly;
-  const dinnerCounts = new Map<string, number>();
-  if (weeklyMeals) {
-    for (const pref of plan.params.dinnerPrefs ?? []) dinnerCounts.set(pref.style, 0);
-    for (const day of plan.days) {
-      if (day.skipped) continue;
-      const dinner = day.dishes.find((dish) => dish.slot === "dinner");
-      for (const style of dinner?.dinnerStyles ?? []) dinnerCounts.set(style, (dinnerCounts.get(style) ?? 0) + 1);
-    }
-  }
+  const dinners = weeklyMeals ? dinnerResults(plan) : [];
+  const cuisineCopy = dinnerText(lang);
   const partialSlots = !coversDay(plan.params.slots ?? []);
   const partialMenu = weeklyMeals && (partialSlots || plan.days.some(day => !day.skipped && !fullMenu(day)));
   const somePartial = family?.some(m => m.partial);
@@ -772,12 +766,20 @@ function PlanView({ id }: { id: string }) {
           {purchase.hasBudget && plan.totals.pantryCost > 0 && (
             <div className="receipt__pantry">{t("totals.pantry")} <b className="num">+ {approxRub(plan.totals.pantryCost)}</b></div>
           )}
-          {dinnerCounts.size > 0 && (
+          {dinners.length > 0 && (
             <div className="receipt__dinners">
-              <span>{dinnerText(lang).title}</span>
-              {[...dinnerCounts].map(([style, count]) => (
-                <span key={style}>{dinnerStyle(lang, style)} <b className="num">× {count}</b></span>
-              ))}
+              <span>{cuisineCopy.dinners}</span>
+              {dinners.map(({ id, guest, styles, frequency, count, total }) => {
+                const person = !guest ? cuisineCopy.family : guest.kind === "adult"
+                  ? plan.members?.[guest.index]?.name || guest.name || t("quiz.member.name", { n: guest.index + 1 })
+                  : guest.name || t("quiz.child") + " " + (guest.index + 1);
+                return (
+                  <span key={id} className="ym-hide-content">
+                    {(guest || dinners.length > 1) && <>{person} · </>}
+                    {styles.map(style => cuisineCopy.styles[style]).join(", ")} · {cuisineCopy.frequencies[frequency]} → <b className="num">{count} / {total}</b>
+                  </span>
+                );
+              })}
             </div>
           )}
           {plan.family && plan.family.length > 0 && (
@@ -1362,7 +1364,8 @@ function DishRow({ dish, portions, cy, fresh, busy, anyBusy, onOpen, onSwap, onO
         </div>
         <div className="dish__why">
           <span className="dish__slot-inline">{dish.course ? dish.why : slotLabel(lang, dish.slot)}</span>
-          {dish.dinnerStyles?.map((style) => <span className="dish__cuisine" key={style}>{dinnerStyle(lang, style)}</span>)}
+          {[...new Set([...(dish.dinnerStyles ?? []), ...(dish.cuisines ?? [])])].map(style =>
+            dinnerStyle(lang, style) && <span className="dish__cuisine" key={style}>{dinnerStyle(lang, style)}</span>)}
           {dish.leftover ? (
             <>
               <Repeat2 size={13} aria-hidden /> {t("dish.leftover")}

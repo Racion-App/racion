@@ -54,8 +54,12 @@ func TestDinnerNormalizeAtTable(t *testing.T) {
 		t.Fatalf("voters = %v, request mutated = %v", got, !slices.Equal(before, p.DinnerPrefs))
 	}
 	p.Slots = []string{"lunch"}
-	if got := normalizeDinnerPrefs(p); len(got) != 0 {
+	want = []DinnerPref{{"adult:0", "europe", "only"}, {"adult:1", "home", "often"}, {"child:1", "fast_food", "once"}, {"child:3", "asia", "only"}}
+	if got := normalizeDinnerPrefs(p); !slices.Equal(got, want) {
 		t.Fatal(got)
+	}
+	if makeDinnerSchedule(p, sampleDinners("plain")) != (dinnerSchedule{}) {
+		t.Fatal("lunch-only voters changed dinner")
 	}
 }
 
@@ -64,20 +68,20 @@ func TestDinnerLabels(t *testing.T) {
 		id   string
 		want dinnerMask
 	}{
-		{"beef_stroganoff", dinnerHome},
+		{"beef_stroganoff", dinnerHome | dinnerBit("russia")},
 		{"tofu_stirfry", dinnerAsia}, // адаптация
 		{"ge_tabaka", dinnerGeorgia},
-		{"lasagna_home", dinnerEurope},
-		{"sc_hotdog_ny", dinnerFastFood},
-		{"pz_margherita_pan", dinnerEurope | dinnerFastFood},
-		{"q_tofu_soy_veg", 0}, // неопределённая кухня даже при похожем составе
+		{"lasagna_home", dinnerEurope | dinnerBit("italy")},
+		{"sc_hotdog_ny", dinnerFastFood | dinnerBit("usa")},
+		{"pz_margherita_pan", dinnerEurope | dinnerFastFood | dinnerBit("italy")},
+		{"q_tofu_soy_veg", dinnerAsia},
 		{"new_recipe", 0},
 	} {
 		r := Recipe{ID: tc.id, Slot: "dinner"}
 		if got := dinnerTags(r); got != tc.want {
 			t.Errorf("%s labels %b, want %b", tc.id, got, tc.want)
 		}
-		for i, style := range dinnerStyles() {
+		for i, style := range CuisineIDs() {
 			if dinnerMatches(r, style) != (tc.want&(1<<i) != 0) {
 				t.Errorf("%s %s", tc.id, style)
 			}
@@ -109,9 +113,10 @@ func TestDinnerStrictIntersection(t *testing.T) {
 		}
 	}
 	p.DinnerPrefs[0].Style = "georgia"
+	disjoint := makeDinnerSchedule(p, pool)
 	for d := range s {
 		for _, r := range pool {
-			if makeDinnerSchedule(p, pool).allows(d, r) {
+			if disjoint.allows(d, r) {
 				t.Fatal("disjoint requirements", d, r.ID)
 			}
 		}
@@ -267,16 +272,17 @@ func BenchmarkDinnerSchedule(b *testing.B) {
 	for len(pool) < 568 {
 		pool = append(pool, Recipe{ID: "untagged_" + strconv.Itoa(len(pool)), Slot: "dinner"})
 	}
+	// Как при загрузке реального каталога, классификация выполняется
+	// один раз до генерации недели, в том числе для блюд без меток.
+	for i := range pool {
+		pool[i].cuisines = append([]string{}, RecipeCuisines(pool[i])...)
+	}
 	b.ReportAllocs()
 	for b.Loop() {
-		s := makeDinnerSchedule(p, pool)
+		d := weeklyDinners(p, pool)
 		allowed := 0
-		for d := range s {
-			for i := range pool {
-				if s.allows(d, pool[i]) {
-					allowed++
-				}
-			}
+		for _, options := range d.meals {
+			allowed += len(options)
 		}
 		if allowed == 0 {
 			b.Fatal("no dinner candidates")

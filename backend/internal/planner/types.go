@@ -119,6 +119,7 @@ type RecipeIngredient struct {
 }
 
 type Recipe struct {
+	cuisines    []string              // вычисляются один раз при загрузке каталога после чтения ингредиентов
 	ID          string                `json:"id"`
 	Title       string                `json:"title"`
 	Slot        string                `json:"slot"`
@@ -318,6 +319,7 @@ func (p Plan) DishCount() int {
 
 // Dish — одна ячейка недели.
 type Dish struct {
+	Cuisines     []string  `json:"cuisines,omitempty"`     // совпадения с пожеланиями за завтраком, обедом и перекусом
 	DinnerStyles []string  `json:"dinnerStyles,omitempty"` // пожелания, которым соответствует этот ужин
 	Picked       bool      `json:"picked,omitempty"`
 	Slot         string    `json:"slot"`

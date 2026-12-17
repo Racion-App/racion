@@ -115,6 +115,7 @@ function shell(lang) {
     fitness: "m6 4 14 14m-18-9 7-7m6 20 7-7M4 13l9-9m-2 16 9-9",
     assistant: "M11 3 8 10 2 13l6 2 3 7 3-7 6-2-6-3zM19 2v6m-3-3h6",
     kitchen: "M12 7Q8 4 2 5v14q6-1 10 2 4-3 10-2V5q-6-1-10 2v14",
+    "recipes/cuisine": "M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M16 12a4 10 0 1 1-8 0 4 10 0 1 1 8 0M2 12h20",
   };
   const navTitle = lang === "ru" ? "Сервисы Рациона" : t["nav.services"];
   const links = services.filter(s => s.title || lang === "ru").map(({ route, title, ruTitle, hint, ruHint }) =>

@@ -1,5 +1,14 @@
 [
  {
+  "version": "1.77",
+  "date": "2026-12-17",
+  "title": {"ru": "Кухни мира в рецептах и меню", "en": "Cuisines in recipes and meal plans"},
+  "items": {
+   "ru": ["В разделе «Кухни мира» можно открыть подборку, найти рецепт по продукту и сравнить блюда по времени и цене. Отметь плюсом несколько кухонь и перенеси их в анкету.", "В анкете можно выбрать кухни для всей семьи или указать, что любит каждый. Например, чередовать итальянские и японские ужины. Частота относится ко всему набору. Если выбрать «Каждый ужин», подойдёт любая кухня из набора.", "В готовом меню видно, сколько ужинов совпало с пожеланиями каждого. Для завтраков, обедов и перекусов тоже учитываем вкусы, когда есть подходящие блюда."],
+   "en": ["Pick several cuisines for the whole household or set different preferences for each person. Dinner frequency applies to the whole selection. Any cuisine in the selection counts.", "Your plan shows how often each person's dinner preferences were met. We also consider them for other meals when suitable dishes are available."]
+  }
+ },
+ {
   "version": "1.76",
   "date": "2026-12-17",
   "title": {"ru": "Любимые кухни и семейные ужины", "en": "Favourite cuisines and family dinners"},

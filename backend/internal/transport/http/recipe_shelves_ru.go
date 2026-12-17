@@ -3,7 +3,7 @@ package http
 import "strings"
 
 // Обложки и первые блюда в подборках. Остальные рецепты попадут сюда по составу и способу готовки.
-var recipeShelves = []recipeShelf{
+var standardShelves = []recipeShelf{
 	{
 		Section: "calories", Slug: "breakfast-under-250", Title: "Завтрак до 250 ккал", Target: 200,
 		Description: "Каши, небольшие тосты и другие завтраки, в которых меньше 250 ккал на порцию.",

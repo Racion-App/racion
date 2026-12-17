@@ -17,6 +17,7 @@ import (
 )
 
 type recipeShelf struct {
+	Cuisine                                                    string
 	Section, Slug, Title, Description, Tip, Equipment, CoverID string
 	Target                                                     int
 	Featured                                                   []string
@@ -31,11 +32,13 @@ func (g recipeShelf) path() string {
 }
 
 var shelfHubs = []recipeShelf{
+	{Section: "cuisine", Title: "Кухни мира", Description: "Откройте подборку с рецептами или отметьте несколько кухонь для меню на неделю. В подборках есть и классические блюда, и домашние варианты."},
 	{Section: "calories", Title: "Рецепты по калорийности", Description: "Выберите приём пищи и калорийность порции. Например, в подборку на 300 ккал входят блюда от 250 до 349 ккал."},
 	{Section: "method", Title: "Рецепты по способу приготовления", Description: "Выберите технику, которой будете пользоваться. Если для блюда нужны и плита, и духовка, вы найдёте его в обоих разделах."},
 }
 
 var discoveryLinks = []recipeMenuLink{
+	{"По кухням", "/recipes/cuisine"},
 	{"По калорийности", "/recipes/calories"},
 	{"По бюджету", "/recipes/budget"},
 	{"По продуктам", "/recipes/from"},
@@ -63,6 +66,9 @@ func (g recipeShelf) slot() string {
 func (g recipeShelf) matches(cat *planner.Catalog, r planner.Recipe) bool {
 	if !shelfDish(r) {
 		return false
+	}
+	if g.Cuisine != "" {
+		return slices.Contains(planner.RecipeCuisines(r), g.Cuisine)
 	}
 	if g.Target != 0 {
 		if r.Slot != g.slot() {
@@ -124,10 +130,11 @@ func shelfLinks(cat *planner.Catalog, id string) []recipeMenuLink {
 	return links
 }
 
+var recipeShelves = slices.Concat(standardShelves, cuisineShelves)
 var allRecipeShelves = append(slices.Clone(recipeShelves), budgetShelf)
 
 type shelfTile struct {
-	Title, Href, Cover, Detail, Slot string
+	Title, Href, Cover, Detail, Slot, Cuisine string
 }
 
 func (s *Server) shelfTiles(section string) []shelfTile {
@@ -155,12 +162,14 @@ func (s *Server) shelfTiles(section string) []shelfTile {
 		if fastest > 0 {
 			detail += " · от " + i18n.Minutes(i18n.RU, fastest)
 		}
-		tiles = append(tiles, shelfTile{g.Title, g.path(), cover.Image, detail, g.slot()})
+		tiles = append(tiles, shelfTile{g.Title, g.path(), cover.Image, detail, g.slot(), g.Cuisine})
 	}
 	return tiles
 }
 
-func (s *Server) shelfPage(w http.ResponseWriter, r *http.Request) {
+func (srv *Server) shelfPage(w http.ResponseWriter, r *http.Request) {
+	s := *srv
+	s.catalog = srv.svc.Catalog.Base()
 	pl, ok := s.stableLocale(r)
 	if !ok || pl.L != i18n.RU {
 		s.notFoundPage(w, r)
@@ -210,7 +219,7 @@ func (s *Server) shelfPage(w http.ResponseWriter, r *http.Request) {
 		}
 		if g.Section == "method" {
 			more = append(more, recipeMenuLink{"Подборки для аэрогриля", "/collection/airfryer"}, recipeMenuLink{"Идеи для пикника", "/collection/dacha-grill"})
-		} else if g.Slug != "" {
+		} else if g.Target != 0 {
 			more = append(more, recipeMenuLink{"Дневник питания", "/fitness"})
 		}
 	} else {
@@ -266,6 +275,9 @@ func (s *Server) shelfPage(w http.ResponseWriter, r *http.Request) {
 	list := map[string]any{"@type": "ItemList", "name": g.Title, "url": canonical, "description": g.Description, "inLanguage": "ru", "numberOfItems": len(entries), "itemListElement": entries}
 	ld, _ := json.Marshal(map[string]any{"@context": "https://schema.org", "@graph": []any{list, breadcrumbLD(crumbs)}})
 	title := g.Title
+	if g.Section == "cuisine" && g.Slug == "" {
+		title += " — рецепты по странам и регионам"
+	}
 	if results != nil {
 		title += " — " + recipeCount(results.Total)
 		if results.Options.Page > 1 {
@@ -285,10 +297,13 @@ func (s *Server) shelfPage(w http.ResponseWriter, r *http.Request) {
 		data["Results"] = results
 		data["Min"], data["Max"] = results.MinKcal, results.MaxKcal
 		data["Priced"] = results.Priced
-		if g.Section == "method" {
+		if g.Section == "method" || g.Cuisine != "" {
 			data["Method"] = results
 		}
 		results.pager(data, g.path())
+	}
+	if g.Section == "cuisine" && g.Slug == "" {
+		data["CuisineGroups"] = cuisineGroups(tiles)
 	}
 	if g.Section == "method" && g.Slug == "" {
 		n := 0
