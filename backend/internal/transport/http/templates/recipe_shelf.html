@@ -33,8 +33,17 @@
  {{template "discovery" .}}
  {{if .Tiles}}
   <p class="shelf-intro">{{.Guide.Description}}</p>
+  {{if eq .Guide.Section "calories"}}
+  <div class="browse-choices calorie-filter" role="group" aria-label="Приём пищи" hidden>
+   <button type="button" data-slot="" aria-pressed="true">Все</button>
+   <button type="button" data-slot="breakfast" aria-pressed="false">Завтрак</button>
+   <button type="button" data-slot="lunch" aria-pressed="false">Обед</button>
+   <button type="button" data-slot="dinner" aria-pressed="false">Ужин</button>
+   <button type="button" data-slot="snack" aria-pressed="false">Перекус</button>
+  </div>
+  {{end}}
   <div class="shelf-tiles">
-   {{range .Tiles}}<a class="shelf-tile" href="{{.Href}}">
+   {{range .Tiles}}<a class="shelf-tile"{{if .Slot}} data-slot="{{.Slot}}"{{end}} href="{{.Href}}">
     {{if .Cover}}<img src="{{.Cover}}" alt="" loading="lazy">{{end}}
     <span>
      <b>{{.Title}}</b>
@@ -58,12 +67,7 @@
 {{$method := .Method}}
 <div class="browse-layout method-results" data-total="{{$method.Total}}" data-found="{{$method.Found}}">
  <aside class="browse-rail method-controls" aria-label="Подбор блюд">
-  <form action="{{.ShelfPath}}" method="get" role="search">
-   {{with $method.Options.Slot}}<input type="hidden" name="slot" value="{{.}}">{{end}}
-   {{with $method.Options.Order}}<input type="hidden" name="order" value="{{.}}">{{end}}
-   <input type="search" class="form-control ym-disable-keys" name="q" value="{{$method.Options.Query}}" placeholder="Блюдо или продукт" aria-label="Найти блюдо в разделе" maxlength="100">
-   <button type="submit" aria-label="Найти">{{template "browse-icon" "search"}}</button>
-  </form>
+  {{template "shelf-search" .}}
   <nav class="browse-choices method-filters" aria-label="Приём пищи">
    {{range $method.Meals}}<a href="{{.Href}}" rel="nofollow"{{if .Active}} aria-current="true"{{end}}>{{.Label}} <span>{{.Count}}</span></a>{{end}}
   </nav>
@@ -73,9 +77,7 @@
    <h2 class="method-status">Рецепты <span class="browse-count">{{if $method.Found}}{{$method.Start}}–{{$method.End}} из {{end}}{{$method.Found}}</span></h2>
    {{if or $method.Options.Query $method.Options.Order $method.Options.Slot}}<a class="browse-link method-reset" href="{{.ShelfPath}}">{{template "browse-icon" "reset"}}Сбросить</a>{{end}}
    {{if .Cards}}
-   <nav class="browse-order method-filters" aria-label="Порядок рецептов">
-    {{range $method.Sorts}}<a href="{{.Href}}" rel="nofollow"{{if .Active}} aria-current="true"{{end}}>{{.Label}}</a>{{end}}
-   </nav>
+   {{template "browse-sort" .}}
    {{end}}
   </div>
   {{if .Cards}}
@@ -92,22 +94,43 @@
 {{end}}
 
 {{define "calorie-browser"}}
-<div class="browse-layout" data-meal-shelf data-decimals="{{.Country.Decimals}}">
- <aside class="browse-rail">
-  <button class="calorie-toggle" type="button" aria-controls="calorie-choices" aria-expanded="false" data-enhance hidden>
+<div class="browse-layout method-results" data-total="{{.Results.Total}}" data-found="{{.Results.Found}}">
+ <aside class="browse-rail calorie-rail">
+  {{template "shelf-search" .}}
+  <button class="calorie-toggle" type="button" aria-controls="calorie-choices" aria-expanded="false" hidden>
    Сменить подборку
    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
   </button>
   <nav class="browse-choices calorie-choices" id="calorie-choices" aria-label="Калорийность и приём пищи">
    {{range .CalorieLinks}}<a href="{{.Href}}"{{if eq .Href $.ShelfPath}} aria-current="page"{{end}}>{{.Label}}</a>{{end}}
+   <a class="browse-link" href="/recipes/calories">Все приёмы пищи</a>
   </nav>
  </aside>
  <section class="browse-results">
   <div class="browse-row">
    <h2>{{.Min}}–{{.Max}} ккал <span class="browse-count">на порцию</span></h2>
-   {{template "browse-sort" .}}
+   {{if .Results.Filtered}}<a class="browse-link method-reset" href="{{.ShelfPath}}">{{template "browse-icon" "reset"}}Сбросить</a>{{end}}
+   {{if .Cards}}{{template "browse-sort" .}}{{end}}
   </div>
+  {{if .Cards}}
+  <p class="shelf-tip browse-range">Показаны рецепты {{.Results.Start}}–{{.Results.End}} из {{.Results.Found}}</p>
   {{template "browse-dishes" .}}
+  {{template "recipe-pager" .}}
+  {{else}}
+   <div class="browse-empty">
+    <p>В этой подборке ничего не нашлось.</p>
+    <a class="browse-link" href="{{.ShelfPath}}">Показать всю подборку</a>
+   </div>
+  {{end}}
  </section>
 </div>
+{{end}}
+
+{{define "shelf-search"}}
+  <form action="{{.ShelfPath}}" method="get" role="search">
+   {{with .Results.Options.Slot}}<input type="hidden" name="slot" value="{{.}}">{{end}}
+   {{with .Results.Options.Order}}<input type="hidden" name="order" value="{{.}}">{{end}}
+   <input type="search" class="form-control ym-disable-keys" name="q" value="{{.Results.Options.Query}}" placeholder="Блюдо или продукт" aria-label="Найти блюдо в разделе" maxlength="100">
+   <button type="submit" aria-label="Найти">{{template "browse-icon" "search"}}</button>
+  </form>
 {{end}}

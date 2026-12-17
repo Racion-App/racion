@@ -8,44 +8,54 @@
   </details>
  </header>
  {{template "discovery" .}}
- <div class="browse-layout" data-meal-shelf data-currency="{{.Country.Symbol}}" data-decimals="{{.Country.Decimals}}" data-prefix="{{.Country.SymbolBefore}}">
-  <aside class="browse-rail budget-rail" aria-label="Подбор блюд" data-enhance hidden>
-   {{if .Priced}}
-   <div class="budget-fields">
+ <div class="browse-layout method-results" data-budget>
+  <aside class="browse-rail budget-rail" aria-label="Подбор блюд">
+   <form action="{{.ShelfPath}}" method="get" class="budget-fields" autocomplete="off">
+    {{with .Results.Options.Slot}}<input type="hidden" name="slot" value="{{.}}">{{end}}
+    {{with .Results.Options.Order}}<input type="hidden" name="order" value="{{.}}">{{end}}
+    <label class="browse-search">{{template "browse-icon" "search"}}
+     <input type="search" class="form-control ym-disable-keys" name="q" maxlength="100" placeholder="Блюдо или продукт" aria-label="Найти блюдо в каталоге" value="{{.Results.Options.Query}}">
+    </label>
     <div>
-     <b id="serving-label">Порции</b>
-     <div class="shelf-counter" role="group" aria-labelledby="serving-label">
-      <button type="button" data-change="-1" aria-label="Убрать порцию" disabled>−</button>
-      <output data-servings>1</output>
-      <button type="button" data-change="1" aria-label="Добавить порцию">+</button>
+     <label for="serving-count">Порции</label>
+     <div class="shelf-counter">
+      <button type="button" data-change="-1" aria-label="Убрать порцию" hidden>−</button>
+      <input type="number" min="1" max="12" step="1" required name="servings" id="serving-count" value="{{.Results.Options.Servings}}" inputmode="numeric">
+      <button type="button" data-change="1" aria-label="Добавить порцию" hidden>+</button>
      </div>
     </div>
     <label for="meal-limit">Бюджет на блюдо
      <span class="budget-input">
-      <input type="text" inputmode="decimal" autocomplete="off" class="form-control" id="meal-limit" placeholder="Без лимита" aria-describedby="meal-status">
+      <input type="text" inputmode="decimal" autocomplete="off" class="form-control" id="meal-limit" name="limit" value="{{.Results.Options.Limit}}" pattern="[0-9]{1,9}([.,][0-9]{0,2})?" placeholder="Без лимита" aria-describedby="meal-status">
       <span>{{.Country.Symbol}}</span>
      </span>
     </label>
-   </div>
-   {{else}}<p>Цены пока недоступны. Выберите приём пищи или время готовки.</p>{{end}}
-   <div class="browse-choices" data-slots role="group" aria-label="Приём пищи">
-    <button type="button" data-slot="" aria-pressed="true"><span>Все <span>блюда</span></span></button>
-    <button type="button" data-slot="breakfast" aria-pressed="false">Завтрак</button>
-    <button type="button" data-slot="lunch" aria-pressed="false">Обед</button>
-    <button type="button" data-slot="dinner" aria-pressed="false">Ужин</button>
-    <button type="button" data-slot="snack" aria-pressed="false">Перекус</button>
-   </div>
+    <button class="btn btn-primary" type="submit">Показать блюда</button>
+   </form>
+   <p class="shelf-tip" id="meal-status" role="status" hidden></p>
+   <nav class="browse-choices" aria-label="Приём пищи" data-slots>
+    {{range .Results.Meals}}<a href="{{.Href}}" rel="nofollow"{{if .Active}} aria-current="true"{{end}}>{{.Label}}</a>{{end}}
+   </nav>
   </aside>
   <section class="browse-results">
    <div class="browse-row">
-    <h2 aria-live="polite" aria-atomic="true"><span data-meal-title>Все блюда</span> <span class="browse-count" data-count>{{len .Cards}}</span></h2>
-    <button type="button" data-reset class="browse-link" data-enhance hidden disabled>{{template "browse-icon" "reset"}}Сбросить</button>
-    {{template "browse-sort" .}}
+    <h2 aria-live="polite" aria-atomic="true">{{range .Results.Meals}}{{if .Active}}{{if eq .Label "Все"}}Все блюда{{else}}{{.Label}}{{end}}{{end}}{{end}} <span class="browse-count" data-count>{{.Results.Found}}</span></h2>
+    {{if .Results.Filtered}}<a href="{{.ShelfPath}}" class="browse-link method-reset">{{template "browse-icon" "reset"}}Сбросить</a>{{end}}
+    {{if .Cards}}{{template "browse-sort" .}}{{end}}
    </div>
-   <p id="meal-status" class="browse-empty" role="status" hidden></p>
-   {{template "browse-dishes" .}}
+   {{if not .Priced}}{{if not .Results.Options.Query}}<p class="shelf-tip">Для этих блюд пока нет цен. Можно выбрать приём пищи или время готовки.</p>{{end}}{{end}}
+   {{if .Cards}}
+    {{template "browse-dishes" .}}
+    {{template "recipe-pager" .}}
+   {{else}}
+    <div class="browse-empty">
+     {{if .Results.Minimum}}<p>Для выбранных порций нужно хотя бы {{.Results.Minimum}}. Увеличьте бюджет или уменьшите число порций.</p>
+     {{else}}<p>По этим условиям блюд не нашлось. Попробуйте другое название или измените фильтры.</p>{{end}}
+     <a class="browse-link" href="{{.ShelfPath}}">Показать все блюда</a>
+    </div>
+   {{end}}
   </section>
  </div>
- <p class="shelf-tip">Добавьте блюда в <a href="/table">свой стол</a> и укажите порции для списка покупок.</p>
+ <p class="shelf-tip">Цены примерные. В <a href="/table">своём столе</a> укажите порции для списка покупок.</p>
 </div>
 {{end}}

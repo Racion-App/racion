@@ -1,10 +1,7 @@
 {{define "browse-sort"}}
-<div class="browse-order" role="group" data-order data-enhance aria-label="Порядок рецептов" hidden>
- <button type="button" data-sort="default" aria-pressed="true">По списку</button>
- <button type="button" data-sort="time" aria-pressed="false">Быстрее</button>
- {{if .Priced}}<button type="button" data-sort="cost" aria-pressed="false">Дешевле</button>{{end}}
- {{if .Guide.Target}}<button type="button" data-sort="protein" aria-pressed="false">Больше белка</button>{{end}}
-</div>
+<nav class="browse-order method-filters" aria-label="Порядок рецептов">
+    {{range .Results.Sorts}}<a href="{{.Href}}" rel="nofollow"{{if .Active}} aria-current="true"{{end}}>{{.Label}}</a>{{end}}
+   </nav>
 {{end}}
 
 {{define "browse-dishes"}}
@@ -19,7 +16,7 @@
    </span>
   </a>
   <div class="browse-bottom">
-   {{if .Money}}<div class="browse-price"><b class="meal-total">≈ {{.Money}}</b><span data-portion-label>за порцию</span></div>{{end}}
+   {{if .Money}}<div class="browse-price"><b class="meal-total">≈ {{.Money}}</b><span data-portion-label>{{$.Results.ServingLabel}}</span></div>{{end}}
    {{template "table-action" .}}
   </div>
  </article>

@@ -485,89 +485,113 @@ document.querySelectorAll(".social-channels [data-channel]").forEach(function(li
   filter();
 })();
 
-// Сортировка и расчёт цены блюда для всей семьи. Карточки остаются ссылками и без JavaScript.
-(function(){
-  var root=document.querySelector('[data-meal-shelf]');
-  if(!root)return;
-  var grid=root.querySelector('.rgrid'), controls=root.querySelector('.shelf-controls');
-  var items=Array.from(grid.querySelectorAll('[data-meal]'));
-  var limit=root.querySelector('#meal-limit'), status=root.querySelector('#meal-status');
-  if(status&&!root.querySelector('[data-count]'))return;
-  var selected='',servings=1,order='default',d=root.dataset, digits=Number(d.decimals);
-  var formatter=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:digits,minimumFractionDigits:digits});
-  function money(n){
-    var value=formatter.format(n);
-    return d.prefix==='true'?d.currency+value:value+' '+d.currency;
-  }
-  function mark(key,value){
-    root.querySelectorAll('[data-'+key+']').forEach(function(b){
-      b.setAttribute('aria-pressed',String(b.dataset[key]===value));
+// Все подборки доступны по обычным ссылкам, в том числе без JavaScript.
+(function () {
+  var meals = document.querySelector('.calorie-filter');
+  if (meals) {
+    meals.hidden = false;
+    meals.addEventListener('click', function (event) {
+      var choice = event.target.closest('button');
+      if (!choice) return;
+      meals.querySelectorAll('button').forEach(function (b) {
+        b.setAttribute('aria-pressed', String(b === choice));
+      });
+      document.querySelectorAll('.shelf-tile[data-slot]').forEach(function (tile) {
+        tile.hidden = !!choice.dataset.slot && tile.dataset.slot !== choice.dataset.slot;
+      });
     });
   }
-  function reorder(){
-    var sorted=items.slice();
-    if(order!=='default'){
-      function metric(el){
-        if(order==='cost')return Number(el.dataset.cost)||Infinity;
-        if(order==='protein')return -Number(el.dataset.protein);
-        return Number(el.dataset.time);
-      }
-      sorted.sort(function(a,b){return metric(a)-metric(b);});
-    }
-    sorted.forEach(function(el){grid.appendChild(el);});
-    mark('sort',order);
-  }
-  function update(){
-    if(!status)return;
-    var input=limit?limit.value.trim().replace(/[\s\u00a0]/g,'').replace(',','.'):'';
-    var valid=!input||/^\d+(\.\d{0,2})?$/.test(input);
-    var max=valid&&input?Number(input):Infinity;
-    if(limit){
-      limit.setAttribute('aria-invalid',String(!valid));
-      root.querySelector('[data-servings]').textContent=servings;
-      root.querySelector('[data-change="-1"]').disabled=servings===1;
-      root.querySelector('[data-change="1"]').disabled=servings===12;
-    }
-    mark('slot',selected);
-    root.querySelector('[data-reset]').disabled=!input&&!selected&&servings===1&&order==='default';
-    var count=0,min=Infinity;
-    items.forEach(function(el){
-      var cost=Number(el.dataset.cost);
-      var total=cost?Number((cost*servings).toFixed(digits)):Infinity;
-      var matches=!selected||el.dataset.meal===selected;
-      if(matches)min=Math.min(min,total);
-      el.hidden=!matches||total>max;
-      if(!el.hidden)count++;
-      if(cost){
-        el.querySelector('.meal-total').textContent='≈ '+money(total);
-        el.querySelector('[data-portion-label]').textContent=servings===1?'за порцию':'за '+servings+(servings<=4?' порции':' порций');
-      }
+  var toggle = document.querySelector('.calorie-toggle');
+  if (toggle) {
+    toggle.hidden = false;
+    toggle.addEventListener('click', function () {
+      toggle.setAttribute('aria-expanded', String(toggle.getAttribute('aria-expanded') !== 'true'));
     });
-    root.querySelector('[data-meal-title]').textContent=root.querySelector('[data-slot][aria-pressed="true"]').textContent;
-    root.querySelector('[data-count]').textContent=count;
-    status.textContent=!valid?'Введите сумму числом, например 300.':count?'':
-      isFinite(min)?'Блюд на эту сумму нет. Минимальный бюджет для выбранных порций — '+money(min)+'.':'В этой категории пока нет блюд.';
-    status.hidden=!status.textContent;
   }
-  root.addEventListener('click',function(e){
-    var b=e.target.closest('button');
-    if(!b||b.hasAttribute('data-table-add'))return;
-    if(b.classList.contains('calorie-toggle')){
-      b.setAttribute('aria-expanded',String(b.getAttribute('aria-expanded')!=='true'));
+})();
+
+// При пересчёте бюджета сохраняем фокус в форме. Сервер отбирает блюда до разбивки на страницы.
+(function () {
+  var root = document.querySelector('[data-budget]');
+  if (!root || !window.AbortController || !window.fetch) return;
+  var form = root.querySelector('form');
+  var servings = form.elements.servings;
+  var limit = form.elements.limit;
+  var steps = form.querySelectorAll('[data-change]');
+  var status = root.querySelector('#meal-status');
+  var results = root.querySelector('.browse-results');
+  var timer, request;
+
+  function setSteps() {
+    steps.forEach(function (b) {
+      b.disabled = Number(b.dataset.change) < 0 ? servings.valueAsNumber <= 1 : servings.valueAsNumber >= 12;
+    });
+  }
+
+  function destination(link) {
+    var url = new URL(link || form.action, location.href);
+    url.searchParams.delete('page');
+    new FormData(form).forEach(function (v, name) {
+      if (link && (name === 'slot' || name === 'order')) return;
+      if (!v.trim() || (name === 'servings' && v === '1')) url.searchParams.delete(name);
+      else url.searchParams.set(name, v.trim());
+    });
+    return url;
+  }
+
+  function schedule(delay) {
+    clearTimeout(timer);
+    if (request) request.abort();
+    setSteps();
+    results.removeAttribute('aria-busy');
+    servings.setAttribute('aria-invalid', String(!servings.validity.valid));
+    limit.setAttribute('aria-invalid', String(!limit.validity.valid));
+    status.hidden = form.checkValidity();
+    if (!status.hidden) {
+      status.textContent = !servings.validity.valid ? 'Укажите от 1 до 12 порций.' : 'Введите сумму цифрами, например 250 или 250,50.';
       return;
     }
-    if(b.hasAttribute('data-sort')){order=b.dataset.sort;reorder();}
-    if(b.hasAttribute('data-change'))servings=Math.max(1,Math.min(12,servings+Number(b.dataset.change)));
-    if(b.hasAttribute('data-slot'))selected=b.dataset.slot;
-    if(b.hasAttribute('data-reset')){
-      selected='';servings=1;order='default';
-      if(limit)limit.value='';
-      reorder();
-    }
-    update();
+    results.setAttribute('aria-busy', 'true');
+    timer = setTimeout(async function () {
+      var url = destination();
+      var controller = new AbortController();
+      request = controller;
+      try {
+        var res = await fetch(url, { signal: controller.signal });
+        if (!res.ok) throw new Error(String(res.status));
+        var html = await res.text();
+        if (controller.signal.aborted) return;
+        var next = new DOMParser().parseFromString(html, 'text/html').querySelector('[data-budget]');
+        results.replaceChildren(...next.querySelector('.browse-results').children);
+        root.querySelector('[data-slots]').replaceChildren(...next.querySelector('[data-slots]').children);
+        history.replaceState(history.state, '', url);
+        document.dispatchEvent(new Event('racion:recipes-updated'));
+      } catch (error) {
+        if (!controller.signal.aborted) location.assign(url);
+      } finally {
+        if (!controller.signal.aborted) results.removeAttribute('aria-busy');
+      }
+    }, delay);
+  }
+
+  steps.forEach(function (b) {
+    b.hidden = false;
+    b.addEventListener('click', function () {
+      servings.value = Math.max(1, Math.min(12, (Math.round(servings.valueAsNumber) || 1) + Number(b.dataset.change)));
+      schedule(90);
+    });
   });
-  if(limit)limit.addEventListener('input',update);
-  update();
-  if(controls)controls.hidden=false;
-  root.querySelectorAll('[data-enhance]').forEach(function(el){el.hidden=false;});
+  setSteps();
+  form.querySelector('[type=submit]').hidden = true;
+  form.addEventListener('input', function () { schedule(300); });
+  form.addEventListener('submit', function (event) {
+    event.preventDefault();
+    schedule(0);
+  });
+  // Если выбрали сортировку во время ввода, учитываем ещё не отправленные значения.
+  root.addEventListener('click', function (event) {
+    var link = event.target.closest('[data-slots] a, .browse-order a, .pager a');
+    if (!link || !results.hasAttribute('aria-busy')) return;
+    link.href = destination(link.href).href;
+  });
 })();
