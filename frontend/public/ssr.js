@@ -485,6 +485,37 @@ document.querySelectorAll(".social-channels [data-channel]").forEach(function(li
   filter();
 })();
 
+// Расчёт на одну порцию. Смена порядка не меняет продукты и размер порции.
+(function () {
+  var box = document.getElementById('food-share');
+  if (!box) return;
+  var list = box.querySelector('ol');
+  var rows = Array.from(list.children);
+  var order = box.querySelector('.food-share__order');
+  var buttons = order.querySelectorAll('button');
+  var total = function (key) {
+    return rows.reduce(function (sum, row) { return sum + Number(row.dataset[key]); }, 0);
+  };
+  if (rows.length > 1 && total('protein') > 0) order.hidden = false;
+  buttons.forEach(function (button) {
+    button.addEventListener('click', function () {
+      var key = button.dataset.rank;
+      var amount = total(key);
+      buttons.forEach(function (b) { b.setAttribute('aria-pressed', String(b === button)); });
+      list.setAttribute('aria-label', key === 'energy' ? 'Продукты по убыванию калорийности' : 'Продукты по убыванию количества белка');
+      rows.slice().sort(function (a, b) { return Number(b.dataset[key]) - Number(a.dataset[key]); })
+        .forEach(function (row) {
+          var percent = amount ? 100 * Number(row.dataset[key]) / amount : 0;
+          row.querySelector('rect').setAttribute('width', percent.toFixed(2) + '%');
+          list.appendChild(row);
+        });
+    });
+  });
+  var jump = document.querySelector('.recipe-jumps a[href="#food-share"]');
+  if (jump) jump.addEventListener('click', function () { box.open = true; });
+  if (location.hash === '#food-share') box.open = true;
+})();
+
 // Все подборки доступны по обычным ссылкам, в том числе без JavaScript.
 (function () {
   var meals = document.querySelector('.calorie-filter');

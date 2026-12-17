@@ -1358,6 +1358,38 @@ body:has(.tablebar:not([hidden])) .sitefoot {
   output { color: var(--ds-label-primary); font-size: 16px; font-weight: 600; }
   span { font-size: 13px; line-height: 1.4; color: var(--ds-label-secondary); }
 }
+.food-share {
+  --ink: color-mix(in srgb, var(--ds-label-primary) 55%, var(--ds-label-secondary));
+  --accent: light-dark(#0862c9,#74b7ff);
+  border-top: 1px solid var(--ds-separator);
+  margin-top: 6px;
+  scroll-margin-top: 88px;
+  summary {
+    cursor: pointer; display: flex; align-items: center; justify-content: space-between;
+    color: var(--accent); min-height: 44px; padding: 8px 4px 8px 0; gap: 12px;
+    font-weight: 600; font-size: 15px; line-height: 1.25; list-style: none;
+    &::-webkit-details-marker { display: none; }
+    &::after { content: ''; width: 8px; height: 8px; flex: none; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: translateY(-2px) rotate(45deg); }
+  }
+  &[open] summary::after { transform: translateY(2px) rotate(225deg); }
+  p { color: var(--ink); margin: 0 0 10px; font-size: 13px; line-height: 1.35; }
+  &__order:not([hidden]) {
+    display: flex; border-radius: var(--ds-radius-md); padding: 3px; background: var(--ds-fill-3);
+    button {
+      flex: 1; background: none; min-height: 44px; font: inherit; font-size: 14px; cursor: pointer;
+      border: 0; border-radius: var(--ds-radius-sm); color: var(--ink); font-weight: 600;
+      &[aria-pressed=true] { background: var(--ds-bg-elevated); color: var(--ds-label-primary); box-shadow: var(--ds-shadow-xs); }
+    }
+  }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  ol { margin: 0; padding: 0; list-style: none; }
+  li { margin-top: 15px; font-size: 13px; line-height: 1.35; font-variant-numeric: tabular-nums; color: var(--ink); }
+  li > div { display: flex; justify-content: space-between; gap: 2px 6px; flex-wrap: wrap; align-items: baseline; }
+  a { color: var(--ds-label-primary); font-size: 15px; font-weight: 600; overflow-wrap: anywhere; text-decoration-color: var(--ds-separator); text-underline-offset: 3px; }
+  a:hover { color: var(--accent); }
+  svg { display: block; margin: 6px 0; border-radius: 3px; background: var(--ds-fill-3); fill: var(--accent); }
+  &:has([data-rank=protein][aria-pressed=true]) svg { fill: light-dark(#008469, #53dbb8); }
+}
 .recipe-jumps .chip:last-child { background: var(--ds-blue-tint); color: var(--ds-blue); border-color: transparent; }
 .rpage :is(#ings, #steps, .steps__item) { scroll-margin-block-start: 88px; }
 .step-hint {

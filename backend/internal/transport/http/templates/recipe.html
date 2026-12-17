@@ -20,10 +20,11 @@
       <div><dt>{{t .L "recipe.protein"}}</dt><dd class="num">{{t .L "recipe.g" (kcal .Protein)}}</dd></div>
       {{end}}
     </dl>
-    {{with .Hint}}<nav class="rpage__tags recipe-jumps" aria-label="Перейти к разделу рецепта">
+    {{if or .Nutrients .Hint}}<nav class="rpage__tags recipe-jumps" aria-label="Перейти к разделу рецепта">
       <a class="chip chip--sm" href="#ings">Продукты</a>
       <a class="chip chip--sm" href="#steps">Приготовление</a>
-      <a class="chip chip--sm" href="#step-{{.Step}}">Совет к шагу {{.Step}}</a>
+      {{if .Nutrients}}<a class="chip chip--sm" href="#food-share">Калории и белок</a>{{end}}
+      {{with .Hint}}<a class="chip chip--sm" href="#step-{{.Step}}">Совет к шагу {{.Step}}</a>{{end}}
     </nav>{{end}}
     {{if .StoreNote}}<p class="rpage__store">{{.StoreNote}}</p>{{end}}
     {{if .Tags}}<div class="rpage__tags">{{range .Tags}}<a class="chip chip--sm" href="{{.Href}}">{{.Label}}</a>{{end}}</div>{{end}}
@@ -206,7 +207,7 @@
     <aside class="rpage__aside">
       <section class="panel" aria-labelledby="nutri">
         <h2 id="nutri" class="panel__title">{{t .L "recipe.nutri"}}</h2>
-        <p class="panel__sub">{{t .L "recipe.nutri.sub"}}</p>
+        <p class="panel__sub">{{if and .JarLabel (eq .L "ru")}}На одну банку и доля от 2000 ккал{{else}}{{t .L "recipe.nutri.sub"}}{{end}}</p>
         <table class="nutri">
           <tr><th>{{t .L "recipe.calories"}}</th><td class="num">{{t .L "recipe.kcal" (kcal .Kcal)}}</td><td class="num nutri__pct">{{.Pct.Kcal}}%</td></tr>
           <tr><th>{{t .L "recipe.proteins"}}</th><td class="num">{{t .L "recipe.g" (kcal .Protein)}}</td><td class="num nutri__pct">{{.Pct.Protein}}%</td></tr>
@@ -214,6 +215,25 @@
           <tr><th>{{t .L "recipe.carbs"}}</th><td class="num">{{t .L "recipe.g" (kcal .Carb)}}</td><td class="num nutri__pct">{{.Pct.Carb}}%</td></tr>
           <tr><th>{{t .L "recipe.per100"}}</th><td class="num">{{t .L "recipe.kcal" (kcal .Per100)}}</td><td></td></tr>
         </table>
+        {{if .Nutrients}}
+        <details class="food-share" id="food-share">
+          <summary>Калории и белок по продуктам</summary>
+          <p>{{if .JarLabel}}На одну банку{{else}}На одну порцию{{end}} по исходному рецепту. Значения округлены.</p>
+          <div class="food-share__order" role="group" aria-label="Сначала продукты, в которых больше" hidden>
+            <button type="button" aria-pressed="true" data-rank="energy">Калории</button>
+            <button type="button" aria-pressed="false" data-rank="protein">Белок</button>
+          </div>
+          <ol aria-label="Продукты по убыванию калорийности">
+            {{range .Nutrients}}
+            <li data-energy="{{.Energy}}" data-protein="{{.Protein}}">
+              <div><a href="#ing-{{.Line}}">{{.Name}}</a><span>{{.Quantity}}</span></div>
+              <svg width="100%" height="5" aria-hidden="true"><rect width="{{.EnergyShare $.Kcal}}%" height="5" rx="2.5"/></svg>
+              <div><span>{{.CaloriesText}} ккал</span><span>{{.ProteinText}} г белка</span></div>
+            </li>
+            {{end}}
+          </ol>
+        </details>
+        {{end}}
       </section>
 
       {{if .Priced}}

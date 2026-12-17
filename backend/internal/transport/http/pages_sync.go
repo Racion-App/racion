@@ -60,7 +60,14 @@ func (s *Server) pageList() []service.Page {
 			if l == i18n.RU {
 				guides = kitchenRecipeLinks(rc)
 			}
-			if version := shoppingVersion(cat, rc, l); version != nil {
+			version := shoppingVersion(cat, rc, l)
+			if rows := recipeNutrients(cat, rc, l); len(rows) > 0 {
+				if version == nil {
+					version = recipeHint(rc, l)
+				}
+				version = []any{version, rows}
+			}
+			if version != nil {
 				if len(guides) > 0 {
 					version = []any{version, guides}
 				}

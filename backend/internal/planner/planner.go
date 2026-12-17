@@ -318,18 +318,23 @@ func (c *Catalog) allowed(r Recipe, e effective) bool {
 // Allowed — публичная версия для тестов и API.
 func (c *Catalog) Allowed(r Recipe, p Params) bool { return c.allowed(r, c.effective(p)) }
 
+// NutritionFor возвращает КБЖУ указанного количества продукта.
+// Для штучных продуктов справочные значения даны на штуку, для остальных на 100 г или мл.
+func (ing Ingredient) NutritionFor(amount float64) (kcal, prot, fat, carb float64) {
+	if ing.Unit != "pcs" {
+		amount /= 100
+	}
+	return ing.Kcal * amount, ing.Protein * amount, ing.Fat * amount, ing.Carb * amount
+}
+
 // Nutrition — КБЖУ на одну порцию.
 func (c *Catalog) Nutrition(r Recipe) (kcal, prot, fat, carb float64) {
 	for _, ri := range r.Ingredients {
-		ing := c.Ingredients[ri.IngredientID]
-		k := ri.Amount
-		if ing.Unit != "pcs" {
-			k = ri.Amount / 100
-		}
-		kcal += ing.Kcal * k
-		prot += ing.Protein * k
-		fat += ing.Fat * k
-		carb += ing.Carb * k
+		k, p, f, b := c.Ingredients[ri.IngredientID].NutritionFor(ri.Amount)
+		kcal += k
+		prot += p
+		fat += f
+		carb += b
 	}
 	return
 }
