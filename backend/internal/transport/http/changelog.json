@@ -1,5 +1,14 @@
 [
  {
+  "version": "1.64",
+  "date": "2026-12-17",
+  "title": {"ru": "Как разделить продукты между шагами", "en": "Using ingredients across steps"},
+  "items": {
+   "ru": ["Уточнили шаги в десяти рецептах. В блинчиках с абрикосами объяснили, как разделить яйцо между тестом и заливкой. В сырниках указали, какую часть сахара оставить для апельсинового соуса.", "Обновили переводы и семь иллюстраций. У банановых роллов теперь видна начинка, у шоколадного пирога на рикотте можно рассмотреть мякиш."],
+   "en": ["Ten recipes now explain how to divide ingredients between steps, including how much egg to set aside for the apricot crêpe topping and how much sugar to save for the orange sauce on syrniki.", "We updated the translations and seven illustrations. You can now see the filling in the banana rolls and the crumb of the chocolate ricotta cake."]
+  }
+ },
+ {
   "version": "1.63",
   "date": "2026-12-17",
   "title": {"ru": "Когда начинать готовить", "en": "Planning your cooking time"},
