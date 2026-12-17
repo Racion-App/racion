@@ -1,0 +1,71 @@
+{{define "budget-browser"}}
+<div class="recipe-browser">
+ <header class="browse-heading">
+  <h1 class="pages__title">{{.Guide.Title}}</h1>
+  <details class="budget-help">
+   <summary class="browse-link">{{template "browse-icon" "info"}}Как считаем цену</summary>
+   <p>{{.Guide.Tip}}</p>
+  </details>
+ </header>
+ {{template "discovery" .}}
+ <div class="browse-layout" data-meal-shelf data-currency="{{.Country.Symbol}}" data-decimals="{{.Country.Decimals}}" data-prefix="{{.Country.SymbolBefore}}">
+  <aside class="browse-rail budget-rail" aria-label="Подбор блюд" data-enhance hidden>
+   {{if .Priced}}
+   <div class="budget-fields">
+    <div>
+     <b id="serving-label">Порции</b>
+     <div class="shelf-counter" role="group" aria-labelledby="serving-label">
+      <button type="button" data-change="-1" aria-label="Убрать порцию" disabled>−</button>
+      <output data-servings>1</output>
+      <button type="button" data-change="1" aria-label="Добавить порцию">+</button>
+     </div>
+    </div>
+    <label for="meal-limit">Бюджет на блюдо
+     <span class="budget-input">
+      <input type="text" inputmode="decimal" autocomplete="off" class="form-control" id="meal-limit" placeholder="Без лимита" aria-describedby="meal-status">
+      <span>{{.Country.Symbol}}</span>
+     </span>
+    </label>
+   </div>
+   {{else}}<p>Цены пока недоступны. Выберите приём пищи или время готовки.</p>{{end}}
+   <div class="browse-choices" data-slots role="group" aria-label="Приём пищи">
+    <button type="button" data-slot="" aria-pressed="true"><span>Все <span>блюда</span></span></button>
+    <button type="button" data-slot="breakfast" aria-pressed="false">Завтрак</button>
+    <button type="button" data-slot="lunch" aria-pressed="false">Обед</button>
+    <button type="button" data-slot="dinner" aria-pressed="false">Ужин</button>
+    <button type="button" data-slot="snack" aria-pressed="false">Перекус</button>
+   </div>
+  </aside>
+  <section class="browse-results">
+   <div class="browse-row">
+    <h2 aria-live="polite" aria-atomic="true"><span data-meal-title>Все блюда</span> <span class="browse-count" data-count>{{len .Cards}}</span></h2>
+    <button type="button" data-reset class="browse-link" data-enhance hidden disabled>{{template "browse-icon" "reset"}}Сбросить</button>
+    <div class="browse-order" role="group" data-order data-enhance aria-label="Порядок рецептов" hidden>
+     <button type="button" data-sort="default" aria-pressed="true">По списку</button>
+     <button type="button" data-sort="time" aria-pressed="false">Быстрее</button>
+     {{if .Priced}}<button type="button" data-sort="cost" aria-pressed="false">Дешевле</button>{{end}}
+    </div>
+   </div>
+   <p id="meal-status" class="browse-empty" role="status" hidden></p>
+   <div class="rgrid budget-grid">
+    {{range .Cards}}
+    <article data-meal="{{.Slot}}" data-time="{{.TimeMin}}" data-cost="{{if .Money}}{{.Cost}}{{end}}" class="budget-card">
+     <a class="rcard" href="{{.Href}}">
+      {{if .Image}}<img class="rcard__img" src="{{.Image}}" alt="" loading="lazy">{{end}}
+      <span class="rcard__body">
+       <span class="rcard__title">{{.Title}}</span>
+       <span class="budget-meta"><span>{{template "browse-icon" "time"}}{{.TimeLabel}}</span><span>{{.KcalLabel}}</span><span>{{.Slot_}}</span></span>
+      </span>
+     </a>
+     <div class="budget-bottom">
+      {{if .Money}}<div class="budget-price"><b class="meal-total">≈ {{.Money}}</b><span data-portion-label>за порцию</span></div>{{end}}
+      {{template "table-action" .}}
+     </div>
+    </article>
+    {{end}}
+   </div>
+  </section>
+ </div>
+ <p class="shelf-tip">Добавьте блюда в <a href="/table">свой стол</a> и укажите порции для списка покупок.</p>
+</div>
+{{end}}

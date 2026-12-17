@@ -429,26 +429,59 @@ document.querySelectorAll(".social-channels [data-channel]").forEach(function(li
   });
 })();
 
-// Быстрый поиск по продуктам без отдельных адресов для каждого запроса.
+// Карточки ведут на страницы продуктов даже без JavaScript.
 (function(){
-  var form=document.querySelector('[data-find-product]');
+  var root=document.querySelector('[data-product-browser]');
+  if(!root)return;
+  var form=root.querySelector('[data-find-product]');
   if(!form)return;
-  var input=form.querySelector('input'),status=form.querySelector('p');
-  var cards=Array.from(document.querySelectorAll('[data-product-list] [data-product]'));
+  var input=form.querySelector('input'), list=root.querySelector('[data-product-list]');
+  var cards=Array.from(list.querySelectorAll('[data-product]'));
+  var group=form.querySelector('[data-group=""]');
+  var sort=root.querySelector('[data-product-sort]');
+  var empty=root.querySelector('.browse-empty');
   function normalize(s){return s.toLowerCase().replace(/ё/g,'е').trim();}
   function filter(){
-    var query=normalize(input.value),count=0;
+    var query=normalize(input.value), count=0;
     var stem=query.length>=4?query.replace(/ец$/,'ц').replace(/[аоыяи]$/,''):query;
     cards.forEach(function(card){
       var words=normalize(card.dataset.product);
-      card.hidden=!words.includes(query)&&!words.includes(stem);
+      card.hidden=(group.dataset.group!==''&&card.dataset.category!==group.dataset.group)||
+        (!words.includes(query)&&!words.includes(stem));
       if(!card.hidden)count++;
     });
-    status.textContent=!query?'':count?'Найдено продуктов · '+count:'Такого продукта в списке нет. Попробуйте другое название.';
-    status.hidden=!query;
+    root.querySelector('[data-product-title]').textContent=group.textContent.trim();
+    root.querySelector('[data-product-count]').textContent=count;
+    empty.hidden=count!==0;
+    list.hidden=count===0;
   }
+  function select(button){
+    group.setAttribute('aria-pressed','false');
+    group=button;
+    group.setAttribute('aria-pressed','true');
+    filter();
+  }
+  form.querySelectorAll('[data-group]').forEach(function(button){
+    if(button.dataset.group&&!cards.some(function(card){return card.dataset.category===button.dataset.group;})){
+      button.hidden=true;
+    }
+    button.addEventListener('click',function(){select(button);});
+  });
+  sort.addEventListener('click',function(){
+    var alpha=sort.getAttribute('aria-pressed')!=='true';
+    sort.setAttribute('aria-pressed',String(alpha));
+    var ordered=alpha?cards.slice().sort(function(a,b){
+      return a.dataset.product.localeCompare(b.dataset.product,'ru');
+    }):cards;
+    ordered.forEach(function(card){list.appendChild(card);});
+  });
+  root.querySelector('[data-product-reset]').addEventListener('click',function(){
+    input.value='';
+    select(form.querySelector('[data-group=""]'));
+    input.focus();
+  });
   input.addEventListener('input',filter);
-  form.hidden=false;
+  form.hidden=sort.hidden=false;
   filter();
 })();
 
@@ -458,7 +491,8 @@ document.querySelectorAll(".social-channels [data-channel]").forEach(function(li
   if(!root)return;
   var grid=root.querySelector('.rgrid'), controls=root.querySelector('.shelf-controls');
   var items=Array.from(grid.querySelectorAll('[data-meal]'));
-  var limit=controls.querySelector('#meal-limit'), status=controls.querySelector('#meal-status');
+  var limit=root.querySelector('#meal-limit'), status=root.querySelector('#meal-status');
+  if(status&&!root.querySelector('[data-count]'))return;
   var selected='',servings=1,order='default',d=root.dataset, digits=Number(d.decimals);
   var formatter=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:digits,minimumFractionDigits:digits});
   function money(n){
@@ -466,7 +500,7 @@ document.querySelectorAll(".social-channels [data-channel]").forEach(function(li
     return d.prefix==='true'?d.currency+value:value+' '+d.currency;
   }
   function mark(key,value){
-    controls.querySelectorAll('[data-'+key+']').forEach(function(b){
+    root.querySelectorAll('[data-'+key+']').forEach(function(b){
       b.setAttribute('aria-pressed',String(b.dataset[key]===value));
     });
   }
@@ -484,15 +518,18 @@ document.querySelectorAll(".social-channels [data-channel]").forEach(function(li
     mark('sort',order);
   }
   function update(){
-    if(!limit)return;
-    var input=limit.value.trim().replace(/[\s\u00a0]/g,'').replace(',','.');
+    if(!status)return;
+    var input=limit?limit.value.trim().replace(/[\s\u00a0]/g,'').replace(',','.'):'';
     var valid=!input||/^\d+(\.\d{0,2})?$/.test(input);
     var max=valid&&input?Number(input):Infinity;
-    limit.setAttribute('aria-invalid',String(!valid));
+    if(limit){
+      limit.setAttribute('aria-invalid',String(!valid));
+      root.querySelector('[data-servings]').textContent=servings;
+      root.querySelector('[data-change="-1"]').disabled=servings===1;
+      root.querySelector('[data-change="1"]').disabled=servings===12;
+    }
     mark('slot',selected);
-    controls.querySelector('[data-servings]').textContent=servings;
-    controls.querySelector('[data-change="-1"]').disabled=servings===1;
-    controls.querySelector('[data-change="1"]').disabled=servings===12;
+    root.querySelector('[data-reset]').disabled=!input&&!selected&&servings===1&&order==='default';
     var count=0,min=Infinity;
     items.forEach(function(el){
       var cost=Number(el.dataset.cost);
@@ -502,31 +539,31 @@ document.querySelectorAll(".social-channels [data-channel]").forEach(function(li
       el.hidden=!matches||total>max;
       if(!el.hidden)count++;
       if(cost){
-        var extra=el.querySelector('.meal-total');
-        if(!extra){
-          extra=document.createElement('span');
-          extra.className='meal-total num';
-          el.querySelector('.rcard__body').appendChild(extra);
-        }
-        extra.textContent=servings===1?'За порцию ≈ '+money(total):'За '+servings+(servings<=4?' порции':' порций')+' ≈ '+money(total);
+        el.querySelector('.meal-total').textContent='≈ '+money(total);
+        el.querySelector('[data-portion-label]').textContent=servings===1?'за порцию':'за '+servings+(servings<=4?' порции':' порций');
       }
     });
-    status.textContent=!valid?'Введите сумму числом, например 300.':count?'Блюд на выбор · '+count:
-      isFinite(min)?'Блюд на эту сумму нет. Минимум для выбранных порций — '+money(min)+'.':'Нет блюд с известной ценой.';
+    root.querySelector('[data-meal-title]').textContent=root.querySelector('[data-slot][aria-pressed="true"]').textContent;
+    root.querySelector('[data-count]').textContent=count;
+    status.textContent=!valid?'Введите сумму числом, например 300.':count?'':
+      isFinite(min)?'Блюд на эту сумму нет. Минимальный бюджет для выбранных порций — '+money(min)+'.':'В этой категории пока нет блюд.';
+    status.hidden=!status.textContent;
   }
-  controls.addEventListener('click',function(e){
+  root.addEventListener('click',function(e){
     var b=e.target.closest('button');
-    if(!b)return;
-    if(b.hasAttribute('data-sort')){order=b.dataset.sort;reorder();return;}
+    if(!b||b.hasAttribute('data-table-add'))return;
+    if(b.hasAttribute('data-sort')){order=b.dataset.sort;reorder();}
     if(b.hasAttribute('data-change'))servings=Math.max(1,Math.min(12,servings+Number(b.dataset.change)));
     if(b.hasAttribute('data-slot'))selected=b.dataset.slot;
     if(b.hasAttribute('data-reset')){
-      selected='';servings=1;order='default';limit.value='';reorder();
+      selected='';servings=1;order='default';
+      if(limit)limit.value='';
+      reorder();
     }
     update();
   });
   if(limit)limit.addEventListener('input',update);
   update();
-  controls.hidden=false;
-  if(limit)root.classList.add('has-totals');
+  if(controls)controls.hidden=false;
+  root.querySelectorAll('[data-enhance]').forEach(function(el){el.hidden=false;});
 })();

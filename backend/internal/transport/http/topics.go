@@ -377,7 +377,38 @@ func topicOG(base, cover string, l i18n.Lang) string {
 	return ogImage(base, cover)
 }
 
-// cookHubPage — /cook: все темы с числом рецептов.
+// Группы используются только для навигации. Состав рецептов по-прежнему
+// задаёт тема, а изображение продукта берём из того же каталога.
+type topicGroup struct {
+	Key, Label string
+	Slugs      []string
+}
+
+var topicGroups = []topicGroup{
+	{"veg", "Овощи и грибы", strings.Fields("potato zucchini pumpkin eggplant cabbage cauliflower broccoli mushrooms tomatoes peppers beets spinach corn cucumbers carrots")},
+	{"fruit", "Фрукты и ягоды", strings.Fields("apples bananas avocado berries pears strawberries oranges")},
+	{"meat", "Мясо и птица", strings.Fields("chicken chicken-breast mince pork beef turkey liver sausages")},
+	{"fish", "Рыба и морепродукты", strings.Fields("fish salmon pollock-cod shrimp squid tuna")},
+	{"milk", "Молочное и яйца", strings.Fields("cottage-cheese eggs cheese kefir mozzarella yogurt sour-cream")},
+	{"grain", "Крупы и бобовые", strings.Fields("rice buckwheat oats lentils chickpeas beans tofu bulgur")},
+	{"pantry", "Другие продукты", strings.Fields("pasta lavash chocolate puff-pastry")},
+}
+
+func (s *Server) topicIngredientImage(t topic) string {
+	// Чтобы у общей темы и отдельного продукта были разные иллюстрации.
+	preferred := map[string]string{"chicken": "chicken_whole", "fish": "mackerel"}[t.Slug]
+	if image := s.catalog.Ingredients[preferred].Image; image != "" {
+		return image
+	}
+	for _, id := range t.IDs {
+		if image := s.catalog.Ingredients[id].Image; image != "" {
+			return image
+		}
+	}
+	return ""
+}
+
+// cookHubPage — /recipes/from: все темы с числом рецептов.
 func (s *Server) cookHubPage(w http.ResponseWriter, r *http.Request) {
 	pl, ok := s.stableLocale(r)
 	if !ok || !topicLang(pl.L) {
@@ -387,17 +418,25 @@ func (s *Server) cookHubPage(w http.ResponseWriter, r *http.Request) {
 	l := pl.L
 	base := s.baseURL(r)
 	type item struct {
-		Name, Of, Href, Cover, Keywords string
-		Count                           int
+		Name, Of, Href, Cover, Keywords, Group string
+		Count                                  int
 	}
 	var items []item
-	total := 0
+	groupBySlug := make(map[string]string)
+	for _, group := range topicGroups {
+		for _, slug := range group.Slugs {
+			groupBySlug[slug] = group.Key
+		}
+	}
 	for _, t := range topics {
 		rs := s.topicRecipes(t, l)
 		if len(rs) < 4 {
 			continue
 		}
-		cover := s.topicCover(t, rs)
+		cover := s.topicIngredientImage(t)
+		if cover == "" {
+			cover = s.topicCover(t, rs)
+		}
 		var keywords []string
 		if l == i18n.RU {
 			for _, id := range t.IDs {
@@ -406,9 +445,9 @@ func (s *Server) cookHubPage(w http.ResponseWriter, r *http.Request) {
 				}
 			}
 		}
-		items = append(items, item{t.Name[string(l)], t.Of[string(l)], pl.P + "/recipes/from/" + t.Slug, cover, strings.Join(keywords, " "), len(rs)})
-		total += len(rs)
+		items = append(items, item{t.Name[string(l)], t.Of[string(l)], pl.P + "/recipes/from/" + t.Slug, cover, strings.Join(keywords, " "), groupBySlug[t.Slug], len(rs)})
 	}
+	slices.SortStableFunc(items, func(a, b item) int { return b.Count - a.Count })
 	var alts []altLink
 	for _, al := range topicLangs {
 		m := i18n.Meta(al)
@@ -416,7 +455,7 @@ func (s *Server) cookHubPage(w http.ResponseWriter, r *http.Request) {
 	}
 	data := map[string]any{
 		"Base": pageBase{User: currentUser(r) != nil, Title: i18n.T(l, "cook.hub.title") + " — " + i18n.T(l, "page.brand"), Description: i18n.T(l, "cook.hub.desc", len(items)), Canonical: base + pl.P + "/recipes/from", OGImage: brandOG(base, l), OGWide: true, Alternates: alts},
-		"L":    l, "P": pl.P, "Country": pl.Country, "NavRecipes": true, "Items": items, "Total": len(items), "DiscoveryPath": "/recipes/from",
+		"L":    l, "P": pl.P, "Country": pl.Country, "NavRecipes": true, "Items": items, "Total": len(items), "DiscoveryPath": "/recipes/from", "Groups": topicGroups,
 	}
 	var buf bytes.Buffer
 	if err := pageTpl.ExecuteTemplate(&buf, "cook.html", data); err != nil {

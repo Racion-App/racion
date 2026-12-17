@@ -35,7 +35,7 @@
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/icons/icon-192.png">
 <link rel="preload" href="/fonts/InterVariable.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/assets/app.css">
+<link rel="stylesheet" href="/assets/app.css?v=159">
 {{if not .Base.NoTracking}}
 <!-- Yandex.Metrika counter -->
 <script>if(location.hostname==="racion.app"&&document.cookie.indexOf("racion_analytics=0")<0){function later(f){var on=0;function run(){if(on)return;on=1;(window.requestIdleCallback||function(g){setTimeout(g,1)})(f)}function arm(){setTimeout(run,5000);["pointerdown","keydown","scroll","touchstart"].forEach(function(n){window.addEventListener(n,run,{once:true,passive:true})})}if(document.readyState==="complete")arm();else window.addEventListener("load",arm)}later(function(){(function(m,e,t,r,i,k,a){m[i]=m[i]||function(){(m[i].a=m[i].a||[]).push(arguments)};m[i].l=1*new Date();for(var j=0;j<document.scripts.length;j++){if(document.scripts[j].src===r){return;}}k=e.createElement(t),a=e.getElementsByTagName(t)[0],k.async=1,k.src=r,a.parentNode.insertBefore(k,a)})(window,document,"script","https://mc.yandex.ru/metrika/tag.js?id=112818312","ym");ym(112818312,"init",{webvisor:true,clickmap:true,accurateTrackBounce:true,trackLinks:true});});}</script>
@@ -180,7 +180,7 @@
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
   </a>
 </div>
-<script src="/ssr.js" defer></script>
+<script src="/ssr.js?v=159" defer></script>
 <script src="/table.js" defer></script>
 {{if not .Base.NoTracking}}<script src="/consent.js" defer></script>{{end}}
 </body>
@@ -197,10 +197,14 @@
     {{if .Have}}<span class="rcard__have">{{.Have}}</span>{{end}}
   </span>
 </a>
-{{if not .Jar}}<button type="button" class="rcard__add" data-table-add="{{.ID}}" data-l-add="{{.AddLabel}}" data-l-added="{{.AddedLabel}}" aria-pressed="false">
+{{if not .Jar}}{{template "table-action" .}}{{end}}
+</div>
+{{end}}
+
+{{define "table-action"}}
+<button type="button" class="rcard__add" data-table-add="{{.ID}}" data-l-add="{{.AddLabel}}" data-l-added="{{.AddedLabel}}" aria-pressed="false">
   <svg class="rcard__add-i i-plus" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
   <svg class="rcard__add-i i-check" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
   <span data-table-label>{{.AddLabel}}</span>
-</button>{{end}}
-</div>
+</button>
 {{end}}

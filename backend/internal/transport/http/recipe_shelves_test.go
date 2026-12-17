@@ -67,6 +67,27 @@ func TestShelfAvailabilityAndLinks(t *testing.T) {
 	}
 }
 
+func TestTopicGroups(t *testing.T) {
+	groups := map[string]string{}
+	for _, group := range topicGroups {
+		for _, slug := range group.Slugs {
+			if prev, exists := groups[slug]; exists {
+				t.Errorf("duplicate %s in %s and %s", slug, prev, group.Key)
+			}
+			groups[slug] = group.Key
+		}
+	}
+	for _, topic := range topics {
+		if groups[topic.Slug] == "" {
+			t.Errorf("missing group for %s", topic.Slug)
+		}
+		delete(groups, topic.Slug)
+	}
+	if len(groups) != 0 {
+		t.Errorf("unknown products %v", groups)
+	}
+}
+
 func TestShelfDefinitions(t *testing.T) {
 	paths := map[string]bool{}
 	for _, g := range allRecipeShelves {
