@@ -4,8 +4,8 @@
   "date": "2026-12-17",
   "title": {"ru": "Все блюда по способу приготовления", "en": "Browse the recipe catalog by cooking method"},
   "items": {
-   "ru": ["В разделе «По способу готовки» теперь 12 категорий, включая аэрогриль, гриль, блендер и блюда без техники. Число рецептов на карточках обновляется вместе с каталогом.", "Внутри категории можно найти блюдо по названию или продукту, выбрать приём пищи и отсортировать все результаты по времени или цене."],
-   "en": ["The Russian cooking methods directory now covers the full meal catalog across 12 categories, including air fryers, grills and recipes that require no appliances.", "Search by dish or ingredient, filter by meal and sort all matches by cooking time or cost."]
+   "ru": ["В разделе «По способу готовки» теперь 12 категорий, включая аэрогриль, гриль, блендер и блюда без техники. Число рецептов на карточках обновляется вместе с каталогом.", "Внутри категории можно найти блюдо по названию или продукту, выбрать приём пищи и отсортировать все результаты по времени или цене.", "В рецепте картофеля фри с нори и кунжутом теперь есть время и температура для духовки и аэрогриля."],
+   "en": ["The Russian cooking methods directory now covers the full meal catalog across 12 categories, including air fryers, grills and recipes that require no appliances.", "Search by dish or ingredient, filter by meal and sort all matches by cooking time or cost.", "The Russian recipe for nori and sesame fries now includes times and temperatures for both an oven and an air fryer."]
   }
  },
  {
