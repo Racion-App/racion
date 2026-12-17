@@ -89,9 +89,15 @@ export type Weaning = {
 };
 export type WeaningFood = { id: string; group: string; from: number; name: string; img?: string };
 
+export const dinnerStyles = [
+  "home", "russia", "georgia", "mexico", "usa", "fast_food",
+  "europe", "italy", "france", "germany", "greece",
+  "asia", "japan", "china", "korea", "thailand", "india",
+] as const;
+
 export type DinnerPref = {
-  for: string; // adult:0, child:0 — индекс в своём списке, включая тех, кто не ужинает дома
-  style: "home" | "europe" | "asia" | "georgia" | "fast_food";
+  for: string; // family или индекс в полном списке, например adult:0 или child:0
+  style: typeof dinnerStyles[number];
   frequency: "once" | "twice" | "often" | "only";
 };
 
@@ -132,6 +138,7 @@ export const APPETITES = ["small", "normal", "big"] as const;
 
 export type Dish = {
   dinnerStyles?: string[];
+  cuisines?: string[];
   picked?: boolean;
   drinkMl?: number;
   kidNote?: string; // как подать малышу, который ест с общего стола: «виноград — на четвертинки»

@@ -213,7 +213,9 @@ func gramsOf(ing planner.Ingredient, amount float64) float64 {
 	}
 }
 
-func (s *Server) recipePage(w http.ResponseWriter, r *http.Request) {
+func (srv *Server) recipePage(w http.ResponseWriter, r *http.Request) {
+	s := *srv
+	s.catalog = srv.svc.Catalog.Base()
 	pl, ok := s.localeFromPath(r)
 	if !ok {
 		s.notFoundPage(w, r)
@@ -573,7 +575,15 @@ func (s *Server) recipePage(w http.ResponseWriter, r *http.Request) {
 			data["KitchenGuides"] = kitchenRecipeLinks(rc)
 		}
 		menus := append(recipeMenuLinks(rc.ID), s.selectionsForRecipe(rc.ID)...)
-		data["MenuLinks"] = append(menus, shelfLinks(s.catalog, rc.ID)...)
+		var cuisines []recipeMenuLink
+		for _, link := range shelfLinks(s.catalog, rc.ID) {
+			if strings.HasPrefix(link.Href, "/recipes/cuisine/") {
+				cuisines = append(cuisines, link)
+			} else {
+				menus = append(menus, link)
+			}
+		}
+		data["CuisineLinks"], data["MenuLinks"] = cuisines, menus
 	}
 	if err := pageTpl.ExecuteTemplate(&buf, "recipe.html", data); err != nil {
 		s.log.Error("recipe page", zap.Error(err))

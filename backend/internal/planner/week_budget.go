@@ -106,6 +106,7 @@ func (c *Catalog) saveOnPacks(plan *Plan, pools map[string][]Recipe, dinners din
 		}
 		portions := dayPortions(p, plan.SlotPortions, d, slot)
 		tg.variety = p.variety
+		tg.cuisines = mealCuisines(p, d, slot)
 		pool := dinners.candidates(pools[slot], d, slot)
 		s, ok := c.pick(prepPool(p.Prep, pool, d), d, slot, portions, pr, tg, used, mains, ct, rng)
 		if !ok {
@@ -113,7 +114,7 @@ func (c *Catalog) saveOnPacks(plan *Plan, pools map[string][]Recipe, dinners din
 			continue
 		}
 		next := c.weeklyDish(s, slot, portions, pr)
-		dinners.mark(&next, d)
+		dinners.mark(&next, d, s.r)
 		if next.Portions == 0 && portions != plan.SlotPortions[slot] {
 			next.Portions = portions
 		}

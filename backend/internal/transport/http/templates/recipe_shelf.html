@@ -1,7 +1,7 @@
 {{define "discovery"}}
 {{if eq .L "ru"}}
 <nav class="recipe-discovery" aria-label="Как выбрать рецепт">
- {{range discoveryLinks}}<a href="{{.Href}}"{{if and $.DiscoveryPath (eq .Href $.DiscoveryPath)}} aria-current="page"{{end}}><span>{{.Label}}</span><span class="discovery-short">{{if eq .Href "/recipes/from"}}Продукты{{else if eq .Href "/recipes/budget"}}Бюджет{{else if eq .Href "/recipes/calories"}}Калории{{else}}Готовка{{end}}</span></a>{{end}}
+ {{range discoveryLinks}}<a href="{{.Href}}"{{if and $.DiscoveryPath (eq .Href $.DiscoveryPath)}} aria-current="page"{{end}}>{{if eq .Href "/recipes/cuisine"}}<svg class="cuisine-nav-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4" ry="9.5"/><path d="M3 12h18"/></svg>{{end}}<span>{{.Label}}</span><span class="discovery-short">{{if eq .Href "/recipes/from"}}Продукты{{else if eq .Href "/recipes/budget"}}Бюджет{{else if eq .Href "/recipes/calories"}}Калории{{else if eq .Href "/recipes/cuisine"}}Кухни{{else}}Готовка{{end}}</span></a>{{end}}
 </nav>
 {{end}}
 {{end}}
@@ -18,7 +18,11 @@
 <div class="recipe-browser">
  <header class="browse-heading">
   <h1 class="pages__title">{{.Guide.Title}}</h1>
-  {{if .Tiles}}
+  {{if .CuisineGroups}}
+   <span class="browse-total">{{len .Tiles}} {{if eq (len .Tiles) 1}}подборка{{else}}подборок{{end}}</span>
+  {{else if .Guide.Cuisine}}
+   <a class="cuisine-plan" href="/?cuisine={{.Guide.Cuisine}}">Выбрать для меню <span aria-hidden="true">→</span></a>
+  {{else if .Tiles}}
    {{if .MethodTotal}}<span class="browse-total">{{.MethodTotal}} в каталоге</span>
    {{else}}<a class="browse-reference" href="/fitness">{{template "browse-icon" "book"}}Дневник питания</a>{{end}}
   {{else}}
@@ -31,7 +35,9 @@
   {{end}}
  </header>
  {{template "discovery" .}}
- {{if .Tiles}}
+ {{if .CuisineGroups}}
+  {{template "cuisine-picker" .}}
+ {{else if .Tiles}}
   <p class="shelf-intro">{{.Guide.Description}}</p>
   {{if eq .Guide.Section "calories"}}
   <div class="browse-choices calorie-filter" role="group" aria-label="Приём пищи" hidden>
@@ -53,13 +59,14 @@
    </a>{{end}}
   </div>
  {{else}}
+  {{if .Guide.Cuisine}}<p class="shelf-intro">{{.Guide.Description}}</p>{{end}}
   {{if .Method}}{{template "method-browser" .}}{{else}}{{template "calorie-browser" .}}{{end}}
   <p class="shelf-tip">Добавьте блюда в <a href="/table">свой стол</a> и укажите порции для списка покупок.</p>
  {{end}}
 </div>
 {{end}}
 {{if .More}}
-<section class="rpage__section"><h2>Что приготовить ещё</h2>{{template "selection-links" .More}}</section>
+<section class="rpage__section"><h2>{{if .Guide.Cuisine}}Другие кухни и стили{{else}}Что приготовить ещё{{end}}</h2>{{template "selection-links" .More}}</section>
 {{end}}
 {{template "foot" .}}
 
@@ -71,6 +78,7 @@
   <nav class="browse-choices method-filters" aria-label="Приём пищи">
    {{range $method.Meals}}<a href="{{.Href}}" rel="nofollow"{{if .Active}} aria-current="true"{{end}}>{{.Label}} <span>{{.Count}}</span></a>{{end}}
   </nav>
+  {{if .Guide.Cuisine}}<details class="cuisine-tip"><summary>Совет по готовке</summary><p>{{.Guide.Tip}}</p></details>{{end}}
  </aside>
  <section class="browse-results">
   <div class="browse-row">

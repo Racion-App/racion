@@ -79,6 +79,9 @@ func loadCatalog(ctx context.Context, pool *pgxpool.Pool, prices *priceStore) (*
 	rows.Close()
 	for i := range c.Recipes {
 		c.Recipes[i].Ingredients = byRecipe[c.Recipes[i].ID]
+		// Пустой срез тоже кешируем. Перезагрузка каталога после правки
+		// рецептов пересчитывает метки вместе с остальными данными блюда.
+		c.Recipes[i].cuisines = append([]string{}, RecipeCuisines(c.Recipes[i])...)
 		c.RecipeByID[c.Recipes[i].ID] = c.Recipes[i]
 	}
 

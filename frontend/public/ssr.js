@@ -1,4 +1,14 @@
 // Страницы рецептов (SSR): кнопка темы и запоминание языка. Внешний файл ради строгой CSP.
+// Анкета меняет HTML на React при загрузке. Переходим сразу, как при открытии общего стола.
+window.addEventListener("pageswap", function (event) {
+  const url = event.activation?.entry?.url;
+  if (!event.viewTransition || !url) return;
+  const query = new URL(url).searchParams;
+  if (query.get("source") === "recipe" || query.has("cuisine")) {
+    event.viewTransition.ready.catch(() => {});
+    event.viewTransition.skipTransition();
+  }
+});
 (function(){
   var K="racion.theme",N={auto:"light",light:"dark",dark:"auto"};
   var b=document.querySelector("[data-theme-btn]");if(!b)return;
@@ -105,14 +115,6 @@
 // Рецепт: лайк, избранное, «поделиться» и комментарии — те же ручки, что у приложения.
 (function(){
   var box=document.querySelector('.social');if(!box)return;
-  // Анкета меняет HTML на React при загрузке. Переходим сразу, как при открытии общего стола.
-  window.addEventListener("pageswap", function (event) {
-    const url = event.activation?.entry?.url;
-    if (event.viewTransition && url && new URL(url).searchParams.get("source") === "recipe") {
-      event.viewTransition.ready.catch(() => {});
-      event.viewTransition.skipTransition();
-    }
-  });
   var id=box.dataset.recipe,auth=box.dataset.auth==='1',L=box.dataset;
   function api(method,path,body){return fetch(path,{method:method,headers:{'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined}).then(function(r){if(!r.ok)return r.json().catch(function(){return{}}).then(function(j){throw new Error(j.error||('HTTP '+r.status))});return r.status===204?null:r.json()})}
   function needLogin(){location.href=L.login+'?next='+encodeURIComponent(location.pathname)}
@@ -539,6 +541,22 @@ document.querySelectorAll(".social-channels [data-channel]").forEach(function(li
 })();
 
 // Все подборки доступны по обычным ссылкам, в том числе без JavaScript.
+(function () {
+  var picker = document.querySelector('.cuisine-picker');
+  if (!picker) return;
+  var count = picker.querySelector('[data-cuisine-count]');
+  function showSelection() {
+    count.textContent = String(picker.querySelectorAll('input:checked').length);
+    picker.querySelectorAll('.cuisine-pick').forEach(function (label) {
+      label.title = label.querySelector('input').checked ? 'Убрать из меню' : 'Добавить в меню';
+    });
+  }
+  picker.addEventListener('change', showSelection);
+  picker.addEventListener('reset', function () { requestAnimationFrame(showSelection); });
+  window.addEventListener('pageshow', showSelection);
+  showSelection();
+})();
+
 (function () {
   var meals = document.querySelector('.calorie-filter');
   if (meals) {

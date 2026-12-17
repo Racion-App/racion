@@ -381,6 +381,7 @@ type scored struct {
 
 // targets — цели ячейки: деньги и калории на порцию.
 type targets struct {
+	cuisines     dinnerMask
 	repair       *savingLimit
 	portionLimit float64
 	lastMeal     bool
@@ -424,6 +425,11 @@ func (c *Catalog) pick(pool []Recipe, day int, slot string, portions float64, pr
 	found := false
 	for _, r := range pool {
 		s := scored{r: r}
+		// Подходящая кухня влияет на место в списке уже разрешённых
+		// кандидатов. Страна и регион не дают двойной бонус.
+		if tg.cuisines != 0 && tg.cuisines&dinnerBits(RecipeCuisines(r)) != 0 {
+			s.score -= 1.8
+		}
 		if tg.variety {
 			s.score += varietyPenalty(r, day, dayMains)
 		}
@@ -967,6 +973,7 @@ func (c *Catalog) buildWeek(p Params, seed int64, swaps int, picks map[string]bo
 			tg := targets{cost: budget.PerDay * slotShare[slot] / shareSum, kcal: energyTarget(days[d], slot, slots, daily), goal: goal.Level, have: p.Have, packWeight: packWeight}
 			tg.economy, tg.premium = budgetMode(budget.PerDay, CountryOf(p.Country))
 			tg.portionLimit = weeklyPortionLimit(p)
+			tg.cuisines = mealCuisines(p, d, slot)
 			// В экономном варианте можно перенести часть нагрузки с
 			// дорогого обеда на завтрак. Цель дня при этом та же.
 			if tg.portionLimit > normalPortionLimit && slices.Contains(slots, "breakfast") && slices.Contains(slots, "lunch") && slices.Contains(slots, "dinner") {
@@ -998,7 +1005,7 @@ func (c *Catalog) buildWeek(p Params, seed int64, swaps int, picks map[string]bo
 			used[r.ID]++
 			noteMeal(dayMains, d, r)
 			dish := c.weeklyDish(s, slot, portionsHere, pr)
-			dinners.mark(&dish, d)
+			dinners.mark(&dish, d, s.r)
 			dish.Picked = picks[r.ID]
 			if dish.Portions > 0 {
 				portionsHere = dish.Portions
@@ -1176,6 +1183,13 @@ func (c *Catalog) finish(plan *Plan) map[string]float64 {
 				if err == nil && date.Month() == time.January && date.Day() <= 3 {
 					covers = p.NewYear.January[date.Day()-1]
 				}
+			}
+		}
+		for i := range day.Dishes {
+			dish := &day.Dishes[i]
+			if len(p.DinnerPrefs) > 0 && dish.Slot != "dinner" {
+				tags := dinnerBits(RecipeCuisines(c.RecipeByID[dish.RecipeID]))
+				dish.Cuisines = (tags & mealCuisines(p, d, dish.Slot)).styles()
 			}
 		}
 		for _, dish := range day.Dishes {
@@ -1455,12 +1469,13 @@ func (c *Catalog) Swap(plan Plan, day int, slot string) (Plan, error) {
 	cur := plan.Days[day].Dishes[cell.index]
 	rejected := cell.rejections(plan, "", slot, cur.RecipeID)
 	sideRejected := cell.rejections(plan, "side:", slot, "")
+	dinnerSwap := dinnerSwapRule(p, cur, day)
 
 	// Исключаем отказы до отбора по срокам хранения: резервный выбор
 	// в prepPool тоже должен быть без отвергнутых и неподходящих рецептов.
 	var pool []Recipe
 	for _, r := range c.Recipes {
-		if r.Slot == slot && !slices.Contains(rejected, r.ID) && c.allowed(r, e) && weeklyCandidate(r, p, nil) && matchesSwapDinner(p, cur, r) {
+		if r.Slot == slot && !slices.Contains(rejected, r.ID) && c.allowed(r, e) && weeklyCandidate(r, p, nil) && dinnerSwap.allows(r) {
 			pool = append(pool, r)
 		}
 	}
@@ -1547,12 +1562,13 @@ func (c *Catalog) Swap(plan Plan, day int, slot string) (Plan, error) {
 		tg.portionLimit = weeklyPortionLimit(p)
 		tg.kcal = energyTarget(plan.Days[d], slot, swapSlots(p, plan.SlotPortions, d), daily)
 		tg.lastMeal = true
+		tg.cuisines = mealCuisines(p, d, slot)
 		s, ok := c.pick(choices, d, slot, portions, pr, tg, used, dayMains, ct, rng)
 		if !ok {
 			return Dish{}, false
 		}
 		dish := c.weeklyDish(s, slot, portions, pr)
-		dish.DinnerStyles = slices.Clone(cur.DinnerStyles)
+		dish.DinnerStyles = dinnerSwap.styles(s.r)
 		if dish.Portions == 0 && portions != plan.SlotPortions[slot] {
 			dish.Portions = portions
 		}

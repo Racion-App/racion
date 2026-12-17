@@ -43,7 +43,7 @@ function FooterNav() {
         <div className="sitefoot__col">
           <h3>{t("foot.recipes")}</h3>
           <a href={`${p}/recipes`}>{t("page.foot.recipes")}</a>
-          {lang === "ru" && <><a href="/assistant">Спросить ИИ</a><a href="/kitchen">Кулинарная энциклопедия</a></>}
+          {lang === "ru" && <><a href="/recipes/cuisine">Кухни мира</a><a href="/assistant">Спросить ИИ</a><a href="/kitchen">Кулинарная энциклопедия</a></>}
           <a href={`${p}/recipes?slot=breakfast`}>{t("slot.breakfast")}</a>
           <a href={`${p}/recipes?slot=lunch`}>{t("slot.lunch")}</a>
           <a href={`${p}/recipes?slot=dinner`}>{t("slot.dinner")}</a>

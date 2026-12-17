@@ -192,6 +192,8 @@ func New(d Deps) http.Handler {
 	mux.HandleFunc("GET /recipes/calories/{slug}", s.shelfPage)
 	mux.HandleFunc("GET /recipes/method", s.shelfPage)
 	mux.HandleFunc("GET /recipes/method/{slug}", s.shelfPage)
+	mux.HandleFunc("GET /recipes/cuisine", s.shelfPage)
+	mux.HandleFunc("GET /recipes/cuisine/{slug}", s.shelfPage)
 	mux.HandleFunc("GET /recipes/budget", s.shelfPage)
 	mux.HandleFunc("GET /weaning", s.weaningPage)
 	mux.HandleFunc("GET /preserves", s.jarsPage(hubPreserves))

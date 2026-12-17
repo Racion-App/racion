@@ -1,0 +1,29 @@
+{{define "cuisine-picker"}}
+<form class="cuisine-picker" method="get" action="/">
+ <p class="shelf-intro">{{.Guide.Description}}</p>
+ <div class="cuisine-bar">
+  <span aria-live="polite">Для меню выбрано <b data-cuisine-count></b></span>
+  <button type="reset" class="browse-link">{{template "browse-icon" "reset"}}Сбросить</button>
+  <button type="submit" class="cuisine-plan">В анкету <span aria-hidden="true">→</span></button>
+ </div>
+ {{range .CuisineGroups}}{{if .Tiles}}
+ <section>
+  <h2>{{.Title}}</h2>
+  <div class="shelf-tiles cuisine-grid" data-count="{{len .Tiles}}">
+   {{range .Tiles}}
+   <div class="cuisine-item">
+    <a class="shelf-tile" href="{{.Href}}">
+     {{if .Cover}}<img src="{{.Cover}}" alt="" loading="lazy">{{end}}
+     <span><b>{{.Title}}</b><small>{{.Detail}}</small></span>
+    </a>
+    <label class="cuisine-pick" title="Добавить в меню">
+     <input type="checkbox" name="cuisine" value="{{.Cuisine}}" aria-label="{{.Title}} в меню на неделю">
+     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5v14"/><path d="m5 12 4 4L19 6"/></svg>
+    </label>
+   </div>
+   {{end}}
+  </div>
+ </section>
+ {{end}}{{end}}
+</form>
+{{end}}

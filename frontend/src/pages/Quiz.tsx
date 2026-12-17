@@ -14,7 +14,7 @@ import { EquipmentIcon } from "../components/EquipmentIcon";
 import { EnergyCalculator } from "../components/EnergyCalculator";
 import { DinnerPreferences } from "../components/DinnerPreferences";
 import { dinnerText } from "../i18n/dinner";
-import { cleanDinnerPrefs, dinnerConflict, familyDinnerPrefs, removeDinnerGuest } from "../lib/dinner";
+import { cleanDinnerPrefs, cuisineEntry, dinnerGuests, familyDinnerPrefs, removeDinnerGuest } from "../lib/dinner";
 import { ReceiptLoader } from "../components/ReceiptLoader";
 import { Welcome } from "../components/Welcome";
 import { api } from "../lib/api";
@@ -135,6 +135,7 @@ export function Quiz() {
     track("kid_quiz_entry", kidEntry);
   }, [kidEntry]);
   const [budgetEntry] = useState(() => readBudgetEntry(sp));
+  const [fromCuisine] = useState(() => cuisineEntry(sp));
   const [budgetVariant] = useState(() => {
     if (lang !== "ru") return null;
     try {
@@ -195,6 +196,7 @@ export function Quiz() {
     }
     if (!init.wants) init.wants = [];
     if (!init.have) init.have = [];
+    if (fromCuisine.length && !Object.keys(stored).length) init.dinnerPrefs = fromCuisine;
     init.kcalTarget = personalTarget(init.members, init.kcalTarget);
     return cleanDinnerPrefs(init);
   });
@@ -404,7 +406,7 @@ export function Quiz() {
       if (requested && !values.kids.some((k) => k.ageMonths === kidParam)) values.kids = [...values.kids, requested];
       if (budgetEntry) Object.assign(values, { country: prev.country, store: prev.store, region: prev.region, collection: "", adults: prev.adults, members: budgetMembers(values.members, prev.adults), budgetMode: prev.budgetMode, budgetValue: prev.budgetValue });
       values.kcalTarget = personalTarget(values.members, values.kcalTarget);
-      return cleanDinnerPrefs({ ...values, dinnerPrefs: d.dinnerPrefs, buyPantry: d.buyPantry });
+      return cleanDinnerPrefs({ ...values, dinnerPrefs: d.dinnerPrefs?.length ? d.dinnerPrefs : fromCuisine.length ? prev.dinnerPrefs : undefined, buyPantry: d.buyPantry });
     });
     try {
       localStorage.setItem(PREFILL_KEY, user.id);
@@ -499,8 +501,9 @@ export function Quiz() {
   };
 
   const missingMeal = p.members.some(m => m.slots.length && !m.slots.some(s => p.slots.includes(s)));
-  const conflictingDinners = dinnerConflict(p.dinnerPrefs);
   const dinner = dinnerText(lang);
+  const cuisineApplied = fromCuisine.length === p.dinnerPrefs?.length &&
+    fromCuisine.every(c => p.dinnerPrefs?.some(d => d.for === "family" && d.style === c.style));
   const canNext = useMemo(() => {
     switch (step) {
       case 1:
@@ -510,18 +513,17 @@ export function Quiz() {
       case 3:
         return p.members.every((m) => m.goal !== "") && (!p.kcalTarget || (p.kcalTarget >= 1000 && p.kcalTarget <= 6000 && Number.isInteger(p.kcalTarget)));
       case 6:
-        return p.equipment.length > 0 && p.slots.length > 0 && !missingMeal && !conflictingDinners;
+        return p.equipment.length > 0 && p.slots.length > 0 && !missingMeal;
       case 7:
-        return p.budgetValue > 0 && !conflictingDinners;
+        return p.budgetValue > 0;
       default:
         return true;
     }
-  }, [step, p, stores, missingMeal, conflictingDinners]);
+  }, [step, p, stores, missingMeal]);
 
   // startDate — для «Собрать следующую неделю»: неделя сразу после последней, а не та же самая
   const submit = async (startDate?: string) => {
     if (busy) return;
-    if (conflictingDinners) { go(6); return; }
     setBusy(true);
     setSubmitError(null);
     if (startDate) {
@@ -623,6 +625,15 @@ export function Quiz() {
                   )
                 )}
                 {budgetEntry && <p>{t("growth.budget.week")} · {p.budgetValue.toLocaleString(lang)} {country?.symbol}</p>}
+              </div>
+            )}
+            {fromCuisine.length > 0 && dinnerGuests(p).length > 0 && (
+              <div className="dinner-entry" role="status">
+                <span>{dinner.title} · <strong>{fromCuisine.map(c => dinner.styles[c.style]).join(", ")}</strong></span>
+                {cuisineApplied ? <Check size={18} aria-hidden /> : (
+                  <button type="button" className="btn btn-soft btn-sm" data-apply-cuisine
+                    onClick={() => set({ dinnerPrefs: fromCuisine })}>{dinner.apply}</button>
+                )}
               </div>
             )}
             <Question className="quiz__title" ref={titleRef} tabIndex={-1}>
@@ -1169,7 +1180,6 @@ export function Quiz() {
               )}
               <Select id="start" aria-label={t("quiz.week")} value={p.startDate ?? ""} onChange={(v) => set({ startDate: v || undefined })} options={nextMondays(4, lang, t("quiz.week.this"), t("quiz.week.next")).map((m, i) => ({ value: i === 0 ? "" : m.iso, label: m.label }))} />
             </div>
-            {conflictingDinners && <p className="error-inline" role="alert">{dinner.conflict}</p>}
             {submitError && (
               <p className="error-inline" role="alert">
                 <AlertCircle size={18} aria-hidden /> {submitError}

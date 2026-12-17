@@ -36,8 +36,10 @@ func (s *Server) pagesLoop() {
 
 // pageList — рецепты базы и страницы банок с хешем содержимого. Хеш рецепта — весь его JSON с переводами:
 // поправили шаг, фото или перевод — страница сменилась. Хеш страницы банок — хеши её рецептов по порядку.
-func (s *Server) pageList() []service.Page {
-	cat := s.svc.Catalog.Base()
+func (srv *Server) pageList() []service.Page {
+	s := *srv
+	cat := srv.svc.Catalog.Base()
+	s.catalog = cat
 	hashes := make(map[string]string, len(cat.Recipes))
 	pages := make([]service.Page, 0, len(cat.Recipes)+len(jarHubs))
 	localized := func(path string, l i18n.Lang, content any) {
