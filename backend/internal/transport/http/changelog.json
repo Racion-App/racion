@@ -1,5 +1,14 @@
 [
  {
+  "version": "1.65",
+  "date": "2026-12-17",
+  "title": {"ru": "Фото в превью ссылок", "en": "Photos in link previews"},
+  "items": {
+   "ru": ["Исправили превью рецептов с загруженными фотографиями. Теперь рядом с названием блюда и временем приготовления видно и само блюдо."],
+   "en": ["Link previews for recipes with uploaded photos now show the dish alongside its name and cooking time."]
+  }
+ },
+ {
   "version": "1.64",
   "date": "2026-12-17",
   "title": {"ru": "Как разделить продукты между шагами", "en": "Using ingredients across steps"},

@@ -14,6 +14,7 @@ import (
 	_ "image/jpeg"
 	_ "image/png"
 	"io"
+	"regexp"
 	"strings"
 	"time"
 
@@ -21,7 +22,7 @@ import (
 	"github.com/minio/minio-go/v7"
 	"github.com/minio/minio-go/v7/pkg/credentials"
 	"golang.org/x/image/draw"
-	_ "golang.org/x/image/webp"
+	xwebp "golang.org/x/image/webp"
 )
 
 var (
@@ -143,6 +144,39 @@ func (s *Store) Upload(ctx context.Context, kind string, r io.Reader) (Photo, er
 // Owns — ссылка ведёт в наше хранилище (чтобы в профиль нельзя было подставить чужой адрес).
 func (s *Store) Owns(url string) bool {
 	return s != nil && url != "" && strings.HasPrefix(url, s.public+"/") && !strings.Contains(url, "..")
+}
+
+// Ссылку из рецепта используем только как ключ собственного объекта, без HTTP-запроса по ней.
+var recipeObject = regexp.MustCompile(`^recipe/[0-9]{4}/[0-9]{2}/[0-9a-f]{24}\.webp$`)
+
+func (s *Store) RecipePhoto(ctx context.Context, src string) (image.Image, error) {
+	if s == nil {
+		return nil, ErrDisabled
+	}
+	key, ok := strings.CutPrefix(src, s.public+"/")
+	if !ok || !recipeObject.MatchString(key) {
+		return nil, ErrBadImage
+	}
+	obj, err := s.cl.GetObject(ctx, s.bucket, key, minio.GetObjectOptions{})
+	if err != nil {
+		return nil, err
+	}
+	defer obj.Close()
+	data, err := io.ReadAll(io.LimitReader(obj, MaxUpload+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(data) > MaxUpload {
+		return nil, ErrTooBig
+	}
+	cfg, err := xwebp.DecodeConfig(bytes.NewReader(data))
+	if err != nil {
+		return nil, ErrBadImage
+	}
+	if cfg.Width > largeSide || cfg.Height > largeSide {
+		return nil, ErrTooBig
+	}
+	return xwebp.Decode(bytes.NewReader(data))
 }
 
 func (s *Store) put(ctx context.Context, key string, img image.Image) error {
