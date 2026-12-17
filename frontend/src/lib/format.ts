@@ -15,6 +15,18 @@ export function money(v: number, c: Country | undefined, lang?: Lang): string {
 }
 export const approx = (v: number, c: Country | undefined, lang?: Lang) => `≈ ${money(v, c, lang)}`;
 
+// В рецепте сохраняем дробные количества, как на странице /recipe.
+// Округление до упаковок применяется в списке покупок.
+export function recipeQty(v: number, unit: string, lang: Lang): string {
+  if (unit !== "pcs" && unit !== "ml" && unit !== "g") return qty(v, unit, lang);
+  if (v >= 1000 && unit !== "pcs") {
+    v /= 1000;
+    unit = unit === "ml" ? "l" : "kg";
+  }
+  const amount = String(Math.round(v * 1000) / 1000).replace(".", decimalSep(lang));
+  return `${amount} ${tStatic(`unit.${unit}`)}`;
+}
+
 export function qty(v: number, unit: string, lang: Lang = "ru"): string {
   const u = (k: string) => tStatic(`unit.${k}`);
   // меньше грамма (перец, специи) — один знак после запятой, а не «0 г»

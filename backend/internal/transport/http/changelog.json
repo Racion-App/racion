@@ -1,5 +1,14 @@
 [
  {
+  "version": "1.66",
+  "date": "2026-12-17",
+  "title": {"ru": "Точные порции и подсказки для 12 блюд", "en": "Precise portions and tips for 12 recipes"},
+  "items": {
+   "ru": ["В карточке рецепта при смене числа порций сохраняются дробные количества. Например, на три порции яблочных блинов теперь видно 1,5 яйца.", "В 12 рецептах уточнили, какое масло и когда добавлять. В крокетах расписали, сколько муки и яиц оставить для панировки, а в рыбных котлетах разделили молоко между фаршем и пюре."],
+   "en": ["Recipe sheets now keep fractional quantities when you change the serving count. Three servings of apple crêpes call for 1.5 eggs.", "We clarified when to use each oil or butter in 12 recipes. Egg croquettes now explain how much flour and egg to save for the coating. Pollock patties show how to divide the milk between the patties and the mash."]
+  }
+ },
+ {
   "version": "1.65",
   "date": "2026-12-17",
   "title": {"ru": "Фото в превью ссылок", "en": "Photos in link previews"},

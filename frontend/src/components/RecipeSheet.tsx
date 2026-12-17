@@ -7,7 +7,7 @@ import { PartnerRow } from "./PartnerRow";
 import { SocialBar } from "./SocialBar";
 import { api } from "../lib/api";
 import type { Recipe, SubOption, SubRow } from "../lib/types";
-import { qty } from "../lib/format";
+import { recipeQty } from "../lib/format";
 import { intlLocale, useT } from "../i18n";
 import { IngredientPic } from "./IngredientPic";
 
@@ -122,14 +122,14 @@ export function RecipeSheet({ recipeId, portions, country, onClose }: { recipeId
                       </button>
                     )}
                   </span>
-                  <span className="num">{qty((sw ? sw.amount : i.amount) * p, sw ? sw.unit : i.unit, lang)}</span>
+                  <span className="num">{recipeQty((sw ? sw.amount : i.amount) * p, sw ? sw.unit : i.unit, lang)}</span>
                   {openSub === i.ingredientId && (
                     <div className="subs__pop" role="menu">
                       <div className="subs__title">{t("subs.title")}</div>
                       {opts.map((o) => (
                         <button key={o.id} type="button" role="menuitem" className="subs__opt" onClick={() => { setSwapped({ ...swapped, [i.ingredientId]: o }); setOpenSub(null); }}>
                           <b>{o.name}</b>
-                          <span className="num">{qty(o.amount * p, o.unit, lang)}</span>
+                          <span className="num">{recipeQty(o.amount * p, o.unit, lang)}</span>
                           {o.note && <small>{o.note}</small>}
                           {(o.kcalDelta !== 0 || o.costDelta !== 0) && (
                             <small className="subs__delta">
