@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"image"
 	"io"
 	"net/http"
 	"strings"
@@ -45,6 +46,17 @@ func (m *Media) Enabled() bool { return m != nil && m.store.Enabled() }
 
 // Owns — ссылка ведёт в наше хранилище (для рецептов, комментариев, аватара).
 func (m *Media) Owns(url string) bool { return m != nil && m.store.Owns(url) }
+
+// RecipePhoto возвращает фото для карточки ссылки. При сбое хранилища остаётся текст карточки.
+func (m *Media) RecipePhoto(ctx context.Context, src string) image.Image {
+	if !m.Enabled() {
+		return nil
+	}
+	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+	img, _ := m.store.RecipePhoto(ctx, src)
+	return img
+}
 
 func (m *Media) Upload(ctx context.Context, userID, kind string, r io.Reader) (media.Photo, error) {
 	if !m.Enabled() {
