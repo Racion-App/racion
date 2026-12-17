@@ -1,5 +1,14 @@
 [
  {
+  "version": "1.62",
+  "date": "2026-12-17",
+  "title": {"ru": "Советы по ходу готовки и состав порции", "en": "Cooking tips and nutrition by ingredient"},
+  "items": {
+   "ru": ["Ещё в 303 рецептах появились советы рядом с нужным шагом. Например, как свернуть хачапури, чтобы сыр остался в лодочке.", "В разделе «Калории и белок» видно, сколько даёт каждый продукт. Можно поставить на первое место ингредиенты с наибольшим количеством белка."],
+   "en": ["303 more recipes in Russian now have tips next to the relevant step, including how to shape khachapuri to keep the cheese inside.", "Russian recipe pages now show calories and protein by ingredient. Sort the list to find the biggest sources of protein in one serving."]
+  }
+ },
+ {
   "version": "1.61",
   "date": "2026-12-17",
   "title": {"ru": "Весь каталог по бюджету и калорийности", "en": "Browse the full catalog by budget and calories"},
