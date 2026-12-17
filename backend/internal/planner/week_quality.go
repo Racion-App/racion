@@ -69,7 +69,7 @@ func asLeftover(dish Dish, lang i18n.Lang) Dish {
 // Сколько добавит к чеку именно это блюдо. Как в finish, сначала
 // списываем домашний запас, затем округляем развес или целые упаковки.
 func addedCost(pr pricer, ing Ingredient, before, add float64, have []string) float64 {
-	if ing.Pantry || ing.Pack <= 0 || add <= 0 {
+	if pr.atHome(ing) || ing.Pack <= 0 || add <= 0 {
 		return 0
 	}
 	if slices.Contains(have, ing.ID) {
@@ -118,7 +118,39 @@ func (c *Catalog) weeklyDish(s scored, slot string, portions float64, pr pricer)
 // В каталоге есть разные рецепты одного блюда. Первым ингредиентом
 // блинов бывает и молоко, и мука, поэтому одного mainIngredient мало.
 func mealFamily(r Recipe) string {
-	for _, word := range strings.FieldsFunc(strings.ToLower(r.Title), func(ch rune) bool { return ch == ' ' || ch == '-' || ch == ',' }) {
+	return recipeFamily(r.Title, false)
+}
+
+func recipeFamily(title string, extended bool) string {
+	title = strings.ToLower(title)
+	if extended {
+		switch {
+		case strings.Contains(title, "хот-дог"), strings.Contains(title, "хот дог"):
+			return "хот-дог"
+		case strings.Contains(title, "рулет") && strings.Contains(title, "из лаваша"):
+			return "рулет из лаваша"
+		case strings.Contains(title, "блинный пирог"), strings.Contains(title, "блинная запеканка"):
+			return "блины"
+		case strings.Contains(title, "салат") && strings.Contains(title, "крабов"):
+			return "крабовый салат"
+		case strings.Contains(title, "тофу") && strings.Contains(title, "рисовой лапшой"):
+			return "тофу с рисовой лапшой"
+		}
+	}
+	for word := range strings.FieldsFuncSeq(title, func(ch rune) bool {
+		return ch == ' ' || ch == '-' || ch == ',' || (extended && (ch == '«' || ch == '»' || ch == '"' || ch == ':'))
+	}) {
+		if extended {
+			switch word {
+			case "пышки", "блин", "овсяноблин", "овсяноблины":
+				return "блины"
+			case "бургеры":
+				return "бургер"
+			case "мимоза", "хачапури", "хинкали", "лобио", "карри", "ризотто", "лазанья", "бургер", "паста",
+				"окрошка", "солянка", "рассольник", "винегрет", "чебуреки", "кесадилья", "наггетсы", "оливье", "круассан", "сэндвич", "шницель":
+				return word
+			}
+		}
 		switch word {
 		case "блины", "блинчики", "панкейки", "оладьи", "оладушки":
 			return "блины"
@@ -131,10 +163,16 @@ func mealFamily(r Recipe) string {
 	return ""
 }
 
-func noteMeal(mains map[int][]string, day int, r Recipe) {
+func noteMeal(mains map[int][]string, day int, r Recipe, leftover ...bool) {
 	mains[day] = append(mains[day], mainIngredient(r))
 	if family := mealFamily(r); family != "" {
 		mains[day] = append(mains[day], family)
+	}
+	// Доедание влияет на соседство продуктов, но второй готовкой не считается.
+	if len(leftover) == 0 || !leftover[0] {
+		if family := recipeFamily(r.Title, true); family != "" {
+			mains[day] = append(mains[day], "cook:"+family)
+		}
 	}
 }
 
@@ -166,7 +204,7 @@ func weeklySide(r Recipe) bool {
 		return false
 	}
 	title := strings.ToLower(r.Title)
-	for _, term := range []string{"тесто", "для пиццы", "подлива", "чили-масло", "паштет", "для блинов", "соус для", "к любому блюду", "под начинку", "релиш"} {
+	for _, term := range []string{"тесто", "для пиццы", "подлива", "чили-масло", "паштет", "для блинов", "соус для", "к любому блюду", "под начинку", "релиш", "закуска", "нарезка"} {
 		if strings.Contains(title, term) {
 			return false
 		}

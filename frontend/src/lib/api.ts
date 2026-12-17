@@ -1,6 +1,7 @@
 import type { AdminError, AdminLog, AdminMetrika, AdminOverview, AdminRecipe, AdminUser, Collection, OccasionView, SubRow, CatalogRecipeInput, ModerationItem, BudgetReport, Child, Comment, Extra, Family, Favorite, Member, IngredientRef, ImportDraft, Meta, NotifySettings, RecipeStats, OwnRecipe, OwnRecipeInput, Params, Plan, PlanSummary, Purchase, Recipe, StoreCart, User, TranslationStatus, Partner, PartnerView, ApiKey, Offer } from "./types";
 import type { AdminPromotion, PartnershipRequest, RSYAGroup } from "./types";
 import { getLang, tStatic } from "../i18n";
+import { dinnerText } from "../i18n/dinner";
 
 export class ApiError extends Error {
   status: number;
@@ -28,7 +29,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     let msg = tStatic("api.error", { status: res.status });
     try {
       const body = (await res.json()) as { error?: string };
-      if (body.error) msg = body.error;
+      if (body.error) msg = body.error === "dinner_unavailable" ? dinnerText(getLang()).unavailable : body.error;
     } catch {
       // тело не JSON — оставляем статус
     }

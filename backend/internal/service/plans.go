@@ -65,6 +65,9 @@ func (p *Plans) weekParams(ctx context.Context, params planner.Params, lang i18n
 }
 
 func (p *Plans) saveWeek(ctx context.Context, plan planner.Plan, ownerID *string) (planner.Plan, error) {
+	if plan.MissingRequiredDinner() {
+		return planner.Plan{}, domain.Invalid("dinner_unavailable")
+	}
 	id, err := p.plans.Insert(ctx, plan, ownerID)
 	if err != nil {
 		return plan, err

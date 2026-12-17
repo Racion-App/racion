@@ -17,7 +17,7 @@ type savingLimit struct {
 // После подбора всей недели уже видно, какие упаковки понадобились лишь
 // однажды. За один проход ищем более дешёвые замены, начиная с самых
 // дорогих. Не разбиваем обед на два дня и не меняем выбор пользователя.
-func (c *Catalog) saveOnPacks(plan *Plan, pools map[string][]Recipe, need map[string]float64, used map[string]int, ct *cart, pr pricer, daily, shareSum float64, repeat bool, rng *rand.Rand) {
+func (c *Catalog) saveOnPacks(plan *Plan, pools map[string][]Recipe, dinners dinnerPools, need map[string]float64, used map[string]int, ct *cart, pr pricer, daily, shareSum float64, repeat bool, rng *rand.Rand) {
 	p, b := plan.Params, plan.Budget
 	type cell struct {
 		day, index int
@@ -91,7 +91,7 @@ func (c *Catalog) saveOnPacks(plan *Plan, pools map[string][]Recipe, need map[st
 		for j, dd := range plan.Days {
 			for k, x := range dd.Dishes {
 				if j != d || k != opt.index {
-					noteMeal(mains, j, c.RecipeByID[x.RecipeID])
+					noteMeal(mains, j, c.RecipeByID[x.RecipeID], x.Leftover)
 				}
 			}
 		}
@@ -99,12 +99,15 @@ func (c *Catalog) saveOnPacks(plan *Plan, pools map[string][]Recipe, need map[st
 			have: p.Have, wants: p.Wants, liked: p.Liked, meh: p.Meh, coll: p.CollectionIDs, favs: p.Favorites, compact: p.Compact, packWeight: 1.75, adjustPortions: len(p.Kids) == 0}
 		tg.economy, tg.premium = budgetMode(b.PerDay, pr.country)
 		portions := dayPortions(p, plan.SlotPortions, d, slot)
-		s, ok := c.pick(prepPool(p.Prep, pools[slot], d), d, slot, portions, pr, tg, used, mains, ct, rng)
+		tg.variety = p.variety
+		pool := dinners.candidates(pools[slot], d, slot)
+		s, ok := c.pick(prepPool(p.Prep, pool, d), d, slot, portions, pr, tg, used, mains, ct, rng)
 		if !ok {
 			change(cur, 1)
 			continue
 		}
 		next := c.weeklyDish(s, slot, portions, pr)
+		dinners.mark(&next, d)
 		if next.Portions == 0 && portions != plan.SlotPortions[slot] {
 			next.Portions = portions
 		}

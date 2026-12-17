@@ -94,6 +94,11 @@ func (c *Catalog) pickSide(main Recipe, e effective, wantKcal float64, recent []
 		}
 		k, _, _, _ := c.Nutrition(r)
 		score := math.Abs(k-wantKcal) / 100
+		if e.variety && sameSideBase(main, r) {
+			// Если кроме капусты к капустным котлетам ничего не подходит,
+			// всё равно оставляем подходящий по ограничениям гарнир.
+			score += 3
+		}
 		if slices.Contains(recent, r.ID) {
 			score += 3
 		}

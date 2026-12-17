@@ -60,6 +60,7 @@ func (p *Plan) Anonymize() {
 		p.Params.Kids[i].Name = ""
 	}
 	p.Family = nil
+	p.Params.DinnerPrefs = nil
 }
 
 var appetiteMult = map[string]float64{"small": 0.85, "normal": 1, "big": 1.2}

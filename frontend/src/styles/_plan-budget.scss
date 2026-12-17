@@ -1,4 +1,13 @@
 .receipt {
+  .receipt__dinners {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    font-size: 13px;
+    color: var(--ds-label-secondary);
+    span:first-child { font-weight: 600; color: var(--ds-label-primary); }
+    b { white-space: nowrap; color: var(--ds-blue); }
+  }
   .receipt__pantry {
     font-size: 13px;
     line-height: 1.4;

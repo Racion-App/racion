@@ -46,6 +46,12 @@ func (c *Catalog) Move(plan Plan, from, to int, slot string) (Plan, error) {
 		return plan, fmt.Errorf("plan.move.batch")
 	}
 	plan = cloneDays(plan)
+	// Если переносим завтрак между буднями и выходными, ребёнок может
+	// есть в школе в один из дней. Размер готовки относится к новому дню.
+	if len(plan.Params.Kids) > 0 && plan.SlotPortions[slot] > 0 {
+		a.Portions = dayPortions(plan.Params, plan.SlotPortions, to, slot)
+		b.Portions = dayPortions(plan.Params, plan.SlotPortions, from, slot)
+	}
 	plan.Days[from].Dishes[fi], plan.Days[to].Dishes[ti] = b, a
 	c.finish(&plan)
 	return plan, nil

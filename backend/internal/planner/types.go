@@ -281,6 +281,10 @@ type Params struct {
 	// Have — что уже есть дома (id продуктов): планировщик ставит блюда с ними раньше, список покупок
 	// вычитает одну типовую упаковку каждого.
 	Have []string `json:"have,omitempty"`
+	// BuyPantry включает базовые продукты в подбор и чек. Явные запасы Have вычитаются всегда.
+	BuyPantry   bool         `json:"buyPantry,omitempty"`
+	DinnerPrefs []DinnerPref `json:"dinnerPrefs,omitempty"`
+	variety     bool         // только для сравнения двух вариантов одной и той же заявки
 	// Compact — «меньше разных продуктов»: неделя из повторяющихся продуктов, чтобы покупать меньше позиций
 	Compact bool `json:"compact,omitempty"`
 	// ExcludeRecipes — нелюбимые рецепты из личного кабинета; сервер подставляет сам, из квиза не приходит.
@@ -314,26 +318,27 @@ func (p Plan) DishCount() int {
 
 // Dish — одна ячейка недели.
 type Dish struct {
-	Picked   bool      `json:"picked,omitempty"`
-	Slot     string    `json:"slot"`
-	RecipeID string    `json:"recipeId"`
-	Title    string    `json:"title"`
-	TimeMin  int       `json:"timeMin"`
-	Leftover bool      `json:"leftover"`         // доедаем вчерашнее
-	Batch    bool      `json:"batch"`            // готовим сразу на два дня
-	Own      bool      `json:"own,omitempty"`    // рецепт пользователя
-	Course   string    `json:"course,omitempty"` // событие: курс (salads, mains…) вместо приёма пищи
-	Kcal     float64   `json:"kcal"`             // на порцию взрослого
-	Protein  float64   `json:"protein"`
-	Fat      float64   `json:"fat"`
-	Carb     float64   `json:"carb"`
-	Cost     float64   `json:"cost"` // на порцию, без «домашних» продуктов, с индексом магазина
-	Why      string    `json:"why"`  // почему выбрано: коротко и честно, на языке плана
-	WhyCode  WhyCode   `json:"whyCode"`
-	Side     *Side     `json:"side,omitempty"` // гарнир к основному (итоги выше — суммой с ним)
-	Prep     *PrepInfo `json:"prep,omitempty"` // режим заготовок: когда и как приготовлено
-	DrinkML  int       `json:"drinkMl,omitempty"`
-	Servings int       `json:"servings,omitempty"` // корзина: на сколько человек готовят именно это блюдо
+	DinnerStyles []string  `json:"dinnerStyles,omitempty"` // пожелания, которым соответствует этот ужин
+	Picked       bool      `json:"picked,omitempty"`
+	Slot         string    `json:"slot"`
+	RecipeID     string    `json:"recipeId"`
+	Title        string    `json:"title"`
+	TimeMin      int       `json:"timeMin"`
+	Leftover     bool      `json:"leftover"`         // доедаем вчерашнее
+	Batch        bool      `json:"batch"`            // готовим сразу на два дня
+	Own          bool      `json:"own,omitempty"`    // рецепт пользователя
+	Course       string    `json:"course,omitempty"` // событие: курс (salads, mains…) вместо приёма пищи
+	Kcal         float64   `json:"kcal"`             // на порцию взрослого
+	Protein      float64   `json:"protein"`
+	Fat          float64   `json:"fat"`
+	Carb         float64   `json:"carb"`
+	Cost         float64   `json:"cost"` // на порцию, без «домашних» продуктов, с индексом магазина
+	Why          string    `json:"why"`  // почему выбрано: коротко и честно, на языке плана
+	WhyCode      WhyCode   `json:"whyCode"`
+	Side         *Side     `json:"side,omitempty"` // гарнир к основному (итоги выше — суммой с ним)
+	Prep         *PrepInfo `json:"prep,omitempty"` // режим заготовок: когда и как приготовлено
+	DrinkML      int       `json:"drinkMl,omitempty"`
+	Servings     int       `json:"servings,omitempty"` // корзина: на сколько человек готовят именно это блюдо
 	// PortionScale — размер взрослой порции относительно рецепта. Цена и КБЖУ уже учитывают этот множитель.
 	PortionScale float64 `json:"portionScale,omitempty"`
 	// Portions — фактическое количество базовых порций рецепта на всех, до удвоения для двух дней.

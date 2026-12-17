@@ -56,6 +56,9 @@ func everydayPenalty(r Recipe) float64 {
 	// Основное название общее для всех языков. В части каталога у начинок
 	// и фуршетных закусок есть только описание назначения в названии.
 	title := strings.ToLower(r.Title)
+	if main && appetizerOnly(r, title) {
+		return everydayUnsuitable
+	}
 	if has("drink") && !(snack && strings.Contains(title, "смузи")) {
 		return everydayUnsuitable
 	}
@@ -101,6 +104,46 @@ func everydayPenalty(r Recipe) float64 {
 	return 0
 }
 
+// В карточках без starter назначение иногда указано только в подводке.
+// Явно упомянутый вариант обеда или ужина оставляем, как и тёплое
+// основное блюдо, к которому планировщик сам подберёт гарнир.
+func appetizerOnly(r Recipe, title string) bool {
+	if NeedsSide(r) || slices.Contains(r.Tags, "soup") {
+		return false
+	}
+	if strings.Contains(title, "нарезка") || strings.Contains(title, "сырная тарелка") ||
+		strings.Contains(title, "мясная тарелка") || strings.Contains(title, "тарелка солений") {
+		return true
+	}
+	// У старых карточек описания может не быть. Треугольники из ломтиков
+	// плавленого сыра, в отличие от выпечки или кесадильи, подают как закуску.
+	if strings.Contains(title, "треугольник") {
+		cheese, dough := false, false
+		for _, x := range r.Ingredients {
+			switch x.IngredientID {
+			case "cheese_processed":
+				cheese = true
+			case "tortilla", "lavash", "pita", "puff_pastry":
+				dough = true
+			default:
+				dough = dough || strings.HasPrefix(x.IngredientID, "flour") ||
+					strings.HasPrefix(x.IngredientID, "bread_") || strings.Contains(x.IngredientID, "dough")
+			}
+		}
+		if cheese && !dough {
+			return true
+		}
+	}
+	description := strings.ToLower(strings.TrimSpace(r.Description))
+	if !strings.Contains(description, "закуск") || strings.Contains(description, "обед") ||
+		strings.Contains(description, "ужин") || strings.Contains(description, "основное блюдо") {
+		return false
+	}
+	return strings.HasPrefix(description, "закуска из ") || strings.HasPrefix(description, "холодная закуска") ||
+		strings.HasPrefix(description, "горячая закуска") || strings.HasSuffix(description, "как закуску.") ||
+		strings.HasSuffix(description, "горячая закуска.") || strings.HasSuffix(description, "холодная закуска.")
+}
+
 // Только овощи с приправами — гарнир, в том числе под видом шашлыка.
 // Amount бывает в граммах, миллилитрах или штуках. Не складываем эти
 // величины и не отбрасываем дробные порции. Любой другой продукт (например,
@@ -116,7 +159,8 @@ func onlyVegetablesAndDressing(items []RecipeIngredient) bool {
 			"bell_pepper", "eggplant", "zucchini", "radish", "daikon":
 			vegetables = true
 		case "salt", "sugar", "black_pepper", "allspice", "nutmeg", "paprika",
-			"dill", "parsley", "garlic", "onion", "red_onion", "green_onion",
+			"dill", "parsley", "basil", "cilantro", "mint", "oregano", "thyme_fresh", "thyme_dried",
+			"garlic", "onion", "red_onion", "green_onion",
 			"soy_sauce", "vinegar", "balsamic", "sunflower_oil", "olive_oil", "lemon":
 			// Приправы и маринад.
 		default:

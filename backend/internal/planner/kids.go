@@ -61,7 +61,7 @@ type Child struct {
 	// родителям не нужно каждый месяц его править
 	AgeAt string `json:"ageAt,omitempty"`
 	// Away — где ребёнок ест по будням: "" — дома, kindergarten — в саду (завтрак, обед, полдник),
-	// school — в школе (обед). Порции и детское меню на будни это учитывают.
+	// school — обед в школе, schoolBreakfast — завтрак, schoolBoth — оба.
 	Away string `json:"away,omitempty"`
 }
 
@@ -77,18 +77,28 @@ const maxDiary = 60
 
 // Где ребёнок ест по будням.
 const (
-	AwayKindergarten = "kindergarten"
-	AwaySchool       = "school"
+	AwayKindergarten    = "kindergarten"
+	AwaySchool          = "school"
+	AwaySchoolBreakfast = "schoolBreakfast"
+	AwaySchoolBoth      = "schoolBoth"
 )
 
+func (c Child) inSchool() bool {
+	return c.Away == AwaySchool || c.Away == AwaySchoolBreakfast || c.Away == AwaySchoolBoth
+}
+
 // AwaySlots — приёмы, которые ребёнок по будням ест не дома: в детском саду (10,5–12 ч) завтрак, второй
-// завтрак, обед и полдник, дома ужин; у школьника обед в школе.
+// завтрак, обед и полдник, дома ужин. Для школы семья выбирает завтрак, обед или оба.
 func (c Child) AwaySlots() []string {
 	switch c.Away {
 	case AwayKindergarten:
 		return []string{"breakfast", "lunch", "snack"}
 	case AwaySchool:
 		return []string{"lunch"}
+	case AwaySchoolBreakfast:
+		return []string{"breakfast"}
+	case AwaySchoolBoth:
+		return []string{"breakfast", "lunch"}
 	}
 	return nil
 }
@@ -229,11 +239,11 @@ func (c Child) normalized() Child {
 	switch {
 	case c.Feeding == FeedMilk || c.Feeding == FeedWeaning || c.AgeMonths < 12:
 		c.Away = ""
-	case c.Away == AwaySchool && c.AgeMonths < 72:
+	case c.inSchool() && c.AgeMonths < 72:
 		c.Away = AwayKindergarten
 	case c.Away == AwayKindergarten && c.AgeMonths >= 96:
 		c.Away = AwaySchool
-	case c.Away != AwayKindergarten && c.Away != AwaySchool:
+	case c.Away != AwayKindergarten && !c.inSchool():
 		c.Away = ""
 	}
 	return c
@@ -978,7 +988,11 @@ func (c *Catalog) buildKidMenu(idx int, k Child, p Params, pr pricer, rng *rand.
 		day := KidDay{Index: d, Label: DayLabel(l, d)}
 		for _, slot := range kidSlots {
 			if k.AwayOn(d, slot) {
-				dish := KidDish{Slot: slot, Kind: KidAway + "." + k.Away}
+				where := k.Away
+				if k.inSchool() {
+					where = AwaySchool
+				}
+				dish := KidDish{Slot: slot, Kind: KidAway + "." + where}
 				dish.Title = c.kidDishTitle(dish, l)
 				day.Dishes = append(day.Dishes, dish)
 				continue
@@ -1216,7 +1230,7 @@ func KidPortion(kind string, hasSide bool, age int, l i18n.Lang) string {
 // заводится меню только из перекусов. Детские рецепты рассчитаны на 1–3 года и масштабируются по возрасту,
 // обычные — одна порция.
 func (c *Catalog) addLunchbox(menus []KidMenu, idx int, k Child, p Params, pr pricer, rng *rand.Rand) []KidMenu {
-	if k.Away != AwaySchool {
+	if !k.inSchool() {
 		return menus
 	}
 	allergens, exclude := kidAvoid(k, p)
