@@ -79,6 +79,7 @@
   } else {
     paint();
   }
+  document.addEventListener("racion:recipes-updated", paint);
   window.addEventListener("pageshow", paint); // возврат «назад» из кэша браузера
   window.addEventListener("storage", paint);  // стол поменяли в другой вкладке
 })();

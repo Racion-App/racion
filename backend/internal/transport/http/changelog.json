@@ -1,5 +1,14 @@
 [
  {
+  "version": "1.61",
+  "date": "2026-12-17",
+  "title": {"ru": "Весь каталог по бюджету и калорийности", "en": "Browse the full catalog by budget and calories"},
+  "items": {
+   "ru": ["Укажите число порций и бюджет на всё блюдо. Можно искать по названию или продукту, а потом выбрать самые быстрые или недорогие рецепты.", "У каждого приёма пищи теперь шесть подборок по калорийности. Внутри можно найти блюда по ингредиенту и посмотреть, где больше белка."],
+   "en": ["Set a serving count and a budget for the entire dish. Search the Russian catalog by recipe or ingredient and sort by time or price.", "Each meal now has six calorie ranges. Search within a range or sort recipes by protein per serving."]
+  }
+ },
+ {
   "version": "1.60",
   "date": "2026-12-17",
   "title": {"ru": "Подборки по калорийности и способу готовки", "en": "Browse recipes by calories and cooking method"},

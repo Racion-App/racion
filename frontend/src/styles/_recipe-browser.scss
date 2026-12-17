@@ -191,9 +191,15 @@
     summary::-webkit-details-marker { display:none; }
     p { color: var(--browse-muted); max-width: 62ch; font-size: 15px; margin: 2px 0 0; }
   }
+  .calorie-filter {
+    flex-direction: row;
+    gap: 7px;
+    button { padding-inline: 16px; background: var(--ds-bg-elevated); }
+    button[aria-pressed=true] { background: var(--browse-link); color: var(--ds-bg-elevated); }
+  }
   .budget-rail {
     .browse-choices { padding-top: 12px; border-top: 1px solid var(--ds-separator); }
-    [data-slot]::after {
+    .browse-choices a::after {
       content: '';
       margin-inline-start: auto;
       width: 17px;
@@ -201,7 +207,7 @@
       border: 1px solid var(--ds-border-input, var(--ds-separator));
       border-radius: 50%;
     }
-    [data-slot][aria-pressed=true]::after { border: 5px solid var(--ds-blue); background: var(--ds-bg-elevated); }
+    .browse-choices a[aria-current]::after { border: 5px solid var(--ds-blue); background: var(--ds-bg-elevated); }
 
   }
   .budget-fields {
@@ -210,7 +216,33 @@
     .shelf-counter { width: 100%; grid-template-columns: 1fr 1fr 1fr; background: var(--ds-fill-3); }
     .shelf-counter button { color: var(--browse-link); font-size: 22px; border-radius: var(--ds-radius-md); }
     .shelf-counter button:enabled:hover { background: var(--ds-fill-3); }
-    .shelf-counter output { font-variant-numeric: tabular-nums; }
+    .browse-search, button[type=submit] { grid-column: 1/-1; }
+    button[type=submit] {
+      min-height: 44px;
+      border-radius: var(--ds-radius-md);
+      background: var(--browse-link);
+      color: var(--ds-bg-elevated);
+    }
+    .shelf-counter input {
+      grid-column: 1/-1;
+      min-width: 0;
+      width: 100%;
+      height: 44px;
+      text-align: center;
+      font: inherit;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      color: inherit;
+      background: none;
+      border: 0;
+      padding: 0;
+      &[aria-invalid=true] { outline: 1px solid var(--ds-red); }
+    }
+    .shelf-counter button:not([hidden]) + input {
+      grid-column: auto;
+      appearance: textfield;
+      &::-webkit-inner-spin-button, &::-webkit-outer-spin-button { appearance: none; margin: 0; }
+    }
   }
   .budget-input {
     display: block; position: relative; margin-top: 7px;
@@ -333,7 +365,7 @@
         border-radius: var(--ds-radius-pill, 99px);
         background: var(--ds-bg-elevated);
         &[aria-pressed=true], &[aria-current] { background: var(--browse-link); color: var(--ds-bg-elevated); }
-        svg, &[data-slot]::after { display: none; }
+        svg, &::after { display: none; }
       }
     }
     .budget-fields {
@@ -352,10 +384,9 @@
     .browse-heading { display: block; }
     .pages__title { font-size: 26px; }
     .browse-reference, .browse-help .browse-link { font-size: 14px; }
-    .budget-rail .browse-choices {
+    .budget-rail .browse-choices, .calorie-filter {
       gap: 4px;
-      button { flex: 1 0 auto; justify-content: center; padding-inline: 8px; font-size: 13px; }
-      [data-slot=""] span span { display: none; }
+      a, button { flex: 1 0 auto; justify-content: center; padding-inline: 5px; font-size: 13px; }
     }
     .browse-row {
       h2 { font-size: 19px; }
@@ -382,7 +413,7 @@
     .budget-fields { grid-template-columns: 132px minmax(0,1fr); gap: 7px; }
     .browse-meta svg { display: none; }
     .browse-row { column-gap: 4px; }
-    .budget-rail .browse-choices button { font-size: 12.5px; padding-inline: 5px; }
+    .budget-rail .browse-choices a, .calorie-filter button { font-size: 12.5px; padding-inline: 2px; }
     .budget-input input { padding-inline: 8px 30px; }
   }
 }
@@ -429,8 +460,10 @@
     }
   }
 
+  .browse-range { margin: -4px 0 14px; font-size: 14px; font-variant-numeric: tabular-nums; }
+  .browse-results[aria-busy=true] { cursor: progress; }
   .calorie-toggle { display: none; }
-  .method-controls form {
+  .method-controls form, .calorie-rail form {
     position: relative;
     min-width: 0;
     input[type=search] {
@@ -510,7 +543,7 @@
     .method-results .pager a { min-width: 32px; padding-inline: 6px; }
     .method-results .pager__gap { min-width: 14px; }
     .method-status .browse-count { margin-inline-start: 2px; }
-    .browse-order button { padding-inline: 3px; }
+    .browse-order a { flex: 1 1 auto; padding-inline: 3px; text-align: center; }
   }
   @media(max-width: 600px) {
     .method-controls .browse-choices {
@@ -544,7 +577,7 @@
   @media(max-width: 365px) {
     .method-results .pager a { min-width: 25px; padding-inline: 3px; font-size: 13px; }
     .method-results .browse-row h2 { font-size: 17px; }
-    .browse-order button { font-size: 12.5px; }
+    .browse-order a { font-size: 12.5px; }
   }
 }
 
