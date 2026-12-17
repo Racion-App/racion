@@ -1,5 +1,14 @@
 [
  {
+  "version": "1.69",
+  "date": "2026-12-17",
+  "title": {"ru": "Подсказки к 172 рецептам", "en": "Cooking tips for 172 recipes"},
+  "items": {
+   "ru": ["У шагов появились ответы на вопросы о готовке. Например, как свернуть рулет из лосося, сделать корзинку из сыра и сохранить слои в панна-котте.", "Уточнили время приготовления и списки техники. В рецептах маринадов и холодных десертов отдельно указали, сколько ждать до подачи.", "Исправили переводы, уточнили условия хранения быстрых заготовок и заменили 28 иллюстраций."],
+   "en": ["New tips in Russian explain how to roll a salmon fillet, shape a cheese basket and keep the layers in panna cotta separate.", "We updated cooking times and equipment lists. Russian recipes for pickles and chilled desserts now show waiting times separately.", "We corrected translations, clarified storage instructions for quick preserves and replaced 28 illustrations."]
+  }
+ },
+ {
   "version": "1.68",
   "date": "2026-12-17",
   "title": {"ru": "Подсказки к 139 рецептам", "en": "Cooking tips for 139 recipes"},
