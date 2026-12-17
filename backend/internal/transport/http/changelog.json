@@ -1,5 +1,14 @@
 [
  {
+  "version": "1.68",
+  "date": "2026-12-17",
+  "title": {"ru": "Подсказки к 139 рецептам", "en": "Cooking tips for 139 recipes"},
+  "items": {
+   "ru": ["Подсказки рядом с шагами объясняют, как свернуть голубцы, отжать дайкон для салата и распределить начинку в галете.", "Уточнили время приготовления и списки техники. У «Мимозы» теперь учтены полчаса в холодильнике, а для шоколадного бисквита достаточно мультиварки.", "Обновили переводы изменённых шагов и заменили 12 иллюстраций."],
+   "en": ["New tips in Russian explain how to fold cabbage rolls, drain grated daikon and shape a galette.", "We updated cooking times and equipment lists. Mimosa salad now includes time to chill, and the chocolate sponge cake only needs a multicooker.", "We updated translations of revised steps and replaced 12 illustrations."]
+  }
+ },
+ {
   "version": "1.67",
   "date": "2026-12-17",
   "title": {"ru": "Что и когда добавлять в 34 блюдах", "en": "Clearer steps for 34 recipes"},
