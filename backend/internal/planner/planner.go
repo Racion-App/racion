@@ -364,6 +364,7 @@ func mainIngredient(r Recipe) string {
 }
 
 type scored struct {
+	scale   float64
 	r       Recipe
 	score   float64
 	reused  []string
@@ -376,18 +377,23 @@ type scored struct {
 
 // targets — цели ячейки: деньги и калории на порцию.
 type targets struct {
-	cost    float64
-	kcal    float64
-	goal    string
-	economy bool // бюджет на уровне «экономно»: дешевле — лучше
-	premium bool // бюджет на уровне «премиум»: дорогие блюда получают бонус
-	wants   []string
-	favs    []string
-	have    []string // что есть дома: блюда с этими продуктами ставим раньше, пока запас не израсходован
-	liked   []string // «понравилось» после ужина
-	coll    []string // рецепты коллекции, из которой собираем неделю
-	meh     []string // «не зашло» один раз: штраф, но не запрет
-	compact bool     // «меньше разных продуктов»: блюда из уже выбранных продуктов, новые позиции — штраф
+	repair         *savingLimit
+	adjustPortions bool
+	picks          map[string]bool
+	batch          bool    // можно ли сегодня сварить обед на два дня
+	packWeight     float64 // насколько важна доплата за упаковки
+	cost           float64
+	kcal           float64
+	goal           string
+	economy        bool // бюджет на уровне «экономно»: дешевле — лучше
+	premium        bool // бюджет на уровне «премиум»: дорогие блюда получают бонус
+	wants          []string
+	favs           []string
+	have           []string // что есть дома: блюда с этими продуктами ставим раньше, пока запас не израсходован
+	liked          []string // «понравилось» после ужина
+	coll           []string // рецепты коллекции, из которой собираем неделю
+	meh            []string // «не зашло» один раз: штраф, но не запрет
+	compact        bool     // «меньше разных продуктов»: блюда из уже выбранных продуктов, новые позиции — штраф
 }
 
 // budgetMode — режим по бюджету на человека в день относительно пресетов страны.
@@ -404,19 +410,32 @@ func (c *Catalog) pick(pool []Recipe, day int, slot string, portions float64, pr
 	tg targets, used map[string]int, dayMains map[int][]string, ct *cart, rng *rand.Rand) (scored, bool) {
 
 	weekday := day < 5
+	// Для нереалистично маленькой суммы штраф за новую пачку иначе
+	// одинаково максимален и для крупы, и для дорогого мяса. Сама цель
+	// на чеке и в объяснениях остаётся той, что ввёл человек.
+	costScale := max(tg.cost, .7*pr.country.Presets[0]*slotShare[slot])
 	best := scored{score: math.Inf(1)}
 	found := false
 	for _, r := range pool {
 		s := scored{r: r}
+		if tg.repair != nil && (used[r.ID] > 1 || (used[r.ID] > 0 && !tg.repair.repeat) || NeedsSide(r) || repeatPenalty(r, day, dayMains) >= 6) {
+			continue
+		}
 		// повтор блюда на неделе — почти запрет
 		if n := used[r.ID]; n > 0 {
 			s.score += 6 * float64(n)
+			if tg.repair != nil && tg.repair.repeat {
+				s.score -= 4
+			}
 		}
 		// «хочется на неделе»: блюдо с таким продуктом получает бонус, пока продукт не подан дважды;
 		// человек попросил его сам, так что перерасход по бюджету прощается наполовину
 		for _, ri := range r.Ingredients {
 			if slices.Contains(tg.wants, ri.IngredientID) && ct.wanted[ri.IngredientID] < 2 {
 				s.score -= 2.0
+				if ct.wanted[ri.IngredientID] == 0 {
+					s.score -= 3
+				}
 				s.wanted = ri.IngredientID
 				break
 			}
@@ -433,11 +452,19 @@ func (c *Catalog) pick(pool []Recipe, day int, slot string, portions float64, pr
 				break
 			}
 		}
-		// бюджет
-		cost := c.costPerPortion(r, pr)
+		kcal, protein, _, _ := c.Nutrition(r)
+		s.scale = 1
+		batch := tg.batch && r.Batch && !tg.picks[r.ID]
+		if tg.adjustPortions && !batch && !tg.picks[r.ID] {
+			s.scale = c.portionScale(r, kcal, tg.kcal)
+			s.score += 1.3 * (s.scale - 1)
+		}
+		cost := c.costPerPortion(r, pr) * s.scale
 		if tg.cost > 0 {
-			over := (cost - tg.cost) / tg.cost
-			s.over = over
+			// При заведомо недостаточном бюджете цена не должна
+			// вытеснить все остальные критерии.
+			over := min(1.5, (cost-tg.cost)/costScale)
+			s.over = (cost - tg.cost) / tg.cost
 			if over > 0 && s.wanted != "" {
 				s.score += 1.5 * math.Pow(over, 1.4)
 			} else if over > 0 {
@@ -456,18 +483,14 @@ func (c *Catalog) pick(pool []Recipe, day int, slot string, portions float64, pr
 				s.score += 0.4
 			}
 		}
-		// заготовки (банки на зиму и быстрые маринады) — не блюдо на ужин: в неделю их не ставим никогда
-		if r.IsJar() {
-			continue
-		}
-		// праздничное (торт, кулич, начинки к блинам) и гарниры (запечённая картошка, пюре, соусы): сами по себе
-		// это не приём пищи — в обычную неделю не берём, только события, коллекции и «хочется»
-		if specialDish(r) && !slices.Contains(tg.coll, r.ID) && s.wanted == "" {
-			continue
+		// Неподходящие блюда уже отсеяли до prepPool. Конкретный выбор
+		// пользователя может вернуть в пул и праздничное блюдо.
+		if penalty := everydayPenalty(r); penalty < everydayUnsuitable {
+			s.score += penalty
 		}
 		// своё блюдо: человек его добавил сам, значит хочет видеть в неделе
-		if r.Own {
-			s.score -= 2.0
+		if r.Own && used[r.ID] == 0 {
+			s.score -= 5.0
 		}
 		// избранное: заметный, но не решающий бонус — неделя не должна состоять из одного любимого
 		if slices.Contains(tg.favs, r.ID) {
@@ -487,29 +510,26 @@ func (c *Catalog) pick(pool []Recipe, day int, slot string, portions float64, pr
 		}
 
 		// калории под цель; блюдо без гарнира оцениваем вместе с типичным гарниром
-		kcal, _, _, _ := c.Nutrition(r)
+		if slot == "breakfast" && kcal > 0 && protein*4 < .1*kcal {
+			s.score += 1.2
+		}
+		// В основных приёмах при прочих равных выбираем полноценное блюдо.
+		if (slot == "lunch" || slot == "dinner") && kcal > 0 && protein*4 < .12*kcal {
+			s.score += .8
+		}
+		kcal *= s.scale
 		if NeedsSide(r) {
 			kcal += sideKcalTypical
 		}
+		if tg.repair != nil && math.Abs(math.Round(kcal)-tg.repair.ideal) > tg.repair.tolerance {
+			continue
+		}
 		s.kcal = kcal
 		if tg.kcal > 0 {
-			dev := (kcal - tg.kcal) / tg.kcal
-			switch tg.goal {
-			case "lose":
-				if dev > 0 {
-					s.score += 2.5 * math.Pow(dev, 1.3)
-				} else {
-					s.score += 0.8 * -dev
-				}
-			case "gain":
-				if dev < 0 {
-					s.score += 2.0 * math.Pow(-dev, 1.3)
-				} else {
-					s.score += 0.5 * dev
-				}
-			default:
-				s.score += 1.5 * math.Pow(math.Abs(dev), 1.3)
-			}
+			// Цель уже учитывает выбранный режим. Недобор и перебор
+			// одинаково нежелательны, даже при снижении веса.
+			dev := math.Abs(kcal-tg.kcal) / tg.kcal
+			s.score += 3*dev + 12*dev*dev
 		}
 		// теги под цель
 		switch tg.goal {
@@ -533,26 +553,42 @@ func (c *Catalog) pick(pool []Recipe, day int, slot string, portions float64, pr
 			}
 		}
 		// разнообразие по главному ингредиенту
+		s.score += repeatPenalty(r, day, dayMains)
 		main := mainIngredient(r)
 		if slices.Contains(dayMains[day], main) {
-			s.score += 1.0
+			s.score += 2.8
 		}
 		if day > 0 && slices.Contains(dayMains[day-1], main) {
-			s.score += 0.8
+			s.score += 1.4
 		}
 		if day > 1 && slices.Contains(dayMains[day-2], main) {
 			s.score += 0.3
 		}
+		// Разные варианты одного и того же блюда не должны занимать
+		// половину недели. Считаем повторы основы и в днях с остатками.
+		same := 0
+		for d := 0; d < 7; d++ {
+			if d != day && slices.Contains(dayMains[d], main) {
+				same++
+			}
+		}
+		if same >= 2 {
+			s.score += .55 * float64(same-1)
+		}
 		// доедание: уже купленное с остатком — бонус; новая скоропортящаяся упаковка ради малой доли — штраф
-		var reuse float64
+		var reuse, add float64
+		servings := portions
+		if batch {
+			servings *= 2
+		}
 		for _, ri := range r.Ingredients {
 			ing := c.Ingredients[ri.IngredientID]
 			if ing.Pantry {
 				continue
 			}
-			needNow := ri.Amount * portions
-			if r.Batch && slot == "lunch" {
-				needNow *= 2
+			needNow := ri.Amount * (servings * s.scale)
+			if tg.packWeight > 0 {
+				add += addedCost(pr, ing, ct.need[ing.ID], needNow, tg.have)
 			}
 			left := ct.leftover(ing)
 			if left > 0 && left >= needNow*0.8 {
@@ -569,7 +605,20 @@ func (c *Catalog) pick(pool []Recipe, day int, slot string, portions float64, pr
 				reuse += 0.25
 			}
 		}
+		if tg.repair != nil && add >= tg.repair.removable {
+			continue
+		}
 		s.score += math.Max(-1.2, math.Min(1.0, reuse))
+		if tg.packWeight > 0 && servings > 0 && costScale > 0 {
+			// Дорого открывать новую пачку ради пары ложек. Ограничиваем
+			// штраф, чтобы при очень маленьком бюджете не терять приёмы пищи.
+			extra := add / (servings * costScale)
+			weight := tg.packWeight
+			if s.wanted != "" || r.Own {
+				weight *= .4
+			}
+			s.score += weight * min(4, .45*extra+.5*max(0, extra-1))
+		}
 		// «меньше разных продуктов»: каждый новый продукт в списке — минус, каждый уже лежащий в корзине — плюс;
 		// специи и масло не считаются, они и так дома
 		if tg.compact {
@@ -599,7 +648,7 @@ func (c *Catalog) pick(pool []Recipe, day int, slot string, portions float64, pr
 			s.score += 0.3
 		}
 		// детерминированный «шум», чтобы неделя не была одинаковой у всех
-		s.score += rng.Float64() * 0.35
+		s.score += rng.Float64() * 0.75
 		if s.score < best.score {
 			best = s
 			found = true
@@ -627,7 +676,7 @@ func whyCode(s scored, tg targets) WhyCode {
 			wc.Cost = "pricier"
 		}
 	}
-	if tg.kcal > 0 {
+	if tg.kcal > 0 && tg.goal != "none" {
 		dev := (s.kcal - tg.kcal) / tg.kcal
 		switch {
 		case math.Abs(dev) <= 0.15:
@@ -755,7 +804,7 @@ func (c *Catalog) Localize(plan Plan, l i18n.Lang) Plan {
 	if plan.Occasion != nil {
 		plan.Warnings = occasionWarnings(plan, l)
 	} else {
-		plan.Warnings = c.warnings(plan.Params, l)
+		plan.Warnings = c.warnings(plan.Params, l, nil)
 	}
 	return plan
 }
@@ -806,6 +855,23 @@ func (c *Catalog) pricerFor(p Params) pricer {
 }
 
 func (c *Catalog) build(p Params, seed int64, swaps int, picks map[string]bool) Plan {
+	weight := 0.0
+	if p.BudgetValue > 0 {
+		weight = 1
+	}
+	plan := c.buildWeek(p, seed, swaps, picks, weight)
+	// У очень тесного бюджета проверяем ещё один состав корзины.
+	// Даты, лимит, калории и ответы анкеты сохраняются.
+	if weight > 0 && plan.Totals.Cost > plan.Budget.TargetWeek && plan.Portions > 0 && len(picks) == 0 {
+		other := c.buildWeek(p, seed, swaps, picks, 1.9)
+		if preferCheaperWeek(plan, other) {
+			return other
+		}
+	}
+	return plan
+}
+
+func (c *Catalog) buildWeek(p Params, seed int64, swaps int, picks map[string]bool, packWeight float64) Plan {
 	rng := rand.New(rand.NewSource(seed + int64(swaps)*7919))
 	e := c.effective(p)
 	store := c.Stores[p.Store]
@@ -816,11 +882,11 @@ func (c *Catalog) build(p Params, seed int64, swaps int, picks map[string]bool) 
 	goal := goalOf(p)
 
 	// общий стол: нет взрослых и детей с общего стола — блюд для семьи нет, только детские меню
-	// без взрослых готовим семье только те приёмы, что ребёнок ест со стола (режим «комбинирую»)
+	// если все едят вне дома, у этого приёма нет порций и покупок
 	famSlots := p.Slots
 	if portions <= 0 {
 		famSlots = nil
-	} else if p.Adults == 0 {
+	} else {
 		famSlots = slices.DeleteFunc(slices.Clone(p.Slots), func(s string) bool { return perSlot[s] <= 0 })
 	}
 	var shareSum float64
@@ -832,15 +898,12 @@ func (c *Catalog) build(p Params, seed int64, swaps int, picks map[string]bool) 
 	pools := map[string][]Recipe{}
 	for _, s := range famSlots {
 		for _, r := range c.Recipes {
-			if r.Slot == s && !isKidRecipe(r) && !IsSide(r) && c.allowed(r, e) {
-				if yes, seen := picks[r.ID]; seen && !yes {
-					continue
-				}
+			if r.Slot == s && c.allowed(r, e) && weeklyCandidate(r, p, picks) {
 				pools[s] = append(pools[s], r)
 			}
 		}
 	}
-	warnings := c.warnings(p, lang)
+	warnings := c.warnings(p, lang, picks)
 
 	start, _ := time.Parse("2006-01-02", p.StartDate)
 	days := make([]Day, 7)
@@ -851,20 +914,14 @@ func (c *Catalog) build(p Params, seed int64, swaps int, picks map[string]bool) 
 	used := map[string]int{}
 	dayMains := map[int][]string{}
 	ct := &cart{need: map[string]float64{}, wanted: map[string]int{}}
-	leftover := map[int]map[string]Recipe{}
+	leftover := map[int]map[string]Dish{}
+	daily := weeklyEnergy(p, goal)
 
 	for d := 0; d < 7; d++ {
-		for _, slot := range famSlots {
-			if lr, ok := leftover[d][slot]; ok {
-				dish := c.dish(lr, slot, pr)
-				if v := dayPortions(p, perSlot, d, slot); v != perSlot[slot] {
-					dish.Portions = v
-				}
-				dish.Leftover = true
-				dish.WhyCode = WhyCode{Leftover: true}
-				dish.Why = i18n.T(lang, "why.leftover")
+		slots := slices.DeleteFunc(slices.Clone(famSlots), func(s string) bool { return dayPortions(p, perSlot, d, s) <= 0 })
+		for _, slot := range slots {
+			if dish, ok := leftover[d][slot]; ok {
 				days[d].Dishes = append(days[d].Dishes, dish)
-				dayMains[d] = append(dayMains[d], mainIngredient(lr))
 				continue
 			}
 			pool := prepPool(p.Prep, pools[slot], d)
@@ -872,8 +929,10 @@ func (c *Catalog) build(p Params, seed int64, swaps int, picks map[string]bool) 
 			if len(pool) == 0 {
 				continue
 			}
-			tg := targets{cost: budget.PerDay * slotShare[slot] / shareSum, kcal: goal.KcalTarget * slotShare[slot] / shareSum, goal: goal.Level}
+			tg := targets{cost: budget.PerDay * slotShare[slot] / shareSum, kcal: energyTarget(days[d], slot, slots, daily), goal: goal.Level, have: p.Have, packWeight: packWeight}
 			tg.economy, tg.premium = budgetMode(budget.PerDay, CountryOf(p.Country))
+			tg.adjustPortions = len(p.Kids) == 0
+			tg.picks = picks
 			tg.wants = p.Wants
 			tg.favs = p.Favorites
 			tg.compact = p.Compact
@@ -885,6 +944,7 @@ func (c *Catalog) build(p Params, seed int64, swaps int, picks map[string]bool) 
 			if batchDay && dayPortions(p, perSlot, d+1, slot) != dayPortions(p, perSlot, d, slot) {
 				batchDay = false
 			}
+			tg.batch = batchDay
 			portionsHere := dayPortions(p, perSlot, d, slot)
 			s, ok := c.pick(pool, d, slot, portionsHere, pr, tg, used, dayMains, ct, rng)
 			if !ok {
@@ -892,10 +952,12 @@ func (c *Catalog) build(p Params, seed int64, swaps int, picks map[string]bool) 
 			}
 			r := s.r
 			used[r.ID]++
-			dayMains[d] = append(dayMains[d], mainIngredient(r))
-			dish := c.dish(r, slot, pr)
+			noteMeal(dayMains, d, r)
+			dish := c.weeklyDish(s, slot, portionsHere, pr)
 			dish.Picked = picks[r.ID]
-			if portionsHere != perSlot[slot] {
+			if dish.Portions > 0 {
+				portionsHere = dish.Portions
+			} else if portionsHere != perSlot[slot] {
 				dish.Portions = portionsHere
 			}
 			if pi, ok := prepAllowed(p.Prep, r, d); ok && p.Prep != PrepNone {
@@ -905,11 +967,7 @@ func (c *Catalog) build(p Params, seed int64, swaps int, picks map[string]bool) 
 			if batchDay && r.Batch && !dish.Picked {
 				dish.Batch = true
 				mult = 2
-				if leftover[d+1] == nil {
-					leftover[d+1] = map[string]Recipe{}
-				}
-				leftover[d+1][slot] = r
-				dayMains[d+1] = append(dayMains[d+1], mainIngredient(r))
+				noteMeal(dayMains, d+1, r)
 			}
 			sc := s
 			if !dish.Batch {
@@ -927,6 +985,9 @@ func (c *Catalog) build(p Params, seed int64, swaps int, picks map[string]bool) 
 					}
 				}
 			}
+			if dish.Batch {
+				leftover[d+1] = map[string]Dish{slot: asLeftover(dish, lang)}
+			}
 			days[d].Dishes = append(days[d].Dishes, dish)
 			for _, ri := range r.Ingredients {
 				ct.need[ri.IngredientID] += ri.Amount * portionsHere * mult
@@ -942,22 +1003,6 @@ func (c *Catalog) build(p Params, seed int64, swaps int, picks map[string]bool) 
 		case FeedMix, FeedJars:
 			if k.AgeMonths >= 12 {
 				km := c.buildKidMenu(i, k, p, pr, rand.New(rand.NewSource(seed+int64(i)*101+int64(swaps)*7919)))
-				// с общего стола — то, что в этот день готовят семье в этот приём
-				for d := range km.Days {
-					for j, x := range km.Days[d].Dishes {
-						if x.Kind != MealShared || d >= len(days) {
-							continue
-						}
-						for _, fd := range days[d].Dishes {
-							if fd.Slot == x.Slot {
-								x.Ref = fd.RecipeID
-								break
-							}
-						}
-						x.Title = c.kidDishTitle(x, lang)
-						km.Days[d].Dishes[j] = x
-					}
-				}
 				kidsMenus = append(kidsMenus, km)
 				break
 			}
@@ -992,18 +1037,25 @@ func (c *Catalog) build(p Params, seed int64, swaps int, picks map[string]bool) 
 		Budget:       budget,
 		Goal:         goal,
 	}
-	c.finish(&plan)
+	need := c.finish(&plan)
+	if budget.Value > 0 && plan.Totals.Cost > budget.TargetWeek && shareSum > 0 {
+		c.saveOnPacks(&plan, pools, need, used, ct, pr, daily, shareSum, packWeight > 1, rng)
+	}
 	return plan
 }
 
 // warnings — предупреждения о тесных фильтрах и детских ограничениях на языке.
-func (c *Catalog) warnings(p Params, lang i18n.Lang) []string {
+func (c *Catalog) warnings(p Params, lang i18n.Lang, picks map[string]bool) []string {
 	e := c.effective(p)
 	warnings := []string{}
+	perSlot := slotPortions(p)
 	for _, s := range p.Slots {
+		if perSlot[s] <= 0 {
+			continue
+		}
 		n := 0
 		for _, r := range c.Recipes {
-			if r.Slot == s && !isKidRecipe(r) && c.allowed(r, e) {
+			if r.Slot == s && c.allowed(r, e) && weeklyCandidate(r, p, picks) {
 				n++
 			}
 		}
@@ -1045,7 +1097,7 @@ func (c *Catalog) dish(r Recipe, slot string, pr pricer) Dish {
 }
 
 // finish пересчитывает итоги дней, список покупок, детские строки и источник цен. Вызывается после Build и Swap.
-func (c *Catalog) finish(plan *Plan) {
+func (c *Catalog) finish(plan *Plan) map[string]float64 {
 	p := plan.Params
 	pr := c.pricerFor(p)
 	lang := pr.lang
@@ -1090,7 +1142,7 @@ func (c *Catalog) finish(plan *Plan) {
 			day.Protein += dish.Protein * share
 			day.Fat += dish.Fat * share
 			day.Carb += dish.Carb * share
-			day.Cost += dish.Cost * plan.portionsForDish(dish)
+			day.Cost += dish.Cost * plan.portionsForDish(dish) / max(1, dish.PortionScale)
 			for i, m := range p.Members {
 				if m.eats(dish.Slot) {
 					day.PerMember[i] += math.Round(dish.Kcal * factors[i] * share)
@@ -1319,13 +1371,14 @@ func (c *Catalog) finish(plan *Plan) {
 	if plan.Notes == nil {
 		plan.Notes = []string{}
 	}
+	return need
 }
 
 func round1(v float64) float64 { return math.Round(v*10) / 10 }
 
 // Swap заменяет блюдо в ячейке (день, приём). Батч-пара (обед на два дня) меняется целиком.
 func (c *Catalog) Swap(plan Plan, day int, slot string) (Plan, error) {
-	if day < 0 || day > 6 {
+	if day < 0 || day >= len(plan.Days) {
 		return plan, fmt.Errorf("day out of range")
 	}
 	if base, _, ok := strings.Cut(slot, "#"); ok && plan.Occasion != nil {
@@ -1335,163 +1388,157 @@ func (c *Catalog) Swap(plan Plan, day int, slot string) (Plan, error) {
 	} else if !slices.Contains(plan.Params.Slots, slot) {
 		return plan, fmt.Errorf("slot not in plan")
 	}
-	// План приходит по значению, но слайсы общие — копируем, чтобы не трогать оригинал.
-	days := make([]Day, len(plan.Days))
-	for i, d := range plan.Days {
-		d.Dishes = slices.Clone(d.Dishes)
-		days[i] = d
-	}
-	plan.Days = days
-	rejected := map[string][]string{}
-	for k, v := range plan.Rejected {
-		rejected[k] = slices.Clone(v)
-	}
-	plan.Rejected = rejected
-
+	original := plan
+	plan = cloneForSwap(plan)
 	p := c.Normalize(plan.Params)
 	plan.Params = p
 	e := c.effective(p)
 	pr := c.pricerFor(p)
-	portions := Portions(p)
-	plan.Portions = portions
+	plan.Portions = Portions(p)
 	plan.SlotPortions = slotPortions(p)
 	plan.Members = memberViews(p, pr.lang)
-	portions = plan.SlotPortions[slot]
-	budget := c.budget(p, Portions(p))
-	goal := goalOf(p)
-	var shareSum float64
-	for _, s := range p.Slots {
-		shareSum += slotShare[s]
-	}
-	tg := targets{cost: budget.PerDay * slotShare[slot] / shareSum, kcal: goal.KcalTarget * slotShare[slot] / shareSum, goal: goal.Level, wants: p.Wants, favs: p.Favorites, have: p.Have, liked: p.Liked, meh: p.Meh, coll: p.CollectionIDs, compact: p.Compact}
-	tg.economy, tg.premium = budgetMode(budget.PerDay, CountryOf(p.Country))
 
-	// событие: заменяем в рамках курса (салат на салат), приём один — dinner
+	// События заменяют блюда в рамках курса, отдельно от обычной недели.
 	if plan.Occasion != nil {
-		return c.swapOccasion(plan, day, slot, pr, tg)
+		return c.swapOccasion(plan, day, slot, pr, targets{})
 	}
-	// найти ячейку и её батч-пару
-	di := dishIndex(plan.Days[day], slot)
-	if di < 0 {
-		return plan, fmt.Errorf("no dish in that cell")
+	cell, err := findSwapCell(plan, day, slot)
+	if err != nil {
+		return original, err
 	}
-	cur := plan.Days[day].Dishes[di]
-	pairDay := -1
-	if cur.Batch && day < 6 {
-		pairDay = day + 1
-	} else if cur.Leftover && day > 0 {
-		pairDay = day - 1
-		day, pairDay = pairDay, day // источник — предыдущий день
-		di = dishIndex(plan.Days[day], slot)
-		cur = plan.Days[day].Dishes[di]
-	}
+	day = cell.day
+	cur := plan.Days[day].Dishes[cell.index]
+	rejected := cell.rejections(plan, "", slot, cur.RecipeID)
+	sideRejected := cell.rejections(plan, "side:", slot, "")
 
-	// корзина и использованные рецепты без этой ячейки (и пары)
-	used := map[string]int{}
-	dayMains := map[int][]string{}
-	ct := &cart{need: map[string]float64{}, wanted: map[string]int{}}
-	for d, dd := range plan.Days {
-		for _, dish := range dd.Dishes {
-			if (d == day || d == pairDay) && dish.Slot == slot {
-				continue
-			}
-			r := c.RecipeByID[dish.RecipeID]
-			dayMains[d] = append(dayMains[d], mainIngredient(r))
-			if dish.Leftover {
-				continue
-			}
-			used[r.ID]++
-			mult := 1.0
-			if dish.Batch {
-				mult = 2
-			}
-			for _, ri := range r.Ingredients {
-				ct.need[ri.IngredientID] += ri.Amount * plan.portionsForDish(dish) * mult
-			}
-			if dish.Side != nil {
-				if sr, ok := c.RecipeByID[dish.Side.RecipeID]; ok {
-					for _, ri := range sr.Ingredients {
-						ct.need[ri.IngredientID] += ri.Amount * plan.portionsForDish(dish) * mult
-					}
-				}
-			}
-			if dish.WhyCode.Wanted != "" {
-				ct.wanted[dish.WhyCode.Wanted]++
-			}
-		}
-	}
-	// Текущее и все ранее отклонённые в этой ячейке — не предлагаем снова.
-	cellKey := fmt.Sprintf("%d:%s", day, slot)
-	plan.Rejected[cellKey] = append(plan.Rejected[cellKey], cur.RecipeID)
-	for _, id := range plan.Rejected[cellKey] {
-		used[id] += 3
-	}
-
-	pool := []Recipe{}
+	// Исключаем отказы до отбора по срокам хранения: резервный выбор
+	// в prepPool тоже должен быть без отвергнутых и неподходящих рецептов.
+	var pool []Recipe
 	for _, r := range c.Recipes {
-		if r.Slot == slot && !isKidRecipe(r) && !IsSide(r) && c.allowed(r, e) {
+		if r.Slot == slot && !slices.Contains(rejected, r.ID) && c.allowed(r, e) && weeklyCandidate(r, p, nil) {
 			pool = append(pool, r)
 		}
 	}
-	pool = prepPool(plan.Params.Prep, pool, day)
-	swaps := plan.Swaps + 1
-	rng := rand.New(rand.NewSource(plan.Seed + int64(swaps)*7919 + int64(day*10) + int64(len(slot))))
-	// порции именно этого дня: в будни дети в саду или школе часть приёмов едят не дома
-	dayP := func(d int) float64 { return dayPortions(p, plan.SlotPortions, d, slot) }
-	s, ok := c.pick(pool, day, slot, dayP(day), pr, tg, used, dayMains, ct, rng)
-	if !ok {
-		return plan, fmt.Errorf("nothing to swap to")
+	if len(pool) == 0 {
+		return original, fmt.Errorf("plan.noalt")
 	}
-	newDish := c.dish(s.r, slot, pr)
-	if v := dayP(day); v != portions {
-		newDish.Portions = v
-	}
-	if pi, ok := prepAllowed(plan.Params.Prep, s.r, day); ok && plan.Params.Prep != PrepNone {
-		newDish.Prep = &pi
-	}
-	batch := pairDay >= 0 && s.r.Batch && slot == "lunch"
-	sc := s
-	if !batch {
-		sc.r.Batch = false
-	}
-	newDish.Batch = batch
-	newDish.Why, newDish.WhyCode = c.why(sc, tg, pr.lang)
-	if NeedsSide(s.r) && (slot == "lunch" || slot == "dinner") {
-		if side, ok := c.pickSide(s.r, e, tg.kcal-newDish.Kcal, sideRecent(plan.Days, day), nil, pr, rng); ok {
-			c.attachSide(&newDish, side, pr)
-		}
-	}
-	plan.Days[day].Dishes[di] = newDish
 
-	if pairDay >= 0 {
-		pi := dishIndex(plan.Days[pairDay], slot)
-		if batch {
-			lo := c.dish(s.r, slot, pr)
-			if v := dayP(pairDay); v != portions {
-				lo.Portions = v
-			}
-			lo.Leftover = true
-			lo.WhyCode = WhyCode{Leftover: true}
-			lo.Why = i18n.T(pr.lang, "why.leftover")
-			plan.Days[pairDay].Dishes[pi] = lo
-		} else {
-			// пара распалась: второму дню — своё блюдо
-			used[s.r.ID]++
-			dayMains[day] = append(dayMains[day], mainIngredient(s.r))
-			for _, ri := range s.r.Ingredients {
+	// Одинаково учитываем блюда остальной недели и новую первую порцию,
+	// если второму дню пары понадобится самостоятельный обед.
+	used := map[string]int{}
+	dayMains := map[int][]string{}
+	ct := &cart{need: map[string]float64{}, wanted: map[string]int{}}
+	account := func(d int, dish Dish) {
+		r := c.RecipeByID[dish.RecipeID]
+		noteMeal(dayMains, d, r)
+		if dish.Leftover {
+			return
+		}
+		used[r.ID]++
+		portions := plan.portionsForDish(dish)
+		if dish.Batch {
+			portions *= 2
+		}
+		add := func(recipe Recipe) {
+			for _, ri := range recipe.Ingredients {
 				ct.need[ri.IngredientID] += ri.Amount * portions
 			}
-			s2, ok2 := c.pick(pool, pairDay, slot, dayP(pairDay), pr, tg, used, dayMains, ct, rng)
-			if ok2 {
-				d2 := c.dish(s2.r, slot, pr)
-				if v := dayP(pairDay); v != portions {
-					d2.Portions = v
-				}
-				sc2 := s2
-				sc2.r.Batch = false
-				d2.Why, d2.WhyCode = c.why(sc2, tg, pr.lang)
-				plan.Days[pairDay].Dishes[pi] = d2
+		}
+		add(r)
+		if dish.Side != nil {
+			add(c.RecipeByID[dish.Side.RecipeID])
+		}
+		if dish.WhyCode.Wanted != "" {
+			ct.wanted[dish.WhyCode.Wanted]++
+		}
+	}
+	for d, dd := range plan.Days {
+		if dd.Skipped {
+			continue
+		}
+		for _, dish := range dd.Dishes {
+			if (d == day || d == cell.pair) && dish.Slot == slot {
+				continue
 			}
+			account(d, dish)
+		}
+	}
+
+	swaps := plan.Swaps + 1
+	rng := rand.New(rand.NewSource(plan.Seed + int64(swaps)*7919 + int64(day*10) + int64(len(slot))))
+	budget := c.budget(p, plan.Portions)
+	goal := goalOf(p)
+	daily := weeklyEnergy(p, goal)
+	var shareSum float64
+	for _, s := range p.Slots {
+		if plan.SlotPortions[s] > 0 {
+			shareSum += slotShare[s]
+		}
+	}
+	if plan.SlotPortions[slot] <= 0 {
+		return original, fmt.Errorf("plan.noalt")
+	}
+	tg := targets{
+		cost: budget.PerDay * slotShare[slot] / shareSum, goal: goal.Level,
+		wants: p.Wants, favs: p.Favorites, have: p.Have, liked: p.Liked, meh: p.Meh,
+		coll: p.CollectionIDs, compact: p.Compact,
+	}
+	if budget.Value > 0 {
+		tg.packWeight = 1
+	}
+	tg.economy, tg.premium = budgetMode(budget.PerDay, CountryOf(p.Country))
+
+	dayP := func(d int) float64 { return dayPortions(p, plan.SlotPortions, d, slot) }
+	replace := func(d int, batch bool, avoid string) (Dish, bool) {
+		portions := dayP(d)
+		if portions <= 0 {
+			return Dish{}, false
+		}
+		choices := prepPool(p.Prep, pool, d)
+		if avoid != "" && len(choices) > 1 {
+			choices = slices.DeleteFunc(slices.Clone(choices), func(r Recipe) bool { return r.ID == avoid })
+		}
+		tg.batch = batch
+		tg.adjustPortions = len(p.Kids) == 0
+		tg.kcal = energyTarget(plan.Days[d], slot, swapSlots(p, plan.SlotPortions, d), daily)
+		s, ok := c.pick(choices, d, slot, portions, pr, tg, used, dayMains, ct, rng)
+		if !ok {
+			return Dish{}, false
+		}
+		dish := c.weeklyDish(s, slot, portions, pr)
+		if portions != plan.SlotPortions[slot] {
+			dish.Portions = portions
+		}
+		if pi, ok := prepAllowed(p.Prep, s.r, d); ok && p.Prep != PrepNone {
+			dish.Prep = &pi
+		}
+		dish.Batch = batch && s.r.Batch
+		s.r.Batch = dish.Batch
+		dish.Why, dish.WhyCode = c.why(s, tg, pr.lang)
+		if NeedsSide(s.r) && (slot == "lunch" || slot == "dinner") {
+			if side, ok := c.pickSide(s.r, e, tg.kcal-dish.Kcal, sideRecent(plan.Days, d), sideRejected, pr, rng); ok {
+				c.attachSide(&dish, side, pr)
+			}
+		}
+		return dish, true
+	}
+
+	batch := cell.pair >= 0 && slot == "lunch" && dayP(day) == dayP(cell.pair)
+	first, ok := replace(day, batch, "")
+	if !ok {
+		return original, fmt.Errorf("plan.noalt")
+	}
+	plan.Days[day].Dishes[cell.index] = first
+	if cell.pair >= 0 {
+		if first.Batch {
+			plan.Days[cell.pair].Dishes[cell.pairIndex] = asLeftover(first, pr.lang)
+		} else {
+			account(day, first)
+			second, ok := replace(cell.pair, false, first.RecipeID)
+			if !ok {
+				return original, fmt.Errorf("plan.noalt")
+			}
+			plan.Days[cell.pair].Dishes[cell.pairIndex] = second
 		}
 	}
 	plan.Swaps = swaps
@@ -1652,6 +1699,14 @@ func (c *Catalog) kidNotes(plan *Plan, l i18n.Lang) {
 		for d := range km.Days {
 			for j := range km.Days[d].Dishes {
 				x := &km.Days[d].Dishes[j]
+				if x.Kind == MealShared && d < len(plan.Days) {
+					// После замены в общей неделе ребёнок видит то же блюдо.
+					x.Ref = ""
+					if idx := dishIndex(plan.Days[d], x.Slot); idx >= 0 {
+						x.Ref = plan.Days[d].Dishes[idx].RecipeID
+					}
+					x.Title = c.kidDishTitle(*x, l)
+				}
 				x.Note = ""
 				if r, ok := c.RecipeByID[x.RecipeID]; ok {
 					x.Note = c.ChokeNote(r, age, l)

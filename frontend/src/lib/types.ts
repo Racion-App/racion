@@ -128,6 +128,8 @@ export type Dish = {
   kidNote?: string; // как подать малышу, который ест с общего стола: «виноград — на четвертинки»
   kidPortion?: string; // сколько положить детям: «2 года — суп 150–180 г» (СанПиН 2.3/2.4.4282-26)
   servings?: number; // стол: на сколько человек готовят это блюдо
+  portions?: number; // недельное меню: фактический объём блюда в этот день, в порциях рецепта
+  portionScale?: number; // размер порции взрослого относительно исходного рецепта
   slot: string;
   recipeId: string;
   title: string;
@@ -196,7 +198,7 @@ export type Plan = {
   portions: number;
   days: Day[];
   shopping: ShopGroup[];
-  kidsMenus: { child: number; ageLabel: string; factor: number; note: string; norm?: string; weaning?: Weaning; days: { index: number; label: string; dishes: { slot: string; recipeId: string; title: string; timeMin: number; kcal: number; cost: number; kind?: "jars" | "shared" | "none" | "bedtime" | "away.kindergarten" | "away.school"; ref?: string; note?: string }[] }[] }[];
+  kidsMenus: { child: number; ageLabel: string; factor: number; note: string; norm?: string; weaning?: Weaning; days: { index: number; label: string; dishes: { slot: string; recipeId: string; title: string; timeMin: number; kcal: number; cost: number; factor?: number; kind?: "jars" | "shared" | "none" | "bedtime" | "away.kindergarten" | "away.school"; ref?: string; note?: string }[] }[] }[];
   totals: {
     cost: number;
     pantryCost: number;

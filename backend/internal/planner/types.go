@@ -176,13 +176,13 @@ func (r Recipe) LocalTitle(l i18n.Lang) string { return r.Text(l).Title }
 
 type Store struct {
 	Regions    []string `json:"regions,omitempty"` // пусто — по всей стране
-	Code       string  `json:"code"`
-	Country    string  `json:"country"`
-	Name       string  `json:"name"`
-	Kind       string  `json:"kind"` // convenience | supermarket | hypermarket | discounter | wholesale | premium | delivery
-	PriceIndex float64 `json:"priceIndex"`
-	Note       string  `json:"note"` // подпись на языке плана
-	Sort       int     `json:"sort"`
+	Code       string   `json:"code"`
+	Country    string   `json:"country"`
+	Name       string   `json:"name"`
+	Kind       string   `json:"kind"` // convenience | supermarket | hypermarket | discounter | wholesale | premium | delivery
+	PriceIndex float64  `json:"priceIndex"`
+	Note       string   `json:"note"` // подпись на языке плана
+	Sort       int      `json:"sort"`
 }
 
 // Catalog — вся база в памяти. Она маленькая, планировщик работает без запросов к БД.
@@ -334,7 +334,9 @@ type Dish struct {
 	Prep     *PrepInfo `json:"prep,omitempty"` // режим заготовок: когда и как приготовлено
 	DrinkML  int       `json:"drinkMl,omitempty"`
 	Servings int       `json:"servings,omitempty"` // корзина: на сколько человек готовят именно это блюдо
-	// Portions — порций именно в этот день, если их меньше, чем в приёме обычно (ребёнок в будни в саду)
+	// PortionScale — размер взрослой порции относительно рецепта. Цена и КБЖУ уже учитывают этот множитель.
+	PortionScale float64 `json:"portionScale,omitempty"`
+	// Portions — фактическое количество базовых порций рецепта на всех, до удвоения для двух дней.
 	Portions float64 `json:"portions,omitempty"`
 	// KidNote — как подать блюдо малышу, который ест с общего стола: «виноград — на четвертинки»
 	KidNote string `json:"kidNote,omitempty"`

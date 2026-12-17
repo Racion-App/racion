@@ -187,23 +187,22 @@ func (c *Catalog) prepDays(plan *Plan) []PrepDay {
 				if dish.Prep == nil || dish.Prep.Session != s || dish.Prep.Mode == "fresh" || dish.Leftover {
 					continue
 				}
-				if i, ok := byRecipe[dish.RecipeID]; ok {
-					pd.Items[i].ForDays = append(pd.Items[i].ForDays, day.Index)
-					pd.Items[i].Portions += plan.SlotPortions[dish.Slot]
-					continue
-				}
-				byRecipe[dish.RecipeID] = len(pd.Items)
 				forDays := []int{day.Index}
-				if dish.Batch && day.Index+1 < 7 {
+				portions := plan.portionsForDish(dish)
+				if dish.Batch && day.Index+1 < len(plan.Days) {
 					forDays = append(forDays, day.Index+1)
-				}
-				portions := plan.SlotPortions[dish.Slot]
-				if portions == 0 {
-					portions = plan.Portions
-				}
-				if dish.Batch {
 					portions *= 2
 				}
+				key := dish.RecipeID
+				if dish.Side != nil {
+					key += ":" + dish.Side.RecipeID
+				}
+				if i, ok := byRecipe[key]; ok {
+					pd.Items[i].ForDays = append(pd.Items[i].ForDays, forDays...)
+					pd.Items[i].Portions += portions
+					continue
+				}
+				byRecipe[key] = len(pd.Items)
 				it := PrepItem{RecipeID: dish.RecipeID, Title: dish.Title, TimeMin: dish.TimeMin, Mode: dish.Prep.Mode, ForDays: forDays, Portions: portions}
 				if dish.Side != nil {
 					it.Side = dish.Side.Title

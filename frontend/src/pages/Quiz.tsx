@@ -11,6 +11,7 @@ import { TopBar } from "../components/TopBar";
 import { Select } from "../components/Select";
 import { StoreMark, WITH_LOGO } from "../components/StoreMark";
 import { EquipmentIcon } from "../components/EquipmentIcon";
+import { EnergyCalculator } from "../components/EnergyCalculator";
 import { ReceiptLoader } from "../components/ReceiptLoader";
 import { Welcome } from "../components/Welcome";
 import { api } from "../lib/api";
@@ -63,6 +64,11 @@ const DEFAULTS: Params = {
 };
 
 const EMPTY_MEMBER: Member = { name: "", goal: "", appetite: "normal", slots: [] };
+
+// Ручной ориентир относится только к видимому полю в анкете одного взрослого.
+function personalTarget(members: Member[], target: number) {
+  return members.length === 1 && members[0].goal && members[0].goal !== "none" ? target : 0;
+}
 
 function readBudgetEntry(sp: URLSearchParams) {
   const adults = Number(sp.get("adults"));
@@ -186,6 +192,7 @@ export function Quiz() {
     }
     if (!init.wants) init.wants = [];
     if (!init.have) init.have = [];
+    init.kcalTarget = personalTarget(init.members, init.kcalTarget);
     return init;
   });
   const limitsCount = p.allergens.length + p.excludeTags.length + p.exclude.length;
@@ -316,7 +323,7 @@ export function Quiz() {
         const kids = grownKids(f.kids);
         const requested = prev.kids.find((k) => k.ageMonths === kidParam);
         if (requested && !kids.some((k) => k.ageMonths === kidParam)) kids.push(requested);
-        return { ...prev, members, adults: members.length, goal: members[0]?.goal ?? prev.goal, kids };
+        return { ...prev, members, adults: members.length, goal: members[0]?.goal ?? prev.goal, kids, kcalTarget: personalTarget(members, prev.kcalTarget) };
       });
       setFromFamily(true);
     }).catch(() => undefined);
@@ -389,6 +396,7 @@ export function Quiz() {
       const requested = prev.kids.find((k) => k.ageMonths === kidParam);
       if (requested && !values.kids.some((k) => k.ageMonths === kidParam)) values.kids = [...values.kids, requested];
       if (budgetEntry) Object.assign(values, { country: prev.country, store: prev.store, region: prev.region, collection: "", adults: prev.adults, members: budgetMembers(values.members, prev.adults), budgetMode: prev.budgetMode, budgetValue: prev.budgetValue });
+      values.kcalTarget = personalTarget(values.members, values.kcalTarget);
       return values;
     });
     try {
@@ -433,11 +441,17 @@ export function Quiz() {
     }
   }, [meta, stores, p.store]);
   // Семья: список едоков; adults и goal хранятся для совместимости и выводятся из списка.
-  const setMembers = (members: Member[]) => set({ members, adults: members.length, goal: members[0]?.goal ?? p.goal });
-  const updateMember = (i: number, patch: Partial<Member>) => setMembers(p.members.map((m, j) => (j === i ? { ...m, ...patch } : m)));
+  const setMembers = (members: Member[]) => set({ members, adults: members.length, goal: members[0]?.goal ?? p.goal, kcalTarget: personalTarget(members, p.kcalTarget) });
+  const updateMember = (i: number, patch: Partial<Member>) => {
+    const members = p.members.map((m, j) => (j === i ? { ...m, ...patch } : m));
+    if (patch.mom !== undefined && patch.mom !== p.members[i].mom && members.length === 1) {
+      set({ members, kcalTarget: 0 });
+    } else setMembers(members);
+  };
   const setMemberGoal = (i: number, goal: string) => {
-    const members = p.members.map((m, j) => (j === i ? { ...m, goal } : m));
-    set({ members, adults: members.length, goal: members[0].goal, kcalTarget: members.length > 1 ? 0 : p.kcalTarget });
+    if (p.members.length === 1 && p.members[i].goal !== goal) {
+      set({ members: [{ ...p.members[i], goal }], goal, kcalTarget: 0 });
+    } else updateMember(i, { goal });
   };
   const toggleMemberSlot = (i: number, slot: string) => {
     const m = p.members[i];
@@ -471,6 +485,7 @@ export function Quiz() {
     track("quiz_country", { country: code });
   };
 
+  const missingMeal = p.members.some(m => m.slots.length && !m.slots.some(s => p.slots.includes(s)));
   const canNext = useMemo(() => {
     switch (step) {
       case 1:
@@ -478,15 +493,15 @@ export function Quiz() {
       case 2:
         return p.members.length + p.kids.length > 0;
       case 3:
-        return p.members.every((m) => m.goal !== "");
+        return p.members.every((m) => m.goal !== "") && (!p.kcalTarget || (p.kcalTarget >= 1000 && p.kcalTarget <= 6000 && Number.isInteger(p.kcalTarget)));
       case 6:
-        return p.equipment.length > 0 && p.slots.length > 0;
+        return p.equipment.length > 0 && p.slots.length > 0 && !missingMeal;
       case 7:
         return p.budgetValue > 0;
       default:
         return true;
     }
-  }, [step, p, stores]);
+  }, [step, p, stores, missingMeal]);
 
   // startDate — для «Собрать следующую неделю»: неделя сразу после последней, а не та же самая
   const submit = async (startDate?: string) => {
@@ -538,7 +553,12 @@ export function Quiz() {
   const ingName = (id: string) => meta?.ingredients.find((i) => i.id === id)?.label ?? id;
   const presetIds = new Set(meta?.excludePresets.map((x) => x.id) ?? []);
   const extraExcludes = p.exclude.filter((id) => !presetIds.has(id));
-  const goalKcal = meta?.goals.find((g) => g.id === p.goal)?.kcal ?? 0;
+  // Те же коэффициенты, что у Member.kcalOf. При ручном вводе цель уже итоговая.
+  const presetKcal = (m: Member, base: number) => {
+    const extra: Record<string, number> = { pregnant2: 250, pregnant3: 350, nursing: 500 };
+    return Math.round(base * ({ small: 0.85, normal: 1, big: 1.2 }[m.appetite] ?? 1) + (extra[m.mom ?? ""] ?? 0));
+  };
+  const goalKcal = p.members.length ? presetKcal(p.members[0], meta?.goals.find((g) => g.id === p.goal)?.kcal ?? 0) : 0;
 
   const showIntro = !eventPreset && !p.collection;
   const Question = showIntro ? "h2" : "h1";
@@ -837,18 +857,26 @@ export function Quiz() {
                         <span className="option__title">{g.label}</span>
                         {p.members.length === 1 && <span className="option__sub">{t(`goal.${g.id}.sub`)}</span>}
                       </span>
-                      {g.kcal > 0 && <span className="option__val num">{g.kcal} {t("kcal")}</span>}
+                      {g.kcal > 0 && <span className="option__val num">{m.goal === g.id && p.members.length === 1 && p.kcalTarget ? p.kcalTarget : presetKcal(m, g.kcal)} {t("kcal")}</span>}
                     </button>
                   ))}
                 </div>
               </div>
             ))}
+            {p.members.length === 1 && !p.members[0].mom && (
+              <EnergyCalculator onApply={(kcalTarget) => {
+                const member = p.members[0];
+                const goal = member.goal && member.goal !== "none" ? member.goal : "healthy";
+                set({ members: [{ ...member, goal }], goal, kcalTarget });
+              }} />
+            )}
             {p.members.length === 1 && p.goal && p.goal !== "none" && (
               <div className="quiz__group">
                 <label className="quiz__label" htmlFor="kcal">
                   {t("quiz.kcal")} <small>{t("quiz.optional")}</small>
                 </label>
-                <input id="kcal" className="form-control" type="number" inputMode="numeric" min={1000} max={6000} step={50} placeholder={String(goalKcal)} value={p.kcalTarget || ""} onChange={(e) => set({ kcalTarget: Number(e.target.value) || 0 })} />
+                <input id="kcal" className="form-control ym-disable-keys" type="number" inputMode="numeric" min={1000} max={6000} step={1} placeholder={String(goalKcal)} value={p.kcalTarget || ""} onChange={(e) => set({ kcalTarget: Number(e.target.value) || 0 })} />
+                {!!p.kcalTarget && !canNext && <p className="error-inline" role="alert">{t("energy.range")}</p>}
               </div>
             )}
           </section>
@@ -1031,6 +1059,7 @@ export function Quiz() {
                   </button>
                 ))}
               </div>
+              {p.slots.length > 0 && missingMeal && <p className="error-inline" role="alert">{t("quiz.slots.missing")}</p>}
               {p.slots.length === 0 && (
                 <p className="error-inline">
                   <AlertCircle size={18} aria-hidden /> {t("quiz.slots.min")}

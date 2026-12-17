@@ -1,5 +1,14 @@
 [
  {
+  "version": "1.75",
+  "date": "2026-12-17",
+  "title": {"ru": "Калории, порции и бюджет на неделю", "en": "Calories, servings and your weekly grocery budget"},
+  "items": {
+   "ru": ["На шаге «Какая цель?» можно рассчитать ориентир для поддержания веса. Калькулятор доступен для одного взрослого от 19 лет. Возраст, рост и вес остаются на устройстве.", "При подборе меню учитываем целые упаковки и запасы дома. Если покупка выходит дороже, ищем замены. В готовом меню видно, на сколько сумма превышает бюджет.", "Теперь планировщик учитывает, кто ест дома, и подбирает порции с учётом уже выбранных блюд. В рецепте и списке покупок будут те же количества. В обычную неделю реже попадают похожие блюда, а соусы и заготовки больше не заменяют ужин."],
+   "en": ["When planning for one adult aged 19 or older, you can estimate maintenance calories on the goal screen. Age, height and weight stay on your device.", "The planner includes whole packs and uses what you have at home. If groceries cost too much, it looks for swaps and shows any remaining difference in the plan.", "Serving sizes now reflect who eats at home and what else is on the menu that day. Recipes and grocery quantities match. Expect fewer near-duplicate meals and no more sauces or preserves as standalone dinners."]
+  }
+ },
+ {
   "version": "1.74",
   "date": "2026-12-17",
   "title": {"ru": "Сервисы под рукой и меню для сторис", "en": "Quick access to tools and a weekly menu for stories"},

@@ -1,0 +1,24 @@
+.receipt {
+  .receipt__pantry {
+    font-size: 13px;
+    line-height: 1.4;
+    color: var(--ds-label-secondary);
+    b { white-space: nowrap; }
+  }
+  .receipt__over, .num.is-over {
+    color: color-mix(in srgb, var(--ds-label-primary) 58%, var(--ds-orange));
+  }
+  .receipt__over {
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+    margin: 0;
+    font-size: 14px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.4;
+    svg { flex: none; margin-top: 2px; }
+  }
+  .totals__row--main { flex-wrap: wrap; row-gap: 2px; }
+  .totals__row--goal .num { white-space: normal; }
+}

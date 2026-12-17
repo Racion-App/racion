@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Check, ChefHat, Pause, Play, RotateCcw, TimerReset, X } from "lucide-react";
 import type { Recipe } from "../lib/types";
-import { qty } from "../lib/format";
-import { useT } from "../i18n";
+import { recipeQty } from "../lib/format";
+import { intlLocale, useT } from "../i18n";
 
 // Режим готовки: рецепт на весь экран, один шаг за раз, крупный текст, таймеры из текста шага
 // («варить 20 минут» → кнопка), экран не гаснет (Wake Lock), продукты уже пересчитаны на порции.
@@ -68,7 +68,7 @@ function beep() {
   }
 }
 
-export function CookMode({ recipe, portions, onClose }: { recipe: Recipe; portions: number; onClose: () => void }) {
+export function CookMode({ recipe, portions, fromPlan, onClose }: { recipe: Recipe; portions: number; fromPlan?: boolean; onClose: () => void }) {
   const { t, lang } = useT();
   const ref = useRef<HTMLDialogElement>(null);
   const total = recipe.steps.length;
@@ -161,8 +161,9 @@ export function CookMode({ recipe, portions, onClose }: { recipe: Recipe; portio
   };
 
   const running = Object.values(timers).filter((x) => x.running || x.done);
-  const isKid = recipe.tags.includes("kidmenu");
-  const p = isKid ? 1 : Math.max(1, Math.round(portions * 2) / 2);
+  // По прямой ссылке portions — число взрослых из анкеты. Из меню приходит
+  // уже рассчитанное количество порций, в том числе для детского рецепта.
+  const p = !fromPlan && recipe.tags?.includes("kidmenu") ? 1 : portions;
 
   return (
     <dialog ref={ref} className="cook" aria-label={t("cookmode.title", { title: recipe.title })} onCancel={(e) => { e.preventDefault(); onClose(); }}>
@@ -184,12 +185,12 @@ export function CookMode({ recipe, portions, onClose }: { recipe: Recipe; portio
         {step === 0 && (
           <section className="cook__card" key="ings">
             <h2 className="cook__title">{recipe.title}</h2>
-            <p className="cook__sub">{t("cook.products.for", { n: p.toLocaleString() })}</p>
+            <p className="cook__sub">{t("cook.products.for", { n: p.toLocaleString(intlLocale(lang)) })}</p>
             <ul className="cook__ings">
               {recipe.ingredients.map((i) => (
                 <li key={i.ingredientId} className={i.pantry ? "is-pantry" : ""}>
                   <span>{i.name}</span>
-                  <span className="num">{qty(i.amount * p, i.unit, lang)}</span>
+                  <span className="num">{recipeQty(i.amount * p, i.unit, lang)}</span>
                 </li>
               ))}
             </ul>
