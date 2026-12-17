@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowRight, Check, ChefHat, Pause, Play, RotateCcw, TimerRes
 import type { Recipe } from "../lib/types";
 import { recipeQty } from "../lib/format";
 import { intlLocale, useT } from "../i18n";
+import { portionHint } from "../i18n/portionHint";
 
 // Режим готовки: рецепт на весь экран, один шаг за раз, крупный текст, таймеры из текста шага
 // («варить 20 минут» → кнопка), экран не гаснет (Wake Lock), продукты уже пересчитаны на порции.
@@ -164,6 +165,7 @@ export function CookMode({ recipe, portions, fromPlan, onClose }: { recipe: Reci
   // По прямой ссылке portions — число взрослых из анкеты. Из меню приходит
   // уже рассчитанное количество порций, в том числе для детского рецепта.
   const p = !fromPlan && recipe.tags?.includes("kidmenu") ? 1 : portions;
+  const hint = portionHint(lang, p, recipe.steps, step);
 
   return (
     <dialog ref={ref} className="cook" aria-label={t("cookmode.title", { title: recipe.title })} onCancel={(e) => { e.preventDefault(); onClose(); }}>
@@ -201,6 +203,7 @@ export function CookMode({ recipe, portions, fromPlan, onClose }: { recipe: Reci
           <section className="cook__card" key={"s" + step} aria-live="polite">
             <p className="cook__num num">{step}</p>
             <p className="cook__text">{recipe.steps[step - 1]}</p>
+            {hint && <p className="cook__note">{hint}</p>}
             {stepTimers[step - 1].length > 0 && (
               <div className="cook__timers">
                 {stepTimers[step - 1].map((secs, i) => {

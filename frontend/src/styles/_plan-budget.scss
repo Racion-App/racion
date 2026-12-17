@@ -1,4 +1,43 @@
 .receipt {
+  .receipt__energy {
+    display: grid;
+    gap: 5px;
+    font-size: 14px;
+    line-height: 1.4;
+    font-variant-numeric: tabular-nums;
+    color: var(--ds-label-primary);
+    &.is-far {
+      padding: 10px 12px;
+      border-radius: var(--ds-radius-md);
+      background: color-mix(in srgb, var(--ds-orange) 10%, transparent);
+    }
+    p { margin: 0; color: var(--ds-label-secondary); }
+  }
+  .receipt__energy-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 3px 12px;
+    align-items: baseline;
+    overflow-wrap: anywhere;
+    b { font-size: 16px; }
+  }
+  .receipt__energy-gap {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--ds-label-secondary);
+    svg { flex: none; }
+    &.is-far { color: color-mix(in srgb, var(--ds-label-primary) 58%, var(--ds-orange)); font-weight: 650; }
+  }
+  .receipt__energy-edit {
+    justify-self: start;
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    margin-block: -6px;
+    font-weight: 600;
+    @media print { display: none; }
+  }
   .receipt__dinners {
     display: flex;
     flex-wrap: wrap;

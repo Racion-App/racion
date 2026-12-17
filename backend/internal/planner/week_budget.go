@@ -96,8 +96,14 @@ func (c *Catalog) saveOnPacks(plan *Plan, pools map[string][]Recipe, dinners din
 			}
 		}
 		tg := targets{repair: &limit, goal: plan.Goal.Level, cost: b.PerDay * slotShare[slot] / shareSum, kcal: energyTarget(*day, slot, slots, daily),
-			have: p.Have, wants: p.Wants, liked: p.Liked, meh: p.Meh, coll: p.CollectionIDs, favs: p.Favorites, compact: p.Compact, packWeight: 1.75, adjustPortions: len(p.Kids) == 0}
+			have: p.Have, wants: p.Wants, liked: p.Liked, meh: p.Meh, coll: p.CollectionIDs, favs: p.Favorites, compact: p.Compact, packWeight: 1.75, portionLimit: weeklyPortionLimit(p)}
 		tg.economy, tg.premium = budgetMode(b.PerDay, pr.country)
+		if tg.portionLimit > normalPortionLimit {
+			tg.packWeight = 4
+			if repeat {
+				tg.packWeight = 10
+			}
+		}
 		portions := dayPortions(p, plan.SlotPortions, d, slot)
 		tg.variety = p.variety
 		pool := dinners.candidates(pools[slot], d, slot)

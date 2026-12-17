@@ -88,19 +88,59 @@ func addedCost(pr pricer, ing Ingredient, before, add float64, have []string) fl
 	return cost(before+add) - cost(before)
 }
 
-// Плавно добавляем до трети базовой порции вместо попытки закрыть
-// большой дефицит одним перекусом. Только для взрослых и для блюд,
-// где можно отмерить все ингредиенты (никаких 1,15 яйца).
-func (c *Catalog) portionScale(r Recipe, kcal, want float64) float64 {
-	if kcal <= 0 || want < kcal*1.08 || r.Slot == "snack" || NeedsSide(r) || r.Own {
+const normalPortionLimit = 1.35
+
+// Только явная цель выше старшего пресета расширяет диапазон порций.
+// Доли детей заданы отдельно и не должны расти вместе с целью взрослого.
+func weeklyPortionLimit(p Params) float64 {
+	if len(p.Kids) > 0 {
 		return 1
 	}
+	extra := max(0, p.KcalTarget-GoalKcal["gain"])
+	return min(3.5, normalPortionLimit+math.Ceil(extra/50)/20)
+}
+
+func (c *Catalog) portionScale(r Recipe, kcal, want, limit, portions float64) float64 {
+	large := limit > normalPortionLimit
+	if kcal <= 0 || want < kcal*1.08 || (r.Slot == "snack" && !large) || NeedsSide(r) || r.Own {
+		return 1
+	}
+	var pieces []float64
+	var weight float64
 	for _, ri := range r.Ingredients {
 		if c.Ingredients[ri.IngredientID].Unit == "pcs" {
-			return 1
+			if !large {
+				return 1
+			}
+			// Не превращаем омлет из двух яиц в омлет из семи на одного.
+			if ri.IngredientID == "eggs" && ri.Amount > 0 {
+				limit = min(limit, 4/ri.Amount)
+			}
+			pieces = append(pieces, ri.Amount*portions)
+		} else {
+			weight += ri.Amount
 		}
 	}
-	return math.Min(1.35, math.Round(want/kcal*20)/20)
+	// Для больших целей предпочитаем более плотные блюда. Не раздуваем
+	// суп до нескольких литров. Объём считаем до готовки, г и мл вместе.
+	if large && weight > 0 {
+		limit = min(limit, math.Floor(900/weight*20)/20)
+	}
+	ratio := want / kcal
+	if len(pieces) == 0 {
+		return max(1, min(limit, math.Round(ratio*20)/20))
+	}
+	// Увеличиваем рецепт с яйцами только до целого числа штук на всех.
+	best := 1.0
+	for step := 21; float64(step)/20 <= limit; step++ {
+		scale := float64(step) / 20
+		if math.Abs(scale-ratio) < math.Abs(best-ratio) && !slices.ContainsFunc(pieces, func(n float64) bool {
+			return math.Abs(n*scale-math.Round(n*scale)) > 1e-8
+		}) {
+			best = scale
+		}
+	}
+	return best
 }
 
 func (c *Catalog) weeklyDish(s scored, slot string, portions float64, pr pricer) Dish {

@@ -13,7 +13,9 @@ import { flushChecks, pendingCount, queueCheck } from "../lib/offline";
 import { api, type ApiError } from "../lib/api";
 import { haptic, inMiniApp, miniInitData, miniPlatform, openInMessenger } from "../lib/miniapp";
 import { track } from "../lib/analytics";
-import { clearDraftLimits } from "../lib/draft";
+import { clearDraftLimits, DRAFT_KEY } from "../lib/draft";
+import { planEnergy } from "../lib/planEnergy";
+import { planEnergyText } from "../i18n/planEnergy";
 import { PlanChat } from "../components/PlanChat";
 import { IngredientPic } from "../components/IngredientPic";
 import { approx, dateShort, minutes, money, people, qty, weekRange } from "../lib/format";
@@ -623,6 +625,13 @@ function PlanView({ id }: { id: string }) {
   const rub = (v: number) => money(v, cy, lang);
   const approxRub = (v: number) => approx(v, cy, lang);
   const purchase = purchaseSummary(plan, kidsOnly);
+  const energy = view === "kids" ? [] : planEnergy(plan, !!family);
+  const energyCopy = planEnergyText(lang);
+  const far = energy.some(x => x.far);
+  const draft = far && !shared && !storeMode ? readJSON<Partial<Params> | null>(DRAFT_KEY, null) : null;
+  const canEdit = draft && draft.country === plan.params.country && draft.store === plan.params.store &&
+    draft.adults === plan.params.adults && draft.members?.length === plan.params.adults &&
+    (draft.kcalTarget || 0) === (plan.params.kcalTarget || 0);
   const official = plan.priceSource.coverage > 0 && plan.priceSource.period !== "";
 
   return (
@@ -673,10 +682,9 @@ function PlanView({ id }: { id: string }) {
             <span>
               <Users size={14} aria-hidden /> {plan.occasion ? `${plan.occasion.guests} ${tn("guests", plan.occasion.guests)}` : kidsOnly ? t("plan.kidsonly") : people(plan.params.adults, plan.params.kids?.length ?? 0, lang)}
             </span>
-            {plan.goal.level !== "none" && !kidsOnly && (
+            {plan.goal.level !== "none" && weeklyMeals && plan.params.adults > 0 && view !== "kids" && (
               <span>
                 <Target size={14} aria-hidden /> {plan.goal.label}
-                {!partialFamily && plan.goal.kcalTarget > 0 && <> · {plan.goal.kcalTarget} {t("kcal")}</>}
               </span>
             )}
             {!kidsOnly && (
@@ -703,10 +711,10 @@ function PlanView({ id }: { id: string }) {
                   <b>{m.name || t("quiz.member.name", { n: i + 1 })}</b>
                   <span className="eaters__meta">
                     {m.goal !== "none" && <span>{m.goalLabel}</span>}
-                    {m.average !== null && (
+                    {m.average !== null && !energy.some(x => x.index === i) && (
                       <span>
                         <span className="num">{m.average}</span> {t("plan.member.kcal.unit")}
-                        {m.partial || partialMenu ? <> · {t("plan.member.homeOnly")}</> : m.kcal > 0 && <> {t("totals.goal", { n: m.kcal })}</>}
+                        {(m.partial || partialMenu) && <> · {t("plan.member.homeOnly")}</>}
                       </span>
                     )}
                     {m.factor !== 1 && (
@@ -726,11 +734,11 @@ function PlanView({ id }: { id: string }) {
             </span>
             {!kidsOnly && (
               <>
-                <span>
+                {!energy.length && <span>
                   <b className="num">{plan.totals.kcalPerDay}</b> {t(plan.occasion ? "plan.sum.kcal.guest" : "plan.sum.kcal")}
                   {partialFamily && <> · {t("plan.member.homeOnly")}</>}
                   {soloPartial && <> ({soloSlots.map(s => slotLabel(lang, s).toLowerCase()).join(", ")})</>}
-                </span>
+                </span>}
                 <span>
                   <b className="num">{minutes(plan.totals.cookMin)}</b> {t("plan.sum.cook")}
                 </span>
@@ -742,6 +750,24 @@ function PlanView({ id }: { id: string }) {
               <AlertCircle size={16} aria-hidden />
               {t("plan.budget.over", { v: rub(purchase.over), target: rub(plan.budget.targetWeek) })}
             </p>
+          )}
+          {energy.length > 0 && (
+            <div className={"receipt__energy" + (far ? " is-far" : "")} role="status">
+              {energy.map(x => (
+                <div key={x.index} className="receipt__energy-row">
+                  {family && <strong className="ym-hide-content">{x.name || t("quiz.member.name", { n: x.index + 1 })}</strong>}
+                  <span><b className="num">{x.average}</b> {t("plan.member.kcal.unit")} {t("totals.goal", { n: x.target })}</span>
+                  {x.delta !== 0 && (
+                    <span className={"receipt__energy-gap" + (x.far ? " is-far" : "")}>
+                      {x.far && <AlertCircle size={16} aria-hidden />}
+                      {(x.delta < 0 ? energyCopy.below : energyCopy.above).replace("{n}", Math.abs(x.delta) + " " + t("kcal"))}
+                    </span>
+                  )}
+                </div>
+              ))}
+              {far && <p>{energyCopy.explanation}</p>}
+              {canEdit && <Link className="receipt__energy-edit" to={`${lang === "ru" ? "" : "/" + lang}/?s=2`}>{energyCopy.edit}</Link>}
+            </div>
           )}
           {purchase.hasBudget && plan.totals.pantryCost > 0 && (
             <div className="receipt__pantry">{t("totals.pantry")} <b className="num">+ {approxRub(plan.totals.pantryCost)}</b></div>
@@ -893,6 +919,7 @@ function PlanView({ id }: { id: string }) {
               <DishRow
                 key={dish.course ? `${dish.slot}#${di}` : dish.slot}
                 dish={dish}
+                portions={weeklyMeals && dish.portions ? cookingPortions(plan, dish) : undefined}
                 slotKey={dish.course ? `${dish.slot}#${di}` : dish.slot}
                 moving={plan.occasion ? null : moving ? (moving.day === day.index && moving.slot === dish.slot ? "source" : moving.slot === dish.slot && !dish.leftover && !dish.batch ? "target" : "idle") : null}
                 onMove={() => (moving && moving.slot === dish.slot && moving.day !== day.index ? move(day.index) : setMoving(moving && moving.day === day.index && moving.slot === dish.slot ? null : { day: day.index, slot: dish.slot }))}
@@ -1197,7 +1224,7 @@ function PlanView({ id }: { id: string }) {
           <div className="totals__row totals__row--stack" hidden={kidsOnly}>
             <span>
               {t(plan.occasion ? "totals.perGuest" : "totals.perDay")}
-              {partialFamily ? <> · {t("plan.member.homeOnly")}</> : plan.goal.kcalTarget > 0 && <> {t("totals.goal", { n: plan.goal.kcalTarget })}</>}
+              {partialFamily ? <> · {t("plan.member.homeOnly")}</> : !family && energy.length > 0 && <> {t("totals.goal", { n: energy[0].target })}</>}
             </span>
             <span className="num">{t("totals.macros", { kcal: plan.totals.kcalPerDay, p: plan.totals.proteinPerDay, f: plan.totals.fatPerDay, c: plan.totals.carbPerDay })}</span>
           </div>
@@ -1318,13 +1345,16 @@ function eaten(date: string, slot: string): boolean {
   return slot === "breakfast" ? h >= 11 : slot === "lunch" ? h >= 16 : h >= 19;
 }
 
-function DishRow({ dish, cy, fresh, busy, anyBusy, onOpen, onSwap, onOpenSide, onSwapSide, onDislike, ask, onFeedback, moving, onMove, slotKey: _slotKey }: { dish: Dish; cy: Country | undefined; fresh: boolean; busy: boolean; anyBusy: boolean; onOpen: () => void; onSwap: () => void; onOpenSide?: () => void; onSwapSide?: () => void; onDislike: () => void; ask?: boolean; onFeedback?: (liked: boolean) => void; moving?: "source" | "target" | "idle" | null; onMove?: () => void; slotKey?: string }) {
-  const { t, lang } = useT();
+function DishRow({ dish, portions, cy, fresh, busy, anyBusy, onOpen, onSwap, onOpenSide, onSwapSide, onDislike, ask, onFeedback, moving, onMove, slotKey: _slotKey }: { dish: Dish; portions?: number; cy: Country | undefined; fresh: boolean; busy: boolean; anyBusy: boolean; onOpen: () => void; onSwap: () => void; onOpenSide?: () => void; onSwapSide?: () => void; onDislike: () => void; ask?: boolean; onFeedback?: (liked: boolean) => void; moving?: "source" | "target" | "idle" | null; onMove?: () => void; slotKey?: string }) {
+  const { t, tn, lang } = useT();
+  const yieldText = portions && portions !== 1 ? t("recipe.for", {
+    n: portions.toLocaleString(intlLocale(lang)), portions: tn("portions", Number.isInteger(portions) ? portions : 2),
+  }) : "";
   const [answered, setAnswered] = useState<boolean | null>(null);
   return (
     <div className={"dish" + (dish.leftover ? " dish--leftover" : "") + (fresh ? " is-fresh" : "") + (moving === "source" ? " is-moving" : moving === "target" ? " is-target" : "")}>
       <div className="dish__slot">{dish.course ? dish.why : slotLabel(lang, dish.slot)}</div>
-      <button type="button" className="dish__main" onClick={onOpen} aria-label={t("dish.open", { title: dish.title })}>
+      <button type="button" className="dish__main" onClick={onOpen} aria-label={[t("dish.open", { title: dish.title }), yieldText].filter(Boolean).join(" · ")}>
         <div className="dish__title">
           {dish.title}
           {dish.picked && <span className="taste-picked">♥ {t("taste.selected")}</span>}
@@ -1345,7 +1375,8 @@ function DishRow({ dish, cy, fresh, busy, anyBusy, onOpen, onSwap, onOpenSide, o
             </>
           )}
         </div>
-        {!!dish.portionScale && dish.portionScale > 1 && <div className="dish__portion">{t("plan.member.factor", { f: dish.portionScale.toLocaleString(intlLocale(lang)) })}</div>}
+        {yieldText && <div className="dish__portion">{yieldText}</div>}
+        {!!dish.portionScale && dish.portionScale > 1 && portions !== dish.portionScale && <div className="dish__portion">{t("plan.member.factor", { f: dish.portionScale.toLocaleString(intlLocale(lang)) })}</div>}
         {dish.kidPortion && <div className="dish__portion">{dish.kidPortion}</div>}
         {!!dish.course && !!dish.servings && <div className="dish__portion">{dish.drinkMl
           ? t("feast.drink.yield", {0:dish.servings, 1:(dish.drinkMl / 1000).toLocaleString(lang) + " " + t("unit.l"), 2:Math.ceil(dish.drinkMl / 1000)})

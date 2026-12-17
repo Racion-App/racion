@@ -5,6 +5,94 @@ import (
 	"slices"
 )
 
+// В дешёвом варианте можно повторить рецепт. Разносим такие повторы по
+// неделе целыми днями, сохраняя калорийность каждого дня и состав чека.
+// Не трогаем заданный порядок ужинов, заготовки и блюда на два дня.
+func (c *Catalog) spaceRepeats(plan *Plan) {
+	p := plan.Params
+	if len(p.Kids) > 0 || p.Prep != PrepNone || len(p.DinnerPrefs) > 0 {
+		return
+	}
+	days := plan.Days
+	type meal struct{ id, base, family string }
+	var order []int
+	var meals [][]meal
+	for i, day := range days {
+		if day.Skipped || len(day.Dishes) != len(p.Slots) {
+			return
+		}
+		var row []meal
+		for _, d := range day.Dishes {
+			if d.Leftover || d.Batch || d.Picked {
+				return
+			}
+			r := c.RecipeByID[d.RecipeID]
+			row = append(row, meal{d.RecipeID, mainIngredient(r), recipeFamily(r.Title, true)})
+		}
+		order = append(order, i)
+		meals = append(meals, row)
+	}
+	// Всего семь дней. Считаем каждую пару один раз и отсекаем
+	// перестановки, в которых повторов уже не меньше, чем в лучшей.
+	var penalty [7][7]int
+	if len(days) != len(penalty) {
+		return
+	}
+	best := 0
+	for i, row := range meals {
+		for j := 0; j < i; j++ {
+			for k, a := range row {
+				b := meals[j][k]
+				switch {
+				case a.id == b.id:
+					penalty[i][j] += 4
+				case a.family != "" && a.family == b.family:
+					penalty[i][j] += 2
+				case a.base != "" && a.base == b.base:
+					penalty[i][j]++
+				}
+			}
+			penalty[j][i] = penalty[i][j]
+		}
+		if i > 0 {
+			best += penalty[i-1][i]
+		}
+	}
+	var result []int
+	var search func(int, int)
+	search = func(pos, cost int) {
+		if cost >= best {
+			return
+		}
+		if pos == len(order) {
+			best, result = cost, slices.Clone(order)
+			return
+		}
+		for j := pos; j < len(order); j++ {
+			idx := order[j]
+			if pos < 5 && idx >= 5 && days[idx].CookMin > days[pos].CookMin {
+				continue
+			}
+			next := cost
+			if pos > 0 {
+				next += penalty[order[pos-1]][idx]
+			}
+			order[pos], order[j] = order[j], order[pos]
+			search(pos+1, next)
+			order[pos], order[j] = order[j], order[pos]
+		}
+	}
+	search(0, 0)
+	if result == nil {
+		return
+	}
+	original := slices.Clone(days)
+	for i, j := range result {
+		days[i].Dishes = original[j].Dishes
+	}
+	c.finish(plan)
+}
+
 // Дополнительный штраф действует только во втором варианте. Семейство
 // не запрещается даже в узкой подборке. Доедания не получают метку cook.
 func varietyPenalty(r Recipe, _ int, mains map[int][]string) float64 {

@@ -5,6 +5,44 @@ import (
 	"testing"
 )
 
+func TestSpaceRepeatedMealsWithoutChangingPurchases(t *testing.T) {
+	c := testCatalog(t)
+	p := baseParams()
+	p.Adults, p.Kids = 1, nil
+	p.Slots = []string{"breakfast"}
+	plan := c.Build(p)
+	a, b := plan.Days[0].Dishes[0], plan.Days[1].Dishes[0]
+	if a.RecipeID == b.RecipeID {
+		t.Fatal("expected different breakfasts")
+	}
+	if a.TimeMin < b.TimeMin {
+		a, b = b, a
+	}
+	for i := range plan.Days {
+		plan.Days[i].Dishes[0] = a
+		if i >= 4 {
+			plan.Days[i].Dishes[0] = b
+		}
+	}
+	c.finish(&plan)
+	before := plan.Totals
+	plan.Days[0].Dishes[0].Picked = true
+	c.spaceRepeats(&plan)
+	if plan.Days[1].Dishes[0].RecipeID != a.RecipeID {
+		t.Fatal("a week with user picks was reordered")
+	}
+	plan.Days[0].Dishes[0].Picked = false
+	c.spaceRepeats(&plan)
+	for i, day := range plan.Days {
+		if day.Index != i || i > 0 && day.Dishes[0].RecipeID == plan.Days[i-1].Dishes[0].RecipeID {
+			t.Fatalf("day %d: unexpected dates or adjacent repeats", i)
+		}
+	}
+	if plan.Totals.Cost != before.Cost || plan.Totals.KcalPerDay != before.KcalPerDay {
+		t.Fatal("changing the order changed the grocery bill or energy")
+	}
+}
+
 func TestVarietyRoles(t *testing.T) {
 	ratatouille := Recipe{ID: "vegetables", Title: "Рататуй по-домашнему", Slot: "dinner", Ingredients: []RecipeIngredient{
 		{"eggplant", 150}, {"zucchini", 150}, {"tomato", 150}, {"bell_pepper", 80}, {"onion", 40},

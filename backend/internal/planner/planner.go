@@ -381,24 +381,25 @@ type scored struct {
 
 // targets — цели ячейки: деньги и калории на порцию.
 type targets struct {
-	repair         *savingLimit
-	adjustPortions bool
-	variety        bool
-	picks          map[string]bool
-	batch          bool    // можно ли сегодня сварить обед на два дня
-	packWeight     float64 // насколько важна доплата за упаковки
-	cost           float64
-	kcal           float64
-	goal           string
-	economy        bool // бюджет на уровне «экономно»: дешевле — лучше
-	premium        bool // бюджет на уровне «премиум»: дорогие блюда получают бонус
-	wants          []string
-	favs           []string
-	have           []string // что есть дома: блюда с этими продуктами ставим раньше, пока запас не израсходован
-	liked          []string // «понравилось» после ужина
-	coll           []string // рецепты коллекции, из которой собираем неделю
-	meh            []string // «не зашло» один раз: штраф, но не запрет
-	compact        bool     // «меньше разных продуктов»: блюда из уже выбранных продуктов, новые позиции — штраф
+	repair       *savingLimit
+	portionLimit float64
+	lastMeal     bool
+	variety      bool
+	picks        map[string]bool
+	batch        bool    // можно ли сегодня сварить обед на два дня
+	packWeight   float64 // насколько важна доплата за упаковки
+	cost         float64
+	kcal         float64
+	goal         string
+	economy      bool // бюджет на уровне «экономно»: дешевле — лучше
+	premium      bool // бюджет на уровне «премиум»: дорогие блюда получают бонус
+	wants        []string
+	favs         []string
+	have         []string // что есть дома: блюда с этими продуктами ставим раньше, пока запас не израсходован
+	liked        []string // «понравилось» после ужина
+	coll         []string // рецепты коллекции, из которой собираем неделю
+	meh          []string // «не зашло» один раз: штраф, но не запрет
+	compact      bool     // «меньше разных продуктов»: блюда из уже выбранных продуктов, новые позиции — штраф
 }
 
 // budgetMode — режим по бюджету на человека в день относительно пресетов страны.
@@ -463,9 +464,11 @@ func (c *Catalog) pick(pool []Recipe, day int, slot string, portions float64, pr
 		kcal, protein, _, _ := c.Nutrition(r)
 		s.scale = 1
 		batch := tg.batch && r.Batch && !tg.picks[r.ID]
-		if tg.adjustPortions && !batch && !tg.picks[r.ID] {
-			s.scale = c.portionScale(r, kcal, tg.kcal)
-			s.score += 1.3 * (s.scale - 1)
+		if tg.portionLimit > 1 && !batch && !tg.picks[r.ID] {
+			s.scale = c.portionScale(r, kcal, tg.kcal, tg.portionLimit, portions)
+			// При большой цели сравниваем блюда по доле доступного
+			// увеличения, иначе маленькие порции выигрывают за счёт цены.
+			s.score += 1.3 * (s.scale - 1) * .35 / (tg.portionLimit - 1)
 		}
 		cost := c.costPerPortion(r, pr) * s.scale
 		if tg.cost > 0 {
@@ -538,6 +541,13 @@ func (c *Catalog) pick(pool []Recipe, day int, slot string, portions float64, pr
 			// одинаково нежелательны, даже при снижении веса.
 			dev := math.Abs(kcal-tg.kcal) / tg.kcal
 			s.score += 3*dev + 12*dev*dev
+			if tg.portionLimit > normalPortionLimit {
+				s.score += 9 * max(0, dev-.025)
+				if tg.lastMeal {
+					// Позже восполнить остаток уже не получится.
+					s.score += 20 * dev
+				}
+			}
 		}
 		// теги под цель
 		switch tg.goal {
@@ -871,8 +881,15 @@ func (c *Catalog) build(p Params, seed int64, swaps int, picks map[string]bool) 
 	// У очень тесного бюджета проверяем ещё один состав корзины.
 	// Даты, лимит, калории и ответы анкеты сохраняются.
 	if weight > 0 && plan.Totals.Cost > plan.Budget.TargetWeek && plan.Portions > 0 && len(picks) == 0 {
-		other := c.buildWeek(p, seed, swaps, picks, 1.9)
+		weight = 1.9
+		if weeklyPortionLimit(p) > normalPortionLimit {
+			weight = 3
+		}
+		other := c.buildWeek(p, seed, swaps, picks, weight)
 		if preferCheaperWeek(plan, other) {
+			if weeklyPortionLimit(p) > normalPortionLimit {
+				c.spaceRepeats(&other)
+			}
 			return other
 		}
 	} else if plan.Portions > 0 && len(picks) == 0 && c.needsVariety(plan) {
@@ -949,7 +966,15 @@ func (c *Catalog) buildWeek(p Params, seed int64, swaps int, picks map[string]bo
 			}
 			tg := targets{cost: budget.PerDay * slotShare[slot] / shareSum, kcal: energyTarget(days[d], slot, slots, daily), goal: goal.Level, have: p.Have, packWeight: packWeight}
 			tg.economy, tg.premium = budgetMode(budget.PerDay, CountryOf(p.Country))
-			tg.adjustPortions = len(p.Kids) == 0
+			tg.portionLimit = weeklyPortionLimit(p)
+			// В экономном варианте можно перенести часть нагрузки с
+			// дорогого обеда на завтрак. Цель дня при этом та же.
+			if tg.portionLimit > normalPortionLimit && slices.Contains(slots, "breakfast") && slices.Contains(slots, "lunch") && slices.Contains(slots, "dinner") {
+				if packWeight > 1 && slot == "breakfast" {
+					tg.kcal *= 1.15
+				}
+				tg.lastMeal = slot == slots[len(slots)-1]
+			}
 			tg.variety = p.variety
 			tg.picks = picks
 			tg.wants = p.Wants
@@ -1519,15 +1544,16 @@ func (c *Catalog) Swap(plan Plan, day int, slot string) (Plan, error) {
 			choices = slices.DeleteFunc(slices.Clone(choices), func(r Recipe) bool { return r.ID == avoid })
 		}
 		tg.batch = batch
-		tg.adjustPortions = len(p.Kids) == 0
+		tg.portionLimit = weeklyPortionLimit(p)
 		tg.kcal = energyTarget(plan.Days[d], slot, swapSlots(p, plan.SlotPortions, d), daily)
+		tg.lastMeal = true
 		s, ok := c.pick(choices, d, slot, portions, pr, tg, used, dayMains, ct, rng)
 		if !ok {
 			return Dish{}, false
 		}
 		dish := c.weeklyDish(s, slot, portions, pr)
 		dish.DinnerStyles = slices.Clone(cur.DinnerStyles)
-		if portions != plan.SlotPortions[slot] {
+		if dish.Portions == 0 && portions != plan.SlotPortions[slot] {
 			dish.Portions = portions
 		}
 		if pi, ok := prepAllowed(p.Prep, s.r, d); ok && p.Prep != PrepNone {

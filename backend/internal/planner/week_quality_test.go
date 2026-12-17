@@ -37,10 +37,65 @@ func TestWeeklyPortionsMatchShopping(t *testing.T) {
 	p.Equipment = []string{"stove", "oven", "microwave"}
 	p.Slots = SlotOrder[:3]
 	plan := c.Build(p)
+	checkWeeklyPortions(t, c, plan, normalPortionLimit, .15)
+	t.Logf("target 3000, bought %.0f, %.0f kcal", plan.Totals.Cost, plan.Totals.KcalPerDay)
+}
+
+func TestHighWeeklyTarget(t *testing.T) {
+	c := testCatalog(t)
+	p := baseParams()
+	p.Adults, p.Kids = 1, nil
+	p.KcalTarget, p.Goal = 4800, "gain"
+	p.BudgetMode, p.BudgetValue = "week", 2800
+	p.StartDate = "2026-12-21"
+	p.Equipment = []string{"stove", "oven", "microwave"}
+	for _, slots := range [][]string{SlotOrder[:3], SlotOrder} {
+		p.Slots = slots
+		plan := c.Build(p)
+		t.Logf("%d meals, bought %.0f, %.0f kcal", len(slots), plan.Totals.Cost, plan.Totals.KcalPerDay)
+		if plan.Goal.KcalTarget != p.KcalTarget || plan.Budget.TargetWeek != p.BudgetValue || math.Abs(plan.Totals.KcalPerDay-p.KcalTarget) > .05*p.KcalTarget {
+			t.Fatalf("target changed or missed: %v, %v, %v", plan.Goal.KcalTarget, plan.Budget.TargetWeek, plan.Totals.KcalPerDay)
+		}
+		checkWeeklyPortions(t, c, plan, 3.5, .10)
+		next, err := c.Swap(plan, 0, "dinner")
+		if err != nil {
+			t.Fatal(err)
+		}
+		checkWeeklyPortions(t, c, next, 3.5, .10)
+	}
+}
+
+func TestHighPortionLimits(t *testing.T) {
+	c := testCatalog(t)
+	p := Params{Adults: 1, KcalTarget: 4800}
+	limit := weeklyPortionLimit(p)
+	r := Recipe{Slot: "breakfast", Ingredients: []RecipeIngredient{{"eggs", .5}}}
+	if c.Ingredients["eggs"].Unit != "pcs" {
+		t.Fatal("expected an egg sold by the piece")
+	}
+	if x := c.portionScale(r, 500, 1400, limit, 1); x != 2 {
+		t.Errorf("half an egg must scale to an integer, got %.2f", x)
+	}
+	if x := c.portionScale(r, 500, 1500, limit, 2); x != 3 {
+		t.Errorf("two adults can share three eggs, got %.2f", x)
+	}
+	r.Ingredients = []RecipeIngredient{{"milk", 700}}
+	if x := c.portionScale(r, 500, 1400, limit, 1); x*700 > 900 {
+		t.Errorf("too large a volume, got %.2f", x)
+	}
+	p.Kids = []Child{{AgeMonths: 60, Feeding: FeedShared}}
+	if weeklyPortionLimit(p) != 1 {
+		t.Fatal("a custom adult target changed a child's portions")
+	}
+}
+
+func checkWeeklyPortions(t *testing.T, c *Catalog, plan Plan, limit, tolerance float64) {
+	t.Helper()
+	p := plan.Params
 	need := map[string]float64{}
 	scaled := false
 	for _, day := range plan.Days {
-		if len(day.Dishes) != 3 || day.Kcal < .85*p.KcalTarget || day.Kcal > 1.15*p.KcalTarget {
+		if len(day.Dishes) != len(p.Slots) || math.Abs(day.Kcal-p.KcalTarget) > tolerance*p.KcalTarget {
 			t.Fatalf("day %d: %v kcal from %d dishes", day.Index, day.Kcal, len(day.Dishes))
 		}
 		if len(day.PerMember) != 1 || day.PerMember[0] != day.Kcal {
@@ -53,11 +108,12 @@ func TestWeeklyPortionsMatchShopping(t *testing.T) {
 			if dish.PortionScale > 1 {
 				scaled = true
 				k, prot, fat, carb := c.Nutrition(main)
-				if count != dish.PortionScale || count > 1.35 || math.Round(k*count) != dish.Kcal || math.Round(prot*count) != dish.Protein || math.Round(fat*count) != dish.Fat || math.Round(carb*count) != dish.Carb {
+				if count != dish.PortionScale || count > limit || math.Round(k*count) != dish.Kcal || math.Round(prot*count) != dish.Protein || math.Round(fat*count) != dish.Fat || math.Round(carb*count) != dish.Carb {
 					t.Fatalf("incorrect portion of %s: %v", dish.Title, count)
 				}
 				for _, ri := range main.Ingredients {
-					if c.Ingredients[ri.IngredientID].Unit == "pcs" {
+					n := ri.Amount * count
+					if c.Ingredients[ri.IngredientID].Unit == "pcs" && (limit == normalPortionLimit || math.Abs(n-math.Round(n)) > 1e-8) {
 						t.Fatalf("scaled units in %s", dish.Title)
 					}
 				}
@@ -92,7 +148,13 @@ func TestWeeklyPortionsMatchShopping(t *testing.T) {
 	if len(need) > 0 {
 		t.Fatalf("missing ingredients: %v", need)
 	}
-	t.Logf("target 3000, bought %.0f, %.0f kcal", plan.Totals.Cost, plan.Totals.KcalPerDay)
+	var cost float64
+	for _, group := range plan.Shopping {
+		cost += group.Cost
+	}
+	if math.Abs(cost-plan.Totals.Cost) > .01 {
+		t.Fatalf("packs cost %v, displayed %v", cost, plan.Totals.Cost)
+	}
 }
 
 func TestWeeklyNoOneHome(t *testing.T) {

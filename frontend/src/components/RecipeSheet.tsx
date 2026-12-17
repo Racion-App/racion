@@ -9,6 +9,7 @@ import { api } from "../lib/api";
 import type { Recipe, SubOption, SubRow } from "../lib/types";
 import { recipeQty } from "../lib/format";
 import { intlLocale, useT } from "../i18n";
+import { portionHint } from "../i18n/portionHint";
 import { IngredientPic } from "./IngredientPic";
 
 export function RecipeSheet({ recipeId, portions, country, onClose }: { recipeId: string | null; portions: number; country?: string; onClose: () => void }) {
@@ -54,6 +55,7 @@ export function RecipeSheet({ recipeId, portions, country, onClose }: { recipeId
 
   const isKid = recipe?.tags?.includes("kidmenu");
   const p = Number.isFinite(portions) && portions > 0 ? portions : 1;
+  const hint = recipe && portionHint(lang, p, recipe.steps);
   const changes = Object.values(swapped);
   const kcal = (recipe?.kcal ?? 0) + changes.reduce((sum, option) => sum + option.kcalDelta, 0);
 
@@ -164,6 +166,7 @@ export function RecipeSheet({ recipeId, portions, country, onClose }: { recipeId
             })}
           </div>
           <h3>{t("recipe.steps")}</h3>
+          {hint && <p className="bsheet__lead">{hint}</p>}
           <ol>
             {recipe.steps.map((s, n) => (
               <li key={n}>{s}</li>
