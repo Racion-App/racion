@@ -13,15 +13,42 @@
  <span>{{.Guide.Title}}</span>
 </nav>
 <h1 class="pages__title">{{.Guide.Title}}</h1>
-<p class="pages__lead">{{.Guide.Description}}</p>
+<p class="pages__lead">{{with .MethodTotal}}<strong>{{.}}</strong> в каталоге. {{end}}{{.Guide.Description}}</p>
 {{if .Tiles}}
  {{template "discovery" .}}
  <div class="collections-grid shelf-tiles">
   {{range .Tiles}}<a class="colcard" href="{{.Href}}">
-   <img class="colcard__img" src="{{.Cover}}" alt="" loading="lazy">
+   {{if .Cover}}<img class="colcard__img" src="{{.Cover}}" alt="" loading="lazy">{{end}}
    <span class="colcard__body"><b>{{.Title}}</b><small>{{.Detail}}</small></span>
   </a>{{end}}
  </div>
+{{else if .Method}}
+ {{$method := .Method}}
+ <div class="meal-shelf method-results" data-total="{{$method.Total}}" data-found="{{$method.Found}}">
+  <div class="shelf-controls method-controls">
+   <form action="{{.MethodPath}}" method="get" role="search">
+    {{with $method.Options.Slot}}<input type="hidden" name="slot" value="{{.}}">{{end}}
+    {{with $method.Options.Order}}<input type="hidden" name="order" value="{{.}}">{{end}}
+    <input type="search" class="form-control ym-disable-keys" name="q" value="{{$method.Options.Query}}" placeholder="Блюдо или продукт" aria-label="Найти блюдо в разделе" maxlength="100">
+    <button class="btn btn-primary" type="submit">Найти</button>
+   </form>
+   <nav class="method-filters" aria-label="Приём пищи">{{range $method.Meals}}<a href="{{.Href}}" rel="nofollow"{{if .Active}} aria-current="true"{{end}}>{{.Label}}</a>{{end}}</nav>
+   <div class="method-bottom">
+    <nav class="method-filters" aria-label="Порядок рецептов">{{range $method.Sorts}}<a href="{{.Href}}" rel="nofollow"{{if .Active}} aria-current="true"{{end}}>{{.Label}}</a>{{end}}</nav>
+    {{if or $method.Options.Query $method.Options.Order $method.Options.Slot}}<a href="{{.MethodPath}}">Сбросить</a>{{end}}
+   </div>
+  </div>
+  {{if .Cards}}
+   <p class="method-status">Показаны рецепты <b>{{$method.Start}}–{{$method.End}}</b> из <b>{{$method.Found}}</b></p>
+   <div class="rgrid">{{range .Cards}}{{template "card" .}}{{end}}</div>
+   {{template "recipe-pager" .}}
+  {{else}}
+   <p>Таких блюд в разделе пока нет. <a href="{{.MethodPath}}">Показать все рецепты раздела</a></p>
+  {{end}}
+ </div>
+ <p class="shelf-tip">{{.Guide.Tip}}</p>
+ <p class="agesec__lead">Добавьте блюда в <a href="/table">свой стол</a> и укажите порции для списка покупок.</p>
+ {{template "discovery" .}}
 {{else}}
  {{if .Guide.Target}}<p class="shelf-range">В одной порции от <b>{{.Min}}</b> до <b>{{.Max}} ккал</b>. Значения рассчитаны по ингредиентам рецепта.</p>{{end}}
  <div class="meal-shelf" data-meal-shelf data-currency="{{.Country.Symbol}}" data-decimals="{{.Country.Decimals}}" data-prefix="{{.Country.SymbolBefore}}">

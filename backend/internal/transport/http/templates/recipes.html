@@ -104,6 +104,15 @@
   </div>
 </section>
 {{end}}
+{{template "recipe-pager" .}}
+{{else}}
+<div class="state"><div class="state__box"><h2>{{t .L "catalog.empty"}}</h2><p>{{t .L "catalog.empty.hint"}}</p><a class="btn btn-soft" href="{{.ResetHref}}">{{t .L "catalog.reset"}}</a></div></div>
+{{end}}
+</div>
+</div>
+{{template "foot" .}}
+
+{{define "recipe-pager"}}
 {{if gt .Pages 1}}
 <nav class="pager" aria-label="{{t .L "catalog.page" .Page .Pages}}">
   {{if .Prev}}<a class="pager__arrow" href="{{.Prev}}" aria-label="{{t .L "catalog.prev"}}" rel="prev"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></a>{{else}}<span class="pager__arrow is-off" aria-hidden="true"></span>{{end}}
@@ -111,9 +120,4 @@
   {{if .Next}}<a class="pager__arrow" href="{{.Next}}" aria-label="{{t .L "catalog.next"}}" rel="next"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></a>{{else}}<span class="pager__arrow is-off" aria-hidden="true"></span>{{end}}
 </nav>
 {{end}}
-{{else}}
-<div class="state"><div class="state__box"><h2>{{t .L "catalog.empty"}}</h2><p>{{t .L "catalog.empty.hint"}}</p><a class="btn btn-soft" href="{{.ResetHref}}">{{t .L "catalog.reset"}}</a></div></div>
 {{end}}
-</div>
-</div>
-{{template "foot" .}}
