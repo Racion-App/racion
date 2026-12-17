@@ -106,6 +106,11 @@ export function Quiz() {
   const { user } = useAuth();
   const { t, tn, lang } = useT();
   const [sp, setSp] = useSearchParams();
+  // При смене шага URL меняется. Сохраняем только известные точки входа.
+  const [entry] = useState(() => {
+    const source = sp.get("source");
+    return source === "recipe" || source === "shared_plan" ? { source } : {};
+  });
   const [kidEntry] = useState(() => {
     const source = sp.get("source");
     const age = Number(sp.get("kid"));
@@ -393,11 +398,11 @@ export function Quiz() {
   }, [user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
-    track("quiz_step", { step });
+    track("quiz_step", { step, ...entry });
     goal(`quiz_step_${step}`);
     titleRef.current?.focus({ preventScroll: true });
     window.scrollTo({ top: 0 });
-  }, [step]);
+  }, [step, entry]);
 
   const go = useCallback((n: number) => setSp({ s: String(n) }), [setSp]);
   // Меню только для детей: шаг цели пустой (цели у взрослых), его пропускаем в обе стороны.
@@ -491,12 +496,12 @@ export function Quiz() {
       recordQuickView();
       track("quick_rebuild", { account: !!user });
     }
-    track("plan_submit", { country: p.country, store: p.store, region: p.region, adults: p.adults, kids: p.kids.length, goal: p.goal, budgetMode: p.budgetMode, budgetValue: p.budgetValue });
+    track("plan_submit", { ...entry, country: p.country, store: p.store, region: p.region, adults: p.adults, kids: p.kids.length, goal: p.goal, budgetMode: p.budgetMode, budgetValue: p.budgetValue });
     try {
       const plan = await api.createPlan(startDate ? { ...p, startDate } : p);
       if (startDate) track("quick_rebuild_created", { account: !!user });
       rememberNames(plan);
-      track("plan_created", { id: plan.id, cost: plan.totals.cost, ...(kidEntry && { source: kidEntry.source, age: kidEntry.age }) });
+      track("plan_created", { ...entry, id: plan.id, cost: plan.totals.cost, ...(kidEntry && { source: kidEntry.source, age: kidEntry.age }) });
       if (user) api.updateMe({ defaults: p }).catch(() => {});
       nav(`/plan/${plan.id}`, { state: { plan } });
     } catch (e) {
@@ -534,17 +539,9 @@ export function Quiz() {
   const extraExcludes = p.exclude.filter((id) => !presetIds.has(id));
   const goalKcal = meta?.goals.find((g) => g.id === p.goal)?.kcal ?? 0;
 
-  const discoveryLinks = <div className="quiz-discover"><Link to={lang === "ru" ? "/taste" : `/${lang}/taste`} className="taste-entry">
-    <Heart size={18} fill="currentColor" aria-hidden /><span>{t("taste.title")}<small>{t("taste.hook")}</small></span><ChevronRight size={18} aria-hidden />
-  </Link>
-    <a className="taste-entry fitness-entry" href={lang === "ru" ? "/fitness" : `/${lang}/fitness`}>
-      <Dumbbell size={19} aria-hidden /><span>{t("fit.name")}<small>{t("fit.hook")}</small></span><ChevronRight size={18} aria-hidden />
-    </a>
-    {lang === "ru" && <>
-      <a className="taste-entry fitness-entry" href="/assistant"><Sparkles size={19} aria-hidden /><span>Спросить ИИ<small>Рецепты, меню и покупки</small></span><ChevronRight size={18} aria-hidden /></a>
-      <a className="taste-entry fitness-entry" href="/kitchen"><BookOpen size={19} aria-hidden /><span>Энциклопедия<small>Меры, время варки и замены</small></span><ChevronRight size={18} aria-hidden /></a>
-    </>}
-  </div>;
+  const showIntro = !eventPreset && !p.collection;
+  const Question = showIntro ? "h2" : "h1";
+  const prefix = lang === "ru" ? "" : `/${lang}`;
   const updateKid = (i: number, patch: Partial<Child>) => set({ kids: p.kids.map((k, j) => (j === i ? { ...k, ...patch } : k)) });
   const addKid = () => set({ kids: [...p.kids, { id: kidId(), ageMonths: 60, ageAt: ymNow(), feeding: "shared", sharesMeals: false, formula: false, formulaBrand: "", formulaMl: 0 }] });
 
@@ -552,7 +549,6 @@ export function Quiz() {
     <div className="shell">
       <TopBar />
       <InstallNudge />
-      <Welcome />
       <main className="quiz">
         <div className="quiz__progress" role="progressbar" aria-valuemin={1} aria-valuemax={STEPS} aria-valuenow={step} aria-label={t("quiz.step", { n: step, total: STEPS })}>
           {Array.from({ length: STEPS }, (_, i) => (
@@ -568,12 +564,16 @@ export function Quiz() {
 
         {step === 1 && (
           <section className={stepClass} key="s1">
-            {!eventPreset && !p.collection && (
+            {showIntro && (
               <div className="quiz__promise">
-                <p className="quiz__lead">{t("quiz.promise")}</p>
+                <div className="quiz__headline">
+                  <h1 className="quiz__lead">{t("quiz.promise")}</h1>
+                  <Welcome />
+                </div>
+                <p className="quiz__trust">{t("quiz.trust")}</p>
                 {meta?.sample && meta.sample.country === p.country ? (
                   <p className="quiz__sample">
-                    {t("quiz.sample", { store: meta.sample.store })}{" "}
+                    <span className="quiz__example">{t("quiz.sample", { store: meta.sample.store })}</span>{" "}
                     <span className="quiz__fact"><span className="num">{meta.sample.dishes}</span> {tn("dishes", meta.sample.dishes)}</span> ·{" "}
                     <span className="quiz__fact num">{approx(meta.sample.cost, country, lang)}</span> ·{" "}
                     <span className="quiz__fact"><span className="num">{meta.sample.items}</span> {tn("items", meta.sample.items)}</span>
@@ -582,20 +582,16 @@ export function Quiz() {
                   !meta && (
                     // пока справочник не пришёл — та же строка невидимкой: пример недели иначе раздвигал бы весь шаг
                     <p className="quiz__sample" aria-hidden="true" style={{ visibility: "hidden" }}>
-                      {t("quiz.sample", { store: "Пятёрочка" })} <span className="quiz__fact"><span className="num">21</span> {tn("dishes", 21)}</span> · <span className="quiz__fact num">≈ 6 888 ₽</span> · <span className="quiz__fact"><span className="num">65</span> {tn("items", 65)}</span>
+                      <span className="quiz__example">{t("quiz.sample", { store: "Пятёрочка" })}</span> <span className="quiz__fact"><span className="num">21</span> {tn("dishes", 21)}</span> · <span className="quiz__fact num">≈ 6 888 ₽</span> · <span className="quiz__fact"><span className="num">65</span> {tn("items", 65)}</span>
                     </p>
                   )
                 )}
-                <p className="quiz__trust">{t("quiz.trust")}</p>
-                {discoveryLinks}
-                {testBudgetLink && budgetVariant === "link" && <a href="/collection/budget-week" onClick={() => track("budget_home_click")}>{t("growth.budget.action")}</a>}
                 {budgetEntry && <p>{t("growth.budget.week")} · {p.budgetValue.toLocaleString(lang)} {country?.symbol}</p>}
               </div>
             )}
-            <h1 className="quiz__title" ref={titleRef} tabIndex={-1}>
+            <Question className="quiz__title" ref={titleRef} tabIndex={-1}>
               {t("quiz.q1")}
-            </h1>
-            <p className="quiz__hint">{p.country === "RU" ? t("quiz.q1.hint.RU") : t("quiz.q1.hint")}</p>
+            </Question>
             {showQuickStart && lastPlan && (
               <div className="quickstart" aria-label={t("quick.title")}>
                 <Link className="quickstart__card" to={`/plan/${lastPlan.id}`} onClick={() => track("quick_open_plan", { account: !!user })}>
@@ -695,6 +691,7 @@ export function Quiz() {
               )}
             </div>
             )}
+            <p className="quiz__hint">{p.country === "RU" ? t("quiz.q1.hint.RU") : t("quiz.q1.hint")}</p>
           </section>
         )}
 
@@ -1125,7 +1122,6 @@ export function Quiz() {
               )}
               <Select id="start" aria-label={t("quiz.week")} value={p.startDate ?? ""} onChange={(v) => set({ startDate: v || undefined })} options={nextMondays(4, lang, t("quiz.week.this"), t("quiz.week.next")).map((m, i) => ({ value: i === 0 ? "" : m.iso, label: m.label }))} />
             </div>
-            {!eventPreset && !p.collection && p.members.length > 0 && discoveryLinks}
             {submitError && (
               <p className="error-inline" role="alert">
                 <AlertCircle size={18} aria-hidden /> {submitError}
@@ -1135,7 +1131,7 @@ export function Quiz() {
         )}
       </main>
 
-      <div className="actionbar actionbar--flow">
+      <div className={"actionbar actionbar--flow" + (step === 1 && canNext ? " actionbar--store" : "")}>
         <div className="actionbar__inner">
           {step > 1 && (
             <button type="button" className="btn btn-ghost" onClick={() => go(prevStep)} aria-label={t("back")}>
@@ -1167,6 +1163,21 @@ export function Quiz() {
           )}
         </div>
       </div>
+      {step === 1 && showIntro && (
+        <nav className="quiz-discover" aria-label={t("features.title")}>
+          {testBudgetLink && budgetVariant === "link" && (
+            <a className="quiz-discover__budget" href="/collection/budget-week" onClick={() => track("budget_home_click")}>
+              <CalendarDays size={18} aria-hidden />{t("growth.budget.action")}
+            </a>
+          )}
+          <Link to={`${prefix}/taste`}><Heart size={18} fill="currentColor" aria-hidden />{t("taste.title")}</Link>
+          <a href={`${prefix}/fitness`}><Dumbbell size={18} aria-hidden />{t("fit.name")}</a>
+          {lang === "ru" && <>
+            <a href="/assistant"><Sparkles size={18} aria-hidden />Спросить ИИ</a>
+            <a href="/kitchen"><BookOpen size={18} aria-hidden />Энциклопедия</a>
+          </>}
+        </nav>
+      )}
       {step === 1 && !eventPreset && <SocialChannels placement="home" />}
       {/* Праздничный стол — отдельный сценарий, а не вопрос анкеты: стоит под «Дальше», чипы ведут
           на другую страницу и помечены стрелкой, чтобы не читаться как варианты ответа. */}

@@ -1,3 +1,29 @@
+// На странице рецепта после списка продуктов.
+.rpage__plan {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: var(--ds-radius-lg);
+  background: var(--ds-blue-tint);
+  font-size: 16px;
+  font-weight: 650;
+  line-height: 1.3;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+  &, &:hover { color: light-dark(#0759b8, #74b7ff); }
+  small { display: block; margin-top: 3px; font-size: 14px; font-weight: 400; line-height: 1.4; color: var(--ds-label-primary); }
+  &:hover { opacity: 1; background: color-mix(in srgb, var(--ds-blue-tint), var(--ds-blue) 8%); }
+  &:focus-visible { outline: 2px solid var(--ds-blue); outline-offset: 3px; }
+  @media (max-width: 480px) {
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding: 12px 14px;
+    svg:first-child { display: none; }
+    small { font-size: 13px; }
+  }
+}
+
 // Навигация также доступна в каталоге и списке подборок.
 .recipe-browser, .recipe-discovery {
   --browse-muted: color-mix(in srgb, var(--ds-label-primary) 51%, var(--ds-label-secondary));

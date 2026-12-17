@@ -109,17 +109,29 @@ const RECEIPT = '<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" 
 function shell(lang) {
   const t = texts[lang];
   const p = lang === "ru" ? "" : `/${lang}`;
-  const discovery = (route, title, hook, path) => `<a href="${p}/${route}" class="taste-entry${route === "fitness" ? " fitness-entry" : ""}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg><span>${esc(t[title])}<small>${esc(t[hook])}</small></span>${CHEVRON}</a>`;
-  const links = `<div class="quiz-discover">${discovery("taste", "taste.title", "taste.hook", "M12 21 3 12a6 6 0 0 1 9-8 6 6 0 0 1 9 8Z")}${discovery("fitness", "fit.name", "fit.hook", "m6 4 14 14m-18-9 7-7m6 20 7-7M4 13l9-9m-2 16 9-9")}</div>`;
+  const discovery = (route, label, path) => `<a href="${p}/${route}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg>${esc(label)}</a>`;
+  const links = [
+    discovery("taste", t["taste.title"], "M12 21 3 12a6 6 0 0 1 9-8 6 6 0 0 1 9 8Z"),
+    discovery("fitness", t["fit.name"], "m6 4 14 14m-18-9 7-7m6 20 7-7M4 13l9-9m-2 16 9-9"),
+    ...(lang === "ru" ? [
+      discovery("assistant", "Спросить ИИ", "M11 3 8 10 2 13l6 2 3 7 3-7 6-2-6-3zM19 2v6m-3-3h6"),
+      discovery("kitchen", "Энциклопедия", "M12 7Q8 4 2 5v14q6-1 10 2 4-3 10-2V5q-6-1-10 2v14"),
+    ] : []),
+  ].join("");
   const hint = t.country === "RU" ? t["quiz.q1.hint.RU"] : t["quiz.q1.hint"];
   const progress = Array.from({ length: 7 }, (_, i) => (i === 0 ? '<span class="is-current"></span>' : "<span></span>")).join("");
   const tiles = Array.from({ length: 9 }, () => '<div class="skeleton" style="min-height:88px"></div>').join("");
   // строка с примером недели приходит со справочником; до него — невидимая заготовка той же длины, как в Quiz.tsx
   const dishes = t.plural === "east-slavic" ? t["dishes.one"] : t["dishes.many"]; // 21 по pluralKey: «21 блюдо», «21 dishes»
-  const sample = `<p class="quiz__sample" aria-hidden="true" style="visibility:hidden">${esc(t["quiz.sample"].replace("{store}", "Пятёрочка"))} <span class="quiz__fact"><span class="num">21</span> ${esc(dishes)}</span> · <span class="quiz__fact num">≈ 6 888 ₽</span> · <span class="quiz__fact"><span class="num">65</span> ${esc(t["items.many"])}</span></p>`;
+  const sample = `<p class="quiz__sample" aria-hidden="true" style="visibility:hidden"><span class="quiz__example">${esc(t["quiz.sample"].replace("{store}", "Пятёрочка"))}</span> <span class="quiz__fact"><span class="num">21</span> ${esc(dishes)}</span> · <span class="quiz__fact num">≈ 6 888 ₽</span> · <span class="quiz__fact"><span class="num">65</span> ${esc(t["items.many"])}</span></p>`;
   return `<div class="shell" id="homeshell">
         <header class="topbar"><a href="${p || "/"}" class="topbar__brand" aria-label="${esc(t["brand.home"])}">${RECEIPT}${esc(t.brand)}</a><div class="topbar__right pages-nav"><a href="${p}/recipes" class="pages-nav__link">${esc(t["nav.recipes"])}</a><span class="theme-btn"></span><span class="theme-btn"></span><span class="theme-btn"></span></div></header>
-        <main class="quiz"><div class="quiz__progress">${progress}</div><section class="quiz__step"><div class="quiz__promise"><p class="quiz__lead">${esc(t["quiz.promise"])}</p>${sample}<p class="quiz__trust">${esc(t["quiz.trust"])}</p>${links}</div><h1 class="quiz__title">${esc(t["quiz.q1"])}</h1><p class="quiz__hint" elementtiming="homeshell">${esc(hint)}</p><div class="quiz__group quiz__group--tight"><span class="quiz__label">${esc(t["quiz.country"])}</span><div class="skeleton" style="min-height:44px"></div></div><div class="tiles">${tiles}</div></section></main>
+        <main class="quiz"><div class="quiz__progress">${progress}</div><section class="quiz__step"><div class="quiz__promise">
+          <div class="quiz__headline"><h1 class="quiz__lead" elementtiming="homeshell">${esc(t["quiz.promise"])}</h1><span class="quiz__help" aria-hidden="true"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4m0-4h.01"/></svg></span></div>
+          <p class="quiz__trust">${esc(t["quiz.trust"])}</p>${sample}</div>
+          <h2 class="quiz__title">${esc(t["quiz.q1"])}</h2><div class="quiz__group quiz__group--tight"><span class="quiz__label">${esc(t["quiz.country"])}</span><div class="skeleton" style="min-height:48px"></div></div><div class="tiles">${tiles}</div><p class="quiz__hint">${esc(hint)}</p></section></main>
+        <div class="actionbar actionbar--flow"><div class="skeleton" style="min-height:48px"></div></div>
+        <nav class="quiz-discover" aria-label="${esc(t["features.title"])}">${links}</nav>
         ${features(lang)}
       </div>
       <script>${GUARD}</script>`;
@@ -169,7 +181,7 @@ function render(lang, withShell) {
     ...names.map(name => `          <li>${esc(name)}</li>`),
   ].join("\n");
   html = html.replace(/<main class="prerender">[\s\S]*?<\/main>/,
-    `<main class="prerender">\n        <h1>${esc(title.split(" — ")[0])}</h1>\n        <p>${esc(description)}</p>\n        <ul>\n${list}\n        </ul>\n        <h2>${esc(t["features.title"])}</h2>\n        <ul>\n${feats}\n        </ul>\n        <p><a href="${p}/features">${esc(t["features.all"])}</a></p>\n      </main>`);
+    `<main class="prerender">\n        <h1>${esc(t["quiz.promise"])}</h1>\n        <p>${esc(description)}</p>\n        <ul>\n${list}\n        </ul>\n        <h2>${esc(t["features.title"])}</h2>\n        <ul>\n${feats}\n        </ul>\n        <p><a href="${p}/features">${esc(t["features.all"])}</a></p>\n      </main>`);
   // возможности в разметке приложения — на языке страницы: по ним поисковые ответы описывают сервис
   const n0 = html.length;
   html = html.replace('"featureList":[]', `"featureList":${JSON.stringify([...tools.map(tool => tool.title), ...names])}`);

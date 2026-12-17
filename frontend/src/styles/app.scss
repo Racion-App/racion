@@ -144,11 +144,51 @@ a { text-underline-offset: 3px; }
   &__label { font-size: 13px; font-weight: 600; color: var(--ds-label-secondary); margin: 6px 0 0; }
   // Первый экран: что человек получит, раньше чем его о чём-то спросят. Пример недели посчитан
   // планировщиком при стартовых ответах (service.Catalog.Sample), а не взят из головы.
-  &__promise { display: grid; gap: 6px; padding: 14px 16px; border-radius: var(--ds-radius-lg); background: var(--ds-fill-4); }
-  &__lead { margin: 0; font-size: 17px; line-height: 1.35; font-weight: 600; letter-spacing: -0.01em; text-wrap: pretty; }
-  &__sample { margin: 0; font-size: 14px; line-height: 1.45; color: var(--ds-label-secondary); .num { color: var(--ds-label-primary); font-weight: 600; } }
-  &__fact { white-space: nowrap; } // «21 блюдо» не рвётся между строками: число без слова ничего не значит
-  &__trust { margin: 0; font-size: 13px; color: var(--ds-label-tertiary); }
+  &__promise { display: grid; gap: 8px; }
+  &__headline { display: flex; align-items: flex-start; gap: 8px; justify-content: space-between; }
+  &__lead { margin: 0; font-size: clamp(26px, 5vw, 32px); line-height: 1.12; font-weight: 720; letter-spacing: -0.03em; text-wrap: balance; }
+  &__help {
+    display: grid; place-items: center; flex: none; width: 44px; height: 44px; margin: -5px -8px 0 0;
+    padding: 0; border: 0; border-radius: 50%; color: var(--ds-blue); background: transparent;
+    &:hover { background: var(--ds-blue-tint); }
+    &:focus-visible { outline: 2px solid var(--ds-blue); }
+  }
+  &__trust, &__sample { margin: 0; line-height: 1.45; color: color-mix(in srgb, var(--ds-label-primary) 32%, var(--ds-label-secondary)); }
+  &__trust { font-size: 15px; text-wrap: pretty; }
+  &__sample {
+    font-size: 14px; padding: 10px 14px; margin-top: 4px; background: var(--ds-blue-tint); border-radius: var(--ds-radius-md);
+    .num { color: var(--ds-label-primary); font-weight: 650; }
+  }
+  &__example { display: block; }
+  &__fact { white-space: nowrap; }
+  &__promise + &__title { font-size: 21px; }
+  &__promise + &__title + &__group--tight { margin-top: -12px; }
+  #quiz-stores .tile__sub, &__promise ~ .quiz__group .quiz__label {
+    color: color-mix(in srgb, var(--ds-label-primary) 30%, var(--ds-label-secondary));
+  }
+  @media (max-width: 600px) {
+    &__progress { margin-bottom: 18px; }
+    &__lead { font-size: 26px; }
+  }
+  @media (max-height: 680px) and (max-width: 600px) {
+    &__sample { display: none; }
+    &__progress { margin-bottom: 12px; }
+    &__trust { font-size: 14px; }
+  }
+}
+.quiz-discover {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 6px; margin-top: 16px;
+  a {
+    display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 4px 8px;
+    border-radius: var(--ds-radius-md); color: var(--ds-label-primary); text-decoration: none; overflow-wrap: anywhere;
+    font-size: 14px; font-weight: 600; line-height: 1.3;
+    svg { flex: none; color: var(--ds-blue); }
+    &[href$="/taste"] svg { color: var(--ds-red); }
+    &:hover { background: var(--ds-fill-4); }
+    &:focus-visible { outline: 2px solid var(--ds-blue); }
+  }
+  &__budget { grid-column: 1 / -1; }
+  @media (max-width: 374px) { a { padding-inline: 2px; gap: 5px; font-size: 13px; } }
 }
 @keyframes step-in { from { opacity: 0; transform: translateY(6px); } }
 // первый шаг при загрузке — без анимации: он уже был в HTML; из нулевой прозрачности он бы мигнул, а браузер
@@ -271,6 +311,15 @@ a { text-underline-offset: 3px; }
   .btn-ghost { flex: 0 0 auto; width: 48px; padding: 0; }
 }
 
+// После выбора сети можно продолжить сразу. Под баннером cookies и при вводе региона
+// оставляем кнопку в потоке, чтобы не перекрывать поля и подсказки.
+@media (min-height: 480px) {
+  body:not(:has(.consent, #region-search:focus)) .actionbar--store {
+    position: sticky; bottom: calc(10px + var(--r-safe-bottom));
+  }
+  #quiz-stores button { scroll-margin-block-end: 78px; }
+}
+
 .error-inline {
   display: flex; gap: 10px; align-items: flex-start;
   padding: 12px 14px; border-radius: var(--ds-radius-md);
@@ -293,6 +342,7 @@ a { text-underline-offset: 3px; }
     border-bottom: 1px solid var(--ds-separator);
     display: grid; gap: 6px;
   }
+  .btn.receipt__start { justify-self: start; margin-top: 8px; min-height: 44px; @media print { display: none; } }
   &__title { font-size: 24px; font-weight: 700; letter-spacing: -0.02em; margin: 0; line-height: 1.15; }
   &__meta { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 14px; color: var(--ds-label-secondary); span { display: inline-flex; align-items: center; gap: 6px; } }
   &__sums {

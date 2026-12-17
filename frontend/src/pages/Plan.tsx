@@ -40,6 +40,7 @@ function PlanView({ id }: { id: string }) {
   const loc = useLocation();
   const nav = useNavigate();
   const [sp] = useSearchParams();
+  const shared = sp.get("source") === "shared_plan" && !sp.has("join");
   const initial = (loc.state as { plan?: PlanT } | null)?.plan;
   const { t, tn, lang } = useT();
 
@@ -117,16 +118,17 @@ function PlanView({ id }: { id: string }) {
   }, [id, lang]);
 
   useEffect(() => {
-    if (plan) track("plan_view", { id: plan.id, swaps: plan.swaps });
+    if (plan) track("plan_view", { id: plan.id, swaps: plan.swaps, ...(shared && { source: "shared_plan" }) });
   }, [plan?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Браузер помнит неделю: главная и установленное приложение откроют её и без аккаунта. Устройство,
   // подписанное на напоминания без аккаунта, получает их и по этой неделе.
   useEffect(() => {
-    if (!plan || plan.occasion || plan.basket) return;
+    // Пересланная неделя не заменяет личную и не подключает напоминания.
+    if (!plan || shared || plan.occasion || plan.basket) return;
     rememberWeek(plan);
     if (!user) void pushLinkDevice(plan.id).catch(() => undefined);
-  }, [plan?.id, plan?.totals.items, user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [plan?.id, plan?.totals.items, user?.id, shared]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     writeJSON(`racion.check.${id}`, checked);
@@ -422,7 +424,9 @@ function PlanView({ id }: { id: string }) {
   };
 
   const share = async () => {
-    const url = window.location.href;
+    // Обычная ссылка не передаёт семейное приглашение, старые метки и фрагмент.
+    const url = window.location.origin + window.location.pathname
+      + "?source=shared_plan&utm_source=menu_share&utm_medium=referral&utm_campaign=weekly_menu";
     track("plan_share");
     try {
       if (navigator.share) {
@@ -431,8 +435,10 @@ function PlanView({ id }: { id: string }) {
       }
       await navigator.clipboard.writeText(url);
       setToast(t("plan.share.copied"));
-    } catch {
-      setToast(t("plan.share.manual"));
+    } catch (error) {
+      if (error instanceof DOMException && error.name === "AbortError") return;
+      // В адресной строке может быть join=1. Для ручного копирования даём обычную ссылку.
+      window.prompt(t("plan.share.title"), url);
     }
   };
 
@@ -565,9 +571,11 @@ function PlanView({ id }: { id: string }) {
                   <UserRound size={16} aria-hidden /> {t("plan.save")}
                 </Link>
               )}
-              <Link to="/?s=1" className="btn btn-ghost btn-sm" onClick={() => track("plan_restart")}>
-                <RefreshCw size={16} aria-hidden /> {t("plan.restart")}
-              </Link>
+              {!shared && (
+                <Link to="/?s=1" className="btn btn-ghost btn-sm" onClick={() => track("plan_restart")}>
+                  <RefreshCw size={16} aria-hidden /> {t("plan.restart")}
+                </Link>
+              )}
             </span>
           )
         }
@@ -605,6 +613,12 @@ function PlanView({ id }: { id: string }) {
               </span>
             )}
           </div>
+          {shared && !storeMode && (
+            <Link className="btn btn-primary receipt__start" to={`${lang === "ru" ? "" : "/" + lang}/?s=1&source=shared_plan`}
+              onClick={() => track("plan_restart", { source: "shared_plan" })}>
+              <CalendarPlus size={18} aria-hidden /> {t("page.foot.plan")}
+            </Link>
+          )}
           {plan.occasion && (
             <Link className="btn btn-soft potluck-start" to={`/potluck/new?plan=${encodeURIComponent(plan.id)}`}>
               <Users size={18} aria-hidden /> {t("potluck.title")}
