@@ -54,7 +54,7 @@
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg>
         <span class="num" data-comments-n>{{.Stats.Comments}}</span>
       </a>
-      <button type="button" class="social__btn" data-share aria-label="{{t .L "social.share"}}">
+      <button type="button" class="social__btn" data-share="{{if not (or .R.Own .R.Hidden)}}catalog{{end}}" aria-label="{{t .L "social.share"}}">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" x2="12" y1="2" y2="15"/></svg>
         <span>{{t .L "social.share"}}</span>
       </button>
@@ -113,6 +113,12 @@
         </div>
       </details>
       {{end}}
+
+      <a class="rpage__plan" href="{{.P}}/?s=1&amp;source=recipe">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18M8 15l3 3 5-5"/></svg>
+        <span>{{t .L "page.foot.plan"}}<small>{{t .L "foot.tag"}}</small></span>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>
+      </a>
 
       <section class="rpage__section" aria-labelledby="steps">
         <h2 id="steps">{{t .L "recipe.steps"}}</h2>
@@ -268,11 +274,6 @@
           </span>
         </a>
         {{end}}
-      </section>
-
-      <section class="panel panel--cta">
-        <a class="btn btn-primary btn-lg" href="/">{{t .L "recipe.cta"}}</a>
-        <p class="panel__sub">{{t .L "recipe.cta.sub"}}</p>
       </section>
     </aside>
   </div>

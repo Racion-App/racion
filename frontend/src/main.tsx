@@ -36,7 +36,7 @@ const start = () =>
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 // Первый шаг из HTML должен успеть показаться: на быстром телефоне приложение готово раньше, чем
 // браузер покажет текст шага (он ждёт шрифт), и заменило бы шаг невидимым. Chrome сообщает, когда текст
-// подсказки шага (elementtiming="homeshell") действительно на экране, — ждём этого, не дольше секунды.
+// заголовка (elementtiming="homeshell") действительно на экране, — ждём этого, не дольше секунды.
 // Два кадра анимации для этого не годятся: в Chrome они бывают и до первой отрисовки страницы.
 // Где Element Timing нет (Safari, Firefox), ждём шрифт и второй кадр анимации — лучшее, что там есть.
 const painted = () => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));

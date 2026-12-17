@@ -1,5 +1,14 @@
 [
  {
+  "version": "1.73",
+  "date": "2026-12-17",
+  "title": {"ru": "От рецепта к меню на неделю", "en": "From one recipe to a weekly meal plan"},
+  "items": {
+   "ru": ["На главной сразу можно выбрать магазин. Подсказки открываются по кнопке рядом с заголовком. Меню по лайкам, фитнес, помощник и энциклопедия собраны под кнопкой «Дальше».", "В рецепте под списком продуктов и в меню, которым с тобой поделились, появилась кнопка «Собрать свою неделю». Присланное меню теперь не заменяет твою неделю на главной."],
+   "en": ["You can now pick a store right away. Tap the info button next to the heading for help, or look below Next for more tools.", "Start your own weekly plan from a recipe’s ingredient list or a meal plan someone shared with you. Opening a shared link now keeps your own plan on the home screen."]
+  }
+ },
+ {
   "version": "1.72",
   "date": "2026-12-17",
   "title": {"ru": "Как проверить готовность мяса", "en": "Checking meat for doneness"},

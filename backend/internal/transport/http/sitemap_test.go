@@ -23,6 +23,30 @@ func (sitemapModeration) Approved(context.Context, int) ([]planner.Recipe, error
 	return nil, nil
 }
 
+func TestRobotsPublicDictionaries(t *testing.T) {
+	w := httptest.NewRecorder()
+	(&Server{}).robots(w, httptest.NewRequest("GET", "https://example.org/robots.txt", nil))
+	general, yandex, ok := strings.Cut(w.Body.String(), "User-agent: Yandex\n")
+	if !ok {
+		t.Fatal("Yandex rules missing")
+	}
+	for agent, rules := range map[string]string{"*": general, "Yandex": yandex} {
+		for _, rule := range []string{"Disallow: /api/", "Allow: /api/locales$", "Allow: /api/locales/ru$", "Allow: /api/locales/ru?v=", "Allow: /api/locales/kk?v="} {
+			if !strings.Contains(rules, rule+"\n") {
+				t.Errorf("%s missing %s", agent, rule)
+			}
+		}
+		for _, rule := range []string{"Allow: /api/", "Allow: /api/lang", "Allow: /api/locales", "Allow: /api/locales/"} {
+			if strings.Contains(rules, rule+"\n") {
+				t.Errorf("%s unexpectedly permits %s", agent, rule)
+			}
+		}
+	}
+	if !strings.Contains(general, "Allow: /api/locales/en?v=") || strings.Contains(yandex, "Allow: /api/locales/en") {
+		t.Fatal("dictionary rules do not match language exclusions")
+	}
+}
+
 func TestSitemapUsesReloadedCatalog(t *testing.T) {
 	first := &planner.Catalog{Recipes: []planner.Recipe{
 		{ID: "apple", Image: "/media/recipe/old.webp"},

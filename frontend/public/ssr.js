@@ -105,6 +105,14 @@
 // Рецепт: лайк, избранное, «поделиться» и комментарии — те же ручки, что у приложения.
 (function(){
   var box=document.querySelector('.social');if(!box)return;
+  // Анкета меняет HTML на React при загрузке. Переходим сразу, как при открытии общего стола.
+  window.addEventListener("pageswap", function (event) {
+    const url = event.activation?.entry?.url;
+    if (event.viewTransition && url && new URL(url).searchParams.get("source") === "recipe") {
+      event.viewTransition.ready.catch(() => {});
+      event.viewTransition.skipTransition();
+    }
+  });
   var id=box.dataset.recipe,auth=box.dataset.auth==='1',L=box.dataset;
   function api(method,path,body){return fetch(path,{method:method,headers:{'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined}).then(function(r){if(!r.ok)return r.json().catch(function(){return{}}).then(function(j){throw new Error(j.error||('HTTP '+r.status))});return r.status===204?null:r.json()})}
   function needLogin(){location.href=L.login+'?next='+encodeURIComponent(location.pathname)}
@@ -124,7 +132,21 @@
     function plural(n){var m=n%10,h=n%100;if(rating.dataset.lFew&&m>=2&&m<=4&&(h<10||h>=20))return rating.dataset.lFew;if(m===1&&h!==11)return rating.dataset.lOne;return rating.dataset.lMany}
     stars.forEach(function(b){b.addEventListener('mouseenter',function(){paintStars(+b.dataset.star)});b.addEventListener('mouseleave',function(){paintStars(+rating.querySelector('.rating__stars').dataset.my)});
       b.addEventListener('click',function(){var n=+b.dataset.star;api('POST','/api/recipes/'+id+'/rating',{stars:n}).then(function(st){rating.querySelector('.rating__stars').dataset.my=st.myRating||Math.round(st.rating);paintStars(+rating.querySelector('.rating__stars').dataset.my);meta.textContent=st.rating.toFixed(1)+' · '+st.ratings+' '+plural(st.ratings);toast(rating.dataset.lThanks)}).catch(function(e){toast(e.message)})})});}
-  box.querySelector('[data-share]').addEventListener('click',function(){var url=location.origin+location.pathname;if(navigator.share){navigator.share({title:document.title,url:url}).catch(function(){});return}navigator.clipboard.writeText(url).then(function(){toast(L.lCopied)})});
+  box.querySelector('[data-share]').addEventListener('click', async function(){
+    const url = new URL(location.origin + location.pathname);
+    if (this.dataset.share === 'catalog') {
+      url.searchParams.set('utm_source', 'recipe_share');
+      url.searchParams.set('utm_medium', 'referral');
+      url.searchParams.set('utm_campaign', 'weekly_menu');
+    }
+    try {
+      if (navigator.share) { await navigator.share({ title: document.title, url: url.href }); return; }
+      await navigator.clipboard.writeText(url.href);
+      toast(L.lCopied);
+    } catch (err) {
+      if (err.name !== 'AbortError') window.prompt(document.title, url.href);
+    }
+  });
   var form=document.querySelector('[data-comment-form]'),list=document.querySelector('[data-comments]');
   function esc(s){return s.replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
   function row(c){var li=document.createElement('li');li.className='comment';li.dataset.id=c.id;li.innerHTML='<div class="comment__head">'+(c.avatar?'<img class="comment__ava" src="'+esc(c.avatar)+'" alt="">':'')+'<b>@'+esc(c.nick)+'</b><time class="comment__time"></time>'+(c.mine?'<button type="button" class="comment__del" data-del aria-label="×">×</button>':'')+'</div><div class="comment__body">'+(c.html||esc(c.body))+'</div>'+(c.image?'<img class="comment__img" src="'+esc(c.image)+'" alt="">':'');return li}
