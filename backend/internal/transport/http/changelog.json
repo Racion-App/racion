@@ -1,5 +1,14 @@
 [
  {
+  "version": "1.71",
+  "date": "2026-12-17",
+  "title": {"ru": "Когда добавлять продукты", "en": "When to add each ingredient"},
+  "items": {
+   "ru": ["Уточнили шаги в 20 рецептах и их переводах. Теперь в табуле видно, когда нарезать и добавить огурец, а в рецепте говядины с баклажанами объяснили, как разделить масло между двумя обжарками.", "Время приготовления салата с курицей и ананасом теперь учитывает охлаждение. Обновили иллюстрации четырёх салатов и овсяных блинчиков."],
+   "en": ["We revised the steps and translations for 20 recipes. Tabbouleh now explains when to dice and add the cucumber, and the beef and aubergine stew shows how to split the oil between the two frying steps.", "The time for chicken and pineapple salad now includes chilling. We updated the illustrations for four salads and oat pancakes."]
+  }
+ },
+ {
   "version": "1.70",
   "date": "2026-12-17",
   "title": {"ru": "Подсказки к блюдам и напиткам", "en": "Tips for dishes and drinks"},
