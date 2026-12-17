@@ -1,5 +1,14 @@
 [
  {
+  "version": "1.59",
+  "date": "2026-12-17",
+  "title": {"ru": "Выбор рецептов по продуктам и бюджету", "en": "Browse recipes by ingredient or budget"},
+  "items": {
+   "ru": ["В разделе «По продуктам» появились фотографии ингредиентов, семь категорий и сортировка по алфавиту.", "В разделе «По бюджету» укажите число порций и сумму на всё блюдо. На каждой карточке видно, во сколько обойдутся продукты и на сколько порций хватит этой суммы."],
+   "en": ["Ingredient photos make it easier to find recipes. The Russian directory also has seven categories and an alphabetical sort.", "On the Russian budget page, each recipe now shows the estimated cost alongside the number of servings you choose."]
+  }
+ },
+ {
   "version": "1.58",
   "date": "2026-12-17",
   "title": {"ru": "Все блюда по способу приготовления", "en": "Browse the recipe catalog by cooking method"},

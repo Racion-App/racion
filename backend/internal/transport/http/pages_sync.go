@@ -143,6 +143,9 @@ func (s *Server) pageList() []service.Page {
 			continue
 		}
 		version := []any{g}
+		if g.Section == "budget" {
+			version = append(version, "budget-layout-2")
+		}
 		for _, id := range ids {
 			kcal, protein, _, _ := cat.Nutrition(cat.RecipeByID[id])
 			version = append(version, hashes[id], kcal, protein)
@@ -160,7 +163,7 @@ func (s *Server) pageList() []service.Page {
 			for _, rc := range recipes {
 				version = append(version, hashes[rc.ID])
 			}
-			ingredients = append(ingredients, topic, len(recipes), s.topicCover(topic, recipes))
+			ingredients = append(ingredients, topic, len(recipes), s.topicIngredientImage(topic), s.topicCover(topic, recipes))
 			if l == i18n.RU {
 				version = append(version, ingredientGuideIntro[topic.Slug], s.selectionsForTopic(topic.Slug))
 				if links := productLinks(cat, topic.IDs...); len(links) > 0 {

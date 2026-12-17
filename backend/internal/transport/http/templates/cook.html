@@ -1,20 +1,65 @@
 {{template "head" .}}
 <nav class="crumbs" aria-label="breadcrumbs"><a href="{{.P}}/recipes">{{t .L "page.foot.recipes"}}</a><span>›</span><span>{{t .L "cook.hub.title"}}</span></nav>
-<h1 class="pages__title">{{t .L "cook.hub.title"}}</h1>
-<p class="pages__lead">{{if eq .L "ru"}}Выберите продукт, который есть дома. На странице каждого продукта можно сравнить блюда по времени, цене и составу.{{else}}{{t .L "cook.hub.lead" .Total}}{{end}}</p>
-{{template "discovery" .}}
-{{if eq .L "ru"}}
-<div class="kitchen-links"><a href="/products">Справочник продуктов и калькулятор калорий →</a></div>
-<div class="product-search" data-find-product hidden>
- <label for="product-name">Найти продукт</label>
- <input id="product-name" type="search" class="form-control" placeholder="Например, груши или творог" autocomplete="off">
- <p class="agesec__lead" aria-live="polite"></p>
-</div>
-{{end}}
-<div class="colstrip__row colstrip__row--grid" data-product-list>
-  {{range .Items}}<a class="colcard" href="{{.Href}}" data-product="{{.Name}} {{.Of}} {{.Keywords}}">
-    {{if .Cover}}<img class="colcard__img" src="{{.Cover}}" alt="" loading="lazy">{{else}}<span class="colcard__img colcard__img--empty" aria-hidden="true"></span>{{end}}
-    <span class="colcard__body"><b>{{t $.L "cook.h1" .Of}}</b><small>{{.Count}} {{t $.L "recipes.n"}}</small></span>
-  </a>{{end}}
+<div class="recipe-browser">
+ <header class="browse-heading">
+  <h1 class="pages__title">{{t .L "cook.hub.title"}}</h1>
+  {{if eq .L "ru"}}
+   <a class="browse-reference" href="/products">{{template "browse-icon" "book"}}Справочник продуктов и КБЖУ</a>
+  {{end}}
+ </header>
+ {{if ne .L "ru"}}<p class="pages__lead">{{t .L "cook.hub.lead" .Total}}</p>{{end}}
+ {{template "discovery" .}}
+ <div class="browse-layout" data-product-browser>
+  {{if eq .L "ru"}}
+  <aside class="browse-rail" data-find-product aria-label="Выбор продукта" hidden>
+   <label class="browse-search">{{template "browse-icon" "search"}}
+    <input id="product-name" type="search" class="form-control ym-disable-keys" placeholder="Найти продукт" aria-label="Найти продукт" autocomplete="off">
+   </label>
+   <div class="browse-choices" role="group" aria-label="Категории продуктов">
+    <button type="button" data-group="" aria-pressed="true">{{template "browse-icon" "all"}}Все продукты</button>
+    {{range .Groups}}<button type="button" data-group="{{.Key}}" aria-pressed="false">{{template "browse-icon" .Key}}{{.Label}}</button>{{end}}
+   </div>
+  </aside>
+  {{end}}
+  <section class="browse-results">
+   {{if eq .L "ru"}}
+   <div class="browse-row">
+    <h2 aria-live="polite" aria-atomic="true"><span data-product-title>Все продукты</span> <span class="browse-count" data-product-count>{{.Total}}</span></h2>
+    <button type="button" data-product-sort class="browse-link" aria-pressed="false" hidden>{{template "browse-icon" "sort"}}По алфавиту</button>
+   </div>
+   <div class="browse-empty" hidden>
+    <p>Продукт не найден. Попробуйте другое название или выберите другую категорию.</p>
+    <button type="button" class="browse-link" data-product-reset>Показать все продукты</button>
+   </div>
+   {{end}}
+   <div class="ingredient-gallery" data-product-list>
+    {{range .Items}}<a href="{{.Href}}" class="ingredient-link" data-product="{{.Name}} {{.Of}} {{.Keywords}}" data-category="{{.Group}}">
+     {{if .Cover}}<img src="{{.Cover}}" width="160" height="160" alt="" loading="lazy" decoding="async">{{end}}
+     <b>{{.Name}}</b>
+     <span>{{.Count}} {{plural $.L .Count "catalog.recipe"}}</span>
+    </a>{{end}}
+   </div>
+  </section>
+ </div>
 </div>
 {{template "foot" .}}
+
+{{define "browse-icon"}}
+<svg class="browse-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+ {{if eq . "search"}}<circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/>
+ {{else if eq . "sort"}}<path d="M4 5h16M4 10h11M4 15h6m7-3v9m-4-4 4 4 4-4"/>
+ {{else if eq . "book"}}<path d="M12 6c-3-2-6-2-10-1v14c4-1 7-1 10 1 3-2 6-2 10-1V5c-4-1-7-1-10 1v14"/>
+ {{else if eq . "all"}}<rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>
+ {{else if eq . "veg"}}<path d="M3 21c1-5 5-13 8-14 3-1 7 3 6 6-1 3-9 7-14 8Zm13-13 5-5m-6 4V2m2 7h5M8 11l2 2m.5 5L9 16.5"/>
+ {{else if eq . "fruit"}}<path d="M12 8C6 4 1 9 4 16c3 8 6 4 8 4s5 4 8-4C23 9 18 4 12 8Zm0 0c0-3-1-4-3-5m4 2c1-2 2-3 5-3"/>
+ {{else if eq . "meat"}}<path d="M9 10a6.5 6.5 0 1 1 5 5l-3 1-3-3 1-3Zm0 4-3 3a2 2 0 1 0-1 3 2 2 0 1 0 3-1l3-3"/>
+ {{else if eq . "fish"}}<path d="M2 12c5-7 11-7 17 0-6 7-12 7-17 0Zm17 0 3-4v8l-3-4M10 6q1-3 5-3l1 5M7 11h.2"/>
+ {{else if eq . "milk"}}<path d="M7 3h7v4l3 5v8q0 1-1 1H5q-1 0-1-1v-8l3-5V3Zm0 4h7M4 13h8m-8 5h8"/><path d="M17 20c6 4 7-6 3-9"/>
+ {{else if eq . "grain"}}<path d="m3 21 12-12m0 0q-1-6 6-6 0 7-6 6Zm-4 4Q6 10 10 5q4 4 1 8Zm0 0q4-3 8 1-5 4-8-1Zm-5 5q-5-3-2-8 4 4 2 8Zm0 0q4-2 8 2-5 3-8-2Z"/>
+ {{else if eq . "pantry"}}<path d="M5 10 9 3m10 7-4-7M2 10h20l-3 10H5L2 10Zm7 4v2m6-2v2"/>
+ {{else if eq . "time"}}<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>
+ {{else if eq . "info"}}<circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.4"/>
+ {{else if eq . "reset"}}<path d="M3 11a9 9 0 1 1 2 7M3 5v6h6"/>
+ {{end}}
+</svg>
+{{end}}
