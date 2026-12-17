@@ -25,12 +25,16 @@ func (s *Server) sitemap(w http.ResponseWriter, r *http.Request) {
 }
 
 // sitemapLang — карта одного языка: главная, каталог и его разделы, подборки, рецепты, юридические страницы.
-func (s *Server) sitemapLang(w http.ResponseWriter, r *http.Request) {
+func (srv *Server) sitemapLang(w http.ResponseWriter, r *http.Request) {
 	l, ok := i18n.Valid(strings.TrimSuffix(r.PathValue("file"), ".xml"))
 	if !ok {
-		s.notFoundPage(w, r)
+		srv.notFoundPage(w, r)
 		return
 	}
+	// После правок в админке каталог заменяется целиком. Для всех разделов
+	// одной карты берём одну актуальную версию, не меняя общий Server.
+	s := *srv
+	s.catalog = srv.svc.Catalog.Base()
 	base := s.baseURL(r)
 	p := prefix(l)
 	community, _ := s.svc.Moderation.Approved(r.Context(), 500)
