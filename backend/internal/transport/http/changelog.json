@@ -1,5 +1,14 @@
 [
  {
+  "version": "1.63",
+  "date": "2026-12-17",
+  "title": {"ru": "Когда начинать готовить", "en": "Planning your cooking time"},
+  "items": {
+   "ru": ["У 92 рецептов отдельно указали время ожидания. Например, коржам «Наполеона» нужно минимум 8 часов на пропитку. Из пояснения можно перейти к нужному шагу.", "В шести рецептах подробнее описали приготовление. В овсяных блинчиках теперь видно, как отмерить половину яйца, а в салате с фасолью — какой вес брать после слива жидкости.", "Уточнили списки техники и переводы. Исправили ссылки на продукты в шагах и убрали метку «Быстро» у блюд дольше 20 минут."],
+   "en": ["Russian instructions for 92 recipes now highlight waiting time and link to the relevant step.", "Six recipes have more detailed instructions, including how to measure half an egg for oatmeal pancakes and when to weigh canned beans.", "We corrected equipment lists and translations, fixed ingredient links in Russian instructions and removed the quick link from dishes taking over 20 minutes."]
+  }
+ },
+ {
   "version": "1.62",
   "date": "2026-12-17",
   "title": {"ru": "Советы по ходу готовки и состав порции", "en": "Cooking tips and nutrition by ingredient"},

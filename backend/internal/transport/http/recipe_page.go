@@ -117,21 +117,20 @@ func wordMatches(w, sm string) bool {
 	return strings.HasPrefix(w, sm) && (len([]rune(sm)) > 3 || len([]rune(w)) <= len([]rune(sm))+2)
 }
 
-// markStep — размечает текст шага: первое слово, совпавшее с основой названия продукта,
-// становится ссылкой на строку списка с номером надстрочно. Всё остальное экранируется.
-func markStep(text string, ings []ingredientLine) template.HTML {
+func markStep(text string, ings []ingredientLine, l i18n.Lang) template.HTML {
 	type key struct {
-		n  int
-		sm string
+		n      int
+		sm, id string
+		pantry bool
 	}
 	var keys []key
-	for _, l := range ings {
-		if l.Pantry {
+	for _, line := range ings {
+		fields := strings.Fields(line.Name)
+		if len(fields) == 0 || line.Pantry && l != i18n.RU {
 			continue
 		}
-		first := strings.TrimRight(strings.Fields(l.Name)[0], ",()")
-		if sm := stem(first); sm != "" {
-			keys = append(keys, key{l.N, sm})
+		if sm := stem(strings.TrimRight(fields[0], ",()")); sm != "" {
+			keys = append(keys, key{line.N, sm, line.ID, line.Pantry})
 		}
 	}
 	used := map[int]bool{}
@@ -143,23 +142,56 @@ func markStep(text string, ings []ingredientLine) template.HTML {
 			i++
 			continue
 		}
-		j := i
+		j := i + 1
 		for j < len(rs) && unicode.IsLetter(rs[j]) {
 			j++
 		}
-		w := string(rs[i:j])
-		marked := false
+		raw := string(rs[i:j])
+		w := service.Norm(raw)
+		var prev, next string
+		if l == i18n.RU {
+			a, z := i, j
+			for a > 0 && unicode.IsSpace(rs[a-1]) {
+				a--
+			}
+			start := a
+			for start > 0 && unicode.IsLetter(rs[start-1]) {
+				start--
+			}
+			for z < len(rs) && unicode.IsSpace(rs[z]) {
+				z++
+			}
+			end := z
+			for end < len(rs) && unicode.IsLetter(rs[end]) {
+				end++
+			}
+			prev, next = service.Norm(string(rs[start:a])), service.Norm(string(rs[z:end]))
+		}
+		best, n := 0, 0
 		for _, k := range keys {
-			if used[k.n] || !wordMatches(w, k.sm) {
+			basic := wordMatches(w, k.sm)
+			if l != i18n.RU {
+				if basic && !used[k.n] {
+					n = k.n
+					break
+				}
 				continue
 			}
-			used[k.n] = true
-			fmt.Fprintf(&b, `<a class="steps__ref" href="#ing-%d">%s<sup>%d</sup></a>`, k.n, template.HTMLEscapeString(w), k.n)
-			marked = true
-			break
+			score := ruStepMatch(k.id, w, prev, next, basic)
+			if score > best {
+				best, n = score, k.n
+				if k.pantry {
+					n = 0
+				}
+			} else if score == best {
+				n = 0
+			}
 		}
-		if !marked {
-			b.WriteString(template.HTMLEscapeString(w))
+		if n > 0 && !used[n] {
+			used[n] = true
+			fmt.Fprintf(&b, `<a class="steps__ref" href="#ing-%d">%s<sup>%d</sup></a>`, n, template.HTMLEscapeString(raw), n)
+		} else {
+			b.WriteString(template.HTMLEscapeString(raw))
 		}
 		i = j
 	}
@@ -250,7 +282,7 @@ func (s *Server) recipePage(w http.ResponseWriter, r *http.Request) {
 	steps := make([]stepView, 0, len(tx.Steps))
 	hint := recipeHint(rc, l)
 	for i, st := range tx.Steps {
-		step := stepView{Number: i + 1, Text: st, HTML: markStep(st, ings)}
+		step := stepView{Number: i + 1, Text: st, HTML: markStep(st, ings, l)}
 		if hint != nil && hint.Step == step.Number {
 			step.Hint = hint
 		}
@@ -268,8 +300,13 @@ func (s *Server) recipePage(w http.ResponseWriter, r *http.Request) {
 			tags = append(tags, tagLink{i18n.T(l, "filter.tag."+t[0]), pl.P + href})
 		}
 	}
+	timing := recipeTiming(rc)
 	for _, t := range tagLabels {
-		if hasTag(rc, t.Tag) || (t.Tag == "quick" && rc.TimeMin <= 20 && !hasTag(rc, "kidmenu") && rc.Jar == 0) {
+		show := hasTag(rc, t.Tag)
+		if t.Tag == "quick" {
+			show = showQuickLink(rc, timing)
+		}
+		if show {
 			tags = append(tags, tagLink{i18n.T(l, "tag."+t.Tag), pl.P + t.Href})
 		}
 	}
@@ -392,7 +429,6 @@ func (s *Server) recipePage(w http.ResponseWriter, r *http.Request) {
 		"@type": "Recipe", "@id": pageURL + "#recipe", "url": pageURL, "mainEntityOfPage": pageURL,
 		"name": tx.Title, "description": desc, "recipeYield": yield,
 		"inLanguage":         string(l),
-		"totalTime":          fmt.Sprintf("PT%dM", rc.TimeMin),
 		"recipeCategory":     planner.SlotLabel(l, rc.Slot),
 		"recipeCuisine":      i18n.T(l, "recipe.cuisine"),
 		"recipeIngredient":   ingNames,
@@ -402,6 +438,12 @@ func (s *Server) recipePage(w http.ResponseWriter, r *http.Request) {
 		"keywords":  strings.Join(tagWords(l, rc.Tags), ", "),
 		"author":    map[string]any{"@type": "Organization", "name": i18n.T(l, "page.brand"), "url": base + "/"},
 		"publisher": map[string]any{"@type": "Organization", "name": i18n.T(l, "page.brand"), "url": base + "/", "logo": map[string]any{"@type": "ImageObject", "url": base + "/icons/icon-512.png"}},
+	}
+	if timing == nil {
+		ld["totalTime"] = fmt.Sprintf("PT%dM", rc.TimeMin)
+	} else if l != i18n.RU {
+		// Не объявляем неполное время общим. Заметка написана только по-русски.
+		timing = nil
 	}
 	if rc.Image != "" {
 		// JPEG-копия первой: не все читалки разметки понимают WebP
@@ -503,7 +545,7 @@ func (s *Server) recipePage(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	data := map[string]any{
-		"Nutrients": recipeNutrients(s.catalog, rc, l),
+		"Nutrients":     recipeNutrients(s.catalog, rc, l),
 		"InCollections": inCols, "Topics": s.topicsFor(rc, l, pl.P),
 		"Viewer": viewer, "Stats": stats, "StarsOn": starsOn(stats), "Comments": cviews, "Author": rc.Author, "Photos": s.svc.Media.Enabled(),
 		"Base": pageBase{User: currentUser(r) != nil, Title: pageTitleOf + " — " + i18n.T(l, "page.brand"), Description: desc, Canonical: base + pl.P + "/recipe/" + rc.ID, OGImage: base + "/og/recipe/" + rc.ID + ".jpg?l=" + string(l) + "&c=" + pl.Country.Code, OGType: "article", OGWide: true, JSONLD: template.JS(ldJSON),
@@ -515,7 +557,7 @@ func (s *Server) recipePage(w http.ResponseWriter, r *http.Request) {
 		"Per100": kcal / math.Max(grams, 1) * 100,
 		"Cost":   cost, "Priced": priced, "CostNote": costNote,
 		"JarLabel": jarLabel, "ShelfLabel": shelfLabel, "StoreNote": storeNote, "GlassML": s.catalog.GlassML(rc),
-		"Ings": ings, "Steps": steps, "Hint": hint, "Related": related, "Kid": kid, "Tags": tags, "Sides": sides, "SidesTitle": sidesTitle, "SideFor": sideFor, "Notes": notesPtr(rc.NotesFor(l)),
+		"Ings": ings, "Steps": steps, "Hint": hint, "Timing": timing, "Related": related, "Kid": kid, "Tags": tags, "Sides": sides, "SidesTitle": sidesTitle, "SideFor": sideFor, "Notes": notesPtr(rc.NotesFor(l)),
 		"Equipment": eq, "Buy": buy, "Offer": offer, "SlotHref": slotHref, "SlotCrumb": slotCrumb, "AllLabel": allLabel, "Facts": facts,
 	}
 	if !rc.Own && !rc.Hidden && priced && cost > 0 && hasLang(rc, l) {
