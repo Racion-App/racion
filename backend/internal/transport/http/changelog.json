@@ -1,5 +1,14 @@
 [
  {
+  "version": "1.78",
+  "date": "2026-12-17",
+  "title": {"ru": "Два режима анкеты", "en": "Two ways to plan a week"},
+  "items": {
+   "ru": ["В режиме «По шагам» отвечай на вопросы по очереди. В режиме «Про» вся неделя перед глазами. Нажми на строку, чтобы изменить один ответ. При переключении ответы сохраняются.", "Выбери взрослого или ребёнка, чтобы настроить его порции и приёмы пищи. В продуктах отдельно отмечай, что не любишь, чего хочется и что уже есть дома.", "В бюджете можно ввести сумму или передвинуть ползунок. Рядом видно, сколько это на неделю или на человека в день."],
+   "en": ["Use Step by step to go through the questions, or open Pro to edit one section at a time. Both modes share your answers.", "Set meals for each person and separate dislikes, wishes and pantry items. The budget slider shows the equivalent weekly or daily amount."]
+  }
+ },
+ {
   "version": "1.77",
   "date": "2026-12-17",
   "title": {"ru": "Кухни мира в рецептах и меню", "en": "Cuisines in recipes and meal plans"},

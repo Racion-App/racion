@@ -6,9 +6,11 @@ import { dinnerFrequencies, dinnerGuests, dinnerStyles } from "../lib/dinner";
 import type { DinnerPref, Params } from "../lib/types";
 import { Select } from "./Select";
 
-type Props = { params: Params; onChange: (prefs: DinnerPref[]) => void };
+type Props = { params: Params; onChange: (prefs: DinnerPref[]) => void; embedded?: boolean; compact?: boolean };
 
-export function DinnerPreferences({ params, onChange }: Props) {
+const firstChoices: DinnerPref["style"][] = ["home", "italy", "russia", "georgia", "japan", "europe", "asia"];
+
+export function DinnerPreferences({ params, onChange, embedded, compact }: Props) {
   const { t, lang } = useT();
   const copy = dinnerText(lang);
   const id = useId();
@@ -31,6 +33,8 @@ export function DinnerPreferences({ params, onChange }: Props) {
   const others = prefs.filter(d => d.for !== owner);
   const summary = [...new Set(prefs.map(d => copy.styles[d.style]))].join(", ");
   const frequency = selected[0]?.frequency ?? "often";
+  const styles = compact ? firstChoices : dinnerStyles;
+  const extra = compact ? dinnerStyles.filter(style => !firstChoices.includes(style)) : [];
 
   function switchScope(next: boolean) {
     if (next === personal) return;
@@ -47,17 +51,27 @@ export function DinnerPreferences({ params, onChange }: Props) {
     onChange([...others, ...next]);
   }
 
+  function styleButton(style: DinnerPref["style"]) {
+    const checked = selected.some(d => d.style === style);
+    return (
+      <button type="button" data-cuisine={style} key={style} className="chip"
+        aria-pressed={checked} onClick={() => toggle(style)}>
+        {(!compact || checked) && <Check size={15} strokeWidth={2.8} aria-hidden />}{copy.styles[style]}
+      </button>
+    );
+  }
+
   return (
-    <div className="dinner-prefs">
-      <button type="button" className="dinner-prefs__toggle" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>
+    <div className={"dinner-prefs" + (embedded ? " dinner-prefs--embedded" : "") + (compact ? " dinner-prefs--compact" : "")}>
+      {!embedded && <button type="button" className="dinner-prefs__toggle" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>
         <CookingPot size={22} aria-hidden />
         <span>
           <strong>{copy.title}</strong>
           {!open && <small>{summary || copy.any}</small>}
         </span>
         <ChevronDown size={18} aria-hidden />
-      </button>
-      <div id={id} hidden={!open} className="dinner-prefs__body">
+      </button>}
+      <div id={id} hidden={!embedded && !open} className="dinner-prefs__body">
         {multi && (
           <div className="dinner-prefs__scope" role="group" aria-label={copy.title}>
             <button type="button" data-scope="family" aria-pressed={!individual} onClick={() => switchScope(false)}>
@@ -85,13 +99,16 @@ export function DinnerPreferences({ params, onChange }: Props) {
         )}
         <p>{copy.hint}</p>
         <div className="dinner-prefs__styles" role="group" aria-label={copy.title}>
-          {dinnerStyles.map(style => (
-            <button type="button" data-cuisine={style} key={style} className="chip"
-              aria-pressed={selected.some(d => d.style === style)} onClick={() => toggle(style)}>
-              <Check size={15} strokeWidth={2.8} aria-hidden />{copy.styles[style]}
-            </button>
-          ))}
+          {styles.map(styleButton)}
         </div>
+        {compact && (
+          <details className="dinner-prefs__extra">
+            <summary>{t("more")} {extra.length} <ChevronDown size={17} aria-hidden /></summary>
+            <div className="dinner-prefs__styles" role="group" aria-label={copy.title}>
+              {extra.map(styleButton)}
+            </div>
+          </details>
+        )}
         <div className="dinner-prefs__selection">
           <span aria-live="polite">{selected.map(d => copy.styles[d.style]).join(", ") || copy.any}</span>
           {selected.length > 0 && (
