@@ -1,7 +1,6 @@
 package http
 
 import (
-	"fmt"
 	"net/url"
 	"sort"
 	"strconv"
@@ -34,6 +33,7 @@ func usesPan(r planner.Recipe) bool {
 type methodFilter struct {
 	Label, Href string
 	Active      bool
+	Count       int
 }
 type methodOptions struct {
 	Query, Slot, Order string
@@ -123,7 +123,7 @@ func (s *Server) methodResults(g recipeShelf, ids []string, pl pageLocale, q url
 		next := f
 		next.Slot = slot
 		next.Page = 1
-		out.Meals = append(out.Meals, methodFilter{fmt.Sprintf("%s · %d", label, counts[slot]), next.href(g.path()), slot == f.Slot})
+		out.Meals = append(out.Meals, methodFilter{Label: label, Href: next.href(g.path()), Active: slot == f.Slot, Count: counts[slot]})
 	}
 	out.Found = len(filtered)
 	out.Pages = max(1, (out.Found+methodPageSize-1)/methodPageSize)
@@ -136,14 +136,14 @@ func (s *Server) methodResults(g recipeShelf, ids []string, pl pageLocale, q url
 			break
 		}
 	}
-	for _, item := range [][2]string{{"", "По умолчанию"}, {"time", "Быстрее"}, {"cost", "Дешевле"}} {
+	for _, item := range [][2]string{{"", "По списку"}, {"time", "Быстрее"}, {"cost", "Дешевле"}} {
 		if item[0] == "cost" && !out.Priced && f.Order != "cost" {
 			continue
 		}
 		next := f
 		next.Order = item[0]
 		next.Page = 1
-		out.Sorts = append(out.Sorts, methodFilter{item[1], next.href(g.path()), item[0] == f.Order})
+		out.Sorts = append(out.Sorts, methodFilter{Label: item[1], Href: next.href(g.path()), Active: item[0] == f.Order})
 	}
 	switch f.Order {
 	case "time":

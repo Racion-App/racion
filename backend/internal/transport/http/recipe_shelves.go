@@ -183,7 +183,7 @@ func (s *Server) shelfPage(w http.ResponseWriter, r *http.Request) {
 	}
 	var cards []recipeCard
 	var tiles []shelfTile
-	var more []recipeMenuLink
+	var more, calorieLinks []recipeMenuLink
 	if g.Section != "budget" {
 		if g.Slug == "" {
 			tiles = s.shelfTiles(g.Section)
@@ -193,14 +193,20 @@ func (s *Server) shelfPage(w http.ResponseWriter, r *http.Request) {
 			}
 		} else {
 			for _, other := range recipeShelves {
-				if other.Section == g.Section && other.Slug != g.Slug && other.available(s.catalog) {
-					more = append(more, recipeMenuLink{other.Title, other.path()})
+				if other.Section != g.Section || !other.available(s.catalog) {
+					continue
+				}
+				link := recipeMenuLink{other.Title, other.path()}
+				if g.Target != 0 {
+					calorieLinks = append(calorieLinks, link)
+				} else if other.Slug != g.Slug {
+					more = append(more, link)
 				}
 			}
 		}
 		if g.Section == "method" {
 			more = append(more, recipeMenuLink{"Подборки для аэрогриля", "/collection/airfryer"}, recipeMenuLink{"Идеи для пикника", "/collection/dacha-grill"})
-		} else {
+		} else if g.Slug != "" {
 			more = append(more, recipeMenuLink{"Дневник питания", "/fitness"})
 		}
 	} else {
@@ -290,10 +296,13 @@ func (s *Server) shelfPage(w http.ResponseWriter, r *http.Request) {
 		"Base":    pageBase{User: currentUser(r) != nil, NoIndex: noIndex, Title: title + " · Рацион", Description: g.Description, Canonical: canonical, OGImage: cover, OGType: "article", JSONLD: template.JS(ld)},
 		"Country": pl.Country, "L": pl.L, "P": pl.P, "NavRecipes": true, "DiscoveryPath": g.path(), "Guide": g, "Parent": parent, "Tiles": tiles, "Cards": cards, "More": more, "Min": minKcal, "Max": maxKcal, "Priced": priced,
 	}
+	if parent.Section != "" {
+		data["DiscoveryPath"] = parent.path()
+		data["ShelfPath"] = g.path()
+		data["CalorieLinks"] = calorieLinks
+	}
 	if results != nil {
 		data["Method"] = results
-		data["MethodPath"] = g.path()
-		data["DiscoveryPath"] = parent.path()
 		results.pager(data, g.path())
 	}
 	if g.Section == "method" && g.Slug == "" {

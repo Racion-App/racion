@@ -1,0 +1,28 @@
+{{define "browse-sort"}}
+<div class="browse-order" role="group" data-order data-enhance aria-label="Порядок рецептов" hidden>
+ <button type="button" data-sort="default" aria-pressed="true">По списку</button>
+ <button type="button" data-sort="time" aria-pressed="false">Быстрее</button>
+ {{if .Priced}}<button type="button" data-sort="cost" aria-pressed="false">Дешевле</button>{{end}}
+ {{if .Guide.Target}}<button type="button" data-sort="protein" aria-pressed="false">Больше белка</button>{{end}}
+</div>
+{{end}}
+
+{{define "browse-dishes"}}
+<div class="rgrid browse-grid">
+ {{range .Cards}}
+ <article class="browse-card" data-meal="{{.Slot}}" data-time="{{.TimeMin}}" data-cost="{{if .Money}}{{.Cost}}{{end}}"{{if $.Guide.Target}} data-protein="{{.ProteinGrams}}"{{end}}>
+  <a class="rcard" href="{{.Href}}">
+   {{if .Image}}<img class="rcard__img" src="{{.Image}}" alt="" loading="lazy">{{end}}
+   <span class="rcard__body">
+    <span class="rcard__title">{{.Title}}</span>
+    <span class="browse-meta"><span>{{template "browse-icon" "time"}}{{.TimeLabel}}</span><span>{{.KcalLabel}}</span><span>{{if .SelectionLabel}}{{.SelectionLabel}}{{else}}{{.Slot_}}{{end}}</span></span>
+   </span>
+  </a>
+  <div class="browse-bottom">
+   {{if .Money}}<div class="browse-price"><b class="meal-total">≈ {{.Money}}</b><span data-portion-label>за порцию</span></div>{{end}}
+   {{template "table-action" .}}
+  </div>
+ </article>
+ {{end}}
+</div>
+{{end}}
