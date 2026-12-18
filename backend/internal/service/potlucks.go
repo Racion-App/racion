@@ -16,6 +16,7 @@ type PotluckRepo interface {
 	Insert(context.Context, *domain.Potluck) error
 	Get(context.Context, string) (domain.Potluck, error)
 	Save(context.Context, *domain.Potluck) error
+	Mine(context.Context, string) ([]domain.PotluckSummary, error)
 }
 type Potlucks struct{ repo PotluckRepo }
 
@@ -73,6 +74,16 @@ func potluckView(b domain.Potluck, actor string) PotluckView {
 }
 
 func (p *Potlucks) Start(ctx context.Context, menu planner.PotluckMenu, actor string) (PotluckView, error) {
+	return p.StartNamed(ctx, menu, actor, "")
+}
+
+func (p *Potlucks) StartNamed(ctx context.Context, menu planner.PotluckMenu, actor, title string) (PotluckView, error) {
+	if strings.TrimSpace(title) != "" {
+		menu.Title = cleanLabel(title, 64)
+		if menu.Title == "" {
+			return PotluckView{}, domain.ErrBadInput
+		}
+	}
 	b := domain.Potluck{Menu: menu, Host: actor, Claims: map[int]domain.PotluckClaim{}}
 	if actor != "" {
 		if err := p.repo.Insert(ctx, &b); err != nil {
@@ -80,6 +91,13 @@ func (p *Potlucks) Start(ctx context.Context, menu planner.PotluckMenu, actor st
 		}
 	}
 	return potluckView(b, actor), nil
+}
+
+func (p *Potlucks) Mine(ctx context.Context, actor string) ([]domain.PotluckSummary, error) {
+	if actor == "" {
+		return []domain.PotluckSummary{}, nil
+	}
+	return p.repo.Mine(ctx, actor)
 }
 
 var potluckID = regexp.MustCompile("^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")

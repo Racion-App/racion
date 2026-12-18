@@ -1,6 +1,7 @@
 package service
 
 import (
+	"context"
 	"encoding/json"
 	"strings"
 	"testing"
@@ -8,6 +9,42 @@ import (
 	"racion/internal/domain"
 	"racion/internal/planner"
 )
+
+type capturedPotluck struct {
+	PotluckRepo
+	inserted *domain.Potluck
+}
+
+func (r *capturedPotluck) Insert(_ context.Context, b *domain.Potluck) error {
+	r.inserted = b
+	return nil
+}
+
+func TestPotluckStartNamed(t *testing.T) {
+	repo := &capturedPotluck{}
+	svc := &Potlucks{repo: repo}
+	menu := planner.PotluckMenu{Title: "Новый год", Guests: 8}
+	for _, tt := range []struct{ title, want string }{
+		{"", menu.Title}, {"   ", menu.Title}, {"  У    друзей  ", "У друзей"},
+		{strings.Repeat("ё", 64), strings.Repeat("ё", 64)},
+	} {
+		repo.inserted = nil
+		view, err := svc.StartNamed(t.Context(), menu, "host", tt.title)
+		if err != nil || repo.inserted == nil || !view.Host || view.Title != tt.want || repo.inserted.Menu.Title != tt.want {
+			t.Fatalf("unexpected title for %q: %+v, %v", tt.title, view, err)
+		}
+	}
+	repo.inserted = nil
+	for _, title := range []string{"а\u202eб", "а\x00б", strings.Repeat("ё", 65)} {
+		if _, err := svc.StartNamed(t.Context(), menu, "host", title); err != domain.ErrBadInput || repo.inserted != nil {
+			t.Fatal("invalid title accepted", err)
+		}
+	}
+	preview, err := svc.Start(t.Context(), menu, "")
+	if err != nil || repo.inserted != nil || preview.Title != menu.Title || preview.Host {
+		t.Fatal("preview was changed or saved")
+	}
+}
 
 func TestPotluckRolesAndVersion(t *testing.T) {
 	b := domain.Potluck{Host: "host-secret", Version: 1, Claims: map[int]domain.PotluckClaim{}, Menu: planner.PotluckMenu{Dishes: []planner.PotluckDish{{Title: "Вода", Custom: true}, {Title: "Лёд", Custom: true}}}}

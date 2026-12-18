@@ -111,6 +111,7 @@ func New(d Deps) http.Handler {
 	mux.HandleFunc("PUT /api/taste/pairs/{id}", s.limited(s.lim.write, s.tasteRoom))
 	mux.HandleFunc("POST /api/taste/plan", s.limited(s.lim.build, s.tastePlan))
 	mux.HandleFunc("GET /api/potlucks/preview", s.limited(s.lim.build, s.startPotluck))
+	mux.HandleFunc("GET /api/potlucks/mine", s.limited(s.lim.build, s.myPotlucks))
 	mux.HandleFunc("POST /api/potlucks", s.limited(s.lim.build, s.startPotluck))
 	mux.HandleFunc("GET /api/potlucks/{id}", s.potluck)
 	mux.HandleFunc("PUT /api/potlucks/{id}", s.limited(s.lim.write, s.potluck))

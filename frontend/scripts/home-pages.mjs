@@ -39,7 +39,7 @@ const toolRoutes = { taste: "/taste", potluck: "/potluck/new", ...trainingRoutes
 const trainingLangs = ["ru", "en"];
 const toolsFor = (lang) => Object.keys(toolRoutes).filter(id => !(id in trainingRoutes) || trainingLangs.includes(lang));
 const toolKeys = lang => trainingLangs.includes(lang)
-  ? toolsFor(lang).flatMap(id => ["seo." + id + ".title", "seo." + id + ".description"])
+  ? [...toolsFor(lang).flatMap(id => ["seo." + id + ".title", "seo." + id + ".description"]), "potluck.title", "potluck.invite"]
   : ["taste.lead", "potluck.title", "potluck.intro", "potluck.invite"];
 function toolInfo(lang, id) {
   const t = texts[lang];
@@ -137,6 +137,7 @@ function shell(lang) {
   const p = lang === "ru" ? "" : `/${lang}`;
   const paths = {
     taste: "M12 21 3 12a6 6 0 0 1 9-8 6 6 0 0 1 9 8Z",
+    "potluck/new": "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M13 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75",
     fitness: "m6 4 14 14m-18-9 7-7m6 20 7-7M4 13l9-9m-2 16 9-9",
     assistant: "M11 3 8 10 2 13l6 2 3 7 3-7 6-2-6-3zM19 2v6m-3-3h6",
     kitchen: "M12 7Q8 4 2 5v14q6-1 10 2 4-3 10-2V5q-6-1-10 2v14",

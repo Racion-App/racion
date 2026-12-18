@@ -51,6 +51,8 @@
   "seo.moves.description": "Посмотри, как выполнять 28 упражнений для дома. Показ можно замедлить или поставить на паузу. У каждого упражнения есть список тренировок с ним.",
   "seo.game.title": "Где больше белка? Игра по фотографиям блюд",
   "seo.game.description": "В какой порции больше белка, в омлете с сыром или в сырниках? Сравни семь пар блюд, проверь догадки и отправь игру друзьям.",
+  "potluck.title": "Кто что несёт?",
+  "potluck.invite": "Выбери, что принесёшь, и получи свой список покупок.",
   "country": "RU"
  },
  "en": {
@@ -105,6 +107,8 @@
   "seo.moves.description": "See how to do 28 exercises at home. Slow down or pause each demonstration and find workouts that include the movement.",
   "seo.game.title": "Which has more protein? A food photo quiz",
   "seo.game.description": "Which serving has more protein, a cheese omelette or cottage cheese pancakes? Compare seven pairs of dishes, check your guesses and share the quiz with friends.",
+  "potluck.title": "Who’s bringing what?",
+  "potluck.invite": "Pick what to bring and get your own shopping list.",
   "country": "US"
  },
  "de": {
