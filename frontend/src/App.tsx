@@ -1,5 +1,5 @@
 import React, { Fragment, lazy, Suspense } from "react";
-import { BrowserRouter, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Route, Routes, useLocation } from "react-router-dom";
 import { Quiz } from "./pages/Quiz";
 import { reportError } from "./lib/analytics";
 import { LANG_PREFIXES, LangProvider, useT } from "./i18n";
@@ -41,6 +41,7 @@ function retryImport(url: string) {
 function page<T>(load: () => Promise<T>, pick: (m: T) => React.ComponentType): React.LazyExoticComponent<React.ComponentType> {
   return lazy(async () => {
     const url = location.href;
+    window.dispatchEvent(new Event("racion:route-pending"));
     try {
       const m = await load();
       return { default: pick(m) };
@@ -53,6 +54,16 @@ function page<T>(load: () => Promise<T>, pick: (m: T) => React.ComponentType): R
     }
   });
 }
+// При переходе через Link React может оставить старую страницу вместо fallback.
+// Гасим индикатор после отрисовки текущего маршрута, даже если предыдущий ещё грузится.
+function RouteReady() {
+  const location = useLocation();
+  React.useLayoutEffect(() => {
+    window.dispatchEvent(new Event("racion:route-ready"));
+  }, [location]);
+  return null;
+}
+
 const Plan = page(() => import("./pages/Plan"), (m) => m.Plan);
 const Login = page(() => import("./pages/Login"), (m) => m.Login);
 const Account = page(() => import("./pages/Account"), (m) => m.Account);
@@ -93,6 +104,7 @@ export function App() {
           ))}
           <Route path="*" element={<NotFound />} />
         </Routes>
+        <RouteReady />
         </Suspense>
         <UpdateBar />
         <TelegramBridge />

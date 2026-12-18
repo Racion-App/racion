@@ -101,7 +101,7 @@ export function QuizCooking({ p, set, meta, skipGoal, missingMeal, youngCooked, 
           return (
             <button key={slot.id} type="button" className="chip" data-meal={slot.id} aria-pressed={checked}
               onClick={() => set({ slots: toggle(p.slots, slot.id) })}>
-              {checked && <Check size={15} aria-hidden />}{slot.label}
+              {checked && <Check size={15} aria-hidden />}<span>{slot.label}</span>
             </button>
           );
         })}

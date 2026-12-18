@@ -202,7 +202,6 @@
 }
 @media (max-width: 860px) {
   .quiz-site .sc-head { margin-bottom: 14px; }
-  .quiz-site .quiz-shell--flow .actionbar--flow { bottom: var(--sc-dock); }
   body:has(.quiz-site) .consent, body:has(.quiz-site) .update { bottom: calc(73px + env(safe-area-inset-bottom)); }
   .quiz-site .home-store #quiz-stores button { scroll-margin-block-end: calc(12px + var(--sc-dock)); }
 }
@@ -269,4 +268,107 @@
 
 @media (max-width: 359px) {
   .quiz-site .home-example__photos { display: none; }
+}
+
+// После старта анкеты страницу заменяет один экран. Количество ответов
+// меняет только длину прокрутки, но не положение кнопок и навигации.
+@media screen and (max-width: 860px) {
+  #root > .quiz-site--flow {
+    flex: none;
+    height: 100vh;
+    height: 100dvh;
+    // Оставляем место для ввода и кнопки в альбомной ориентации с клавиатурой.
+    --quiz-tab-height: clamp(44px, 100dvh - var(--quiz-keyboard, 0px) - 104px, 64px);
+    --sc-dock: calc(var(--quiz-tab-height) + 1px + env(safe-area-inset-bottom, 0px));
+    container: quiz-screen / size;
+    padding-bottom: calc(var(--sc-dock) + var(--quiz-keyboard, 0px));
+  }
+  .quiz-site--flow {
+    .sc-head .sc-tabs { bottom: var(--quiz-keyboard, 0px); }
+    .install__nudge, .social-channels, .sitefoot { display: none; }
+    .quiz-shell, .quiz-focus, .home-planner, .quiz {
+      display: flex;
+      flex-direction: column;
+      flex: 1 1 0;
+      min-height: 0;
+    }
+    .quiz { padding-bottom: 0; }
+    .quiz-mode, .quiz__progress, .actionbar--flow { flex: none; }
+    .quiz__scroll {
+      flex: 1 1 0;
+      min-height: 0;
+      margin-inline: calc(-1 * var(--r-gutter));
+      padding-inline: var(--r-gutter);
+      overflow-y: auto;
+      overflow-anchor: none;
+      overscroll-behavior-y: contain;
+      scroll-padding-block: 12px 24px;
+      scrollbar-width: thin;
+
+      // В конце списка градиент уходит под последний ответ.
+      &::after {
+        content: "";
+        display: block;
+        position: sticky;
+        bottom: 0;
+        height: 18px;
+        background: linear-gradient(transparent, var(--sc-bg));
+        pointer-events: none;
+      }
+    }
+    .quiz__step { animation: none; }
+    .quiz__step.quiz-budget { gap: 11px; }
+    .qh-goals { gap: 10px; }
+    .qh-goals__choices { gap: 8px; }
+    .qh-goal {
+      min-height: 70px;
+      padding-block: 8px;
+      img { height: 50px; }
+    }
+    .qh-energy { gap: 6px; }
+    .actionbar--flow { padding: 8px 0 10px; }
+  }
+
+  body:has(.quiz-site--flow) :is(.consent, .update) {
+    bottom: calc(140px + env(safe-area-inset-bottom));
+    max-height: calc(100dvh - 156px - env(safe-area-inset-bottom));
+    overflow: auto;
+  }
+}
+@container quiz-screen (max-height: 475px) {
+  .quiz-site--flow {
+    .sc-head { min-height: 48px; margin-bottom: 6px; }
+    .home-planner .quiz-mode { margin-bottom: 6px; }
+    .home-planner .quiz__progress { margin-bottom: 6px; }
+    .actionbar--flow { padding: 4px 0; }
+  }
+}
+
+@container quiz-screen (max-height: 260px) {
+  .quiz-site--flow {
+    .quiz-mode, .quiz__scroll::after { display: none; }
+    .quiz__scroll { scroll-padding-block: 2px; }
+  }
+}
+
+@container quiz-screen (max-height: 180px) {
+  // Клавиатура в альбомной ориентации. Нижняя навигация находится внутри шапки.
+  .quiz-site--flow {
+    .sc-head {
+      min-height: 0;
+      height: 0;
+      margin: 0;
+      .topbar__brand, .topbar__right { display: none; }
+      .sc-tabs > a, .sc-tabs > a:last-child, .sc-tabs > .sc-services {
+        min-height: var(--quiz-tab-height);
+        gap: 1px;
+        padding-block: 0;
+      }
+    }
+    .home-planner .quiz__progress { margin-bottom: 0; }
+    .quiz-budget .money { min-height: 44px; padding-block: 0; }
+    .quiz-budget .money__input { min-height: 40px; font-size: 24px; }
+    .actionbar--flow { padding-block: 0; }
+    .actionbar__inner .btn { min-height: 44px; }
+  }
 }
