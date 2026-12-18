@@ -1,5 +1,14 @@
 [
  {
+  "version": "1.81",
+  "date": "2026-12-18",
+  "title": {"ru": "Меню от друзей, цены в разных городах и итоги месяца", "en": "Shared menus, grocery prices by city and monthly recaps"},
+  "items": {
+   "ru": ["Если тебе прислали меню, нажми «Собрать свою неделю». Рацион отдаст предпочтение блюдам из этого меню и учтёт твои порции, ограничения и бюджет.", "Картинку для сторис теперь можно скачать прямо с экрана недели. Ты выбираешь, показывать ли примерную стоимость покупок. QR-код открывает новую анкету.", "В «Сводке» сравни стоимость одной корзины в двух городах или регионах России. Раскрой список, чтобы увидеть разницу по продуктам.", "В профиле появились итоги за текущий и прошлый месяц. Сумму покупок оцениваем по ценам в меню, а приготовленные блюда считаем по твоим отметкам на этом устройстве."],
+   "en": ["When a friend sends you a menu, you can use it as a starting point for your own week. Racion will favour their dishes while taking your portions, restrictions and budget into account.", "You can now download a story image from your weekly menu and choose whether to show the estimated grocery total. The QR code opens a new planner.", "Open the summary to compare the same grocery basket in two Russian cities or regions. Expand the list to see price differences by item.", "Your profile now shows this month and last month. We estimate grocery totals using menu prices and count the meals you marked as cooked on this device."]
+  }
+ },
+ {
   "version": "1.80",
   "date": "2026-12-18",
   "title": {"ru": "Анкета на весь экран телефона", "en": "A full-screen planner on your phone"},

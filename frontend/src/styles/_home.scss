@@ -1,6 +1,20 @@
 // На главной показан первый шаг той же анкеты. На следующих шагах фокус остаётся на вопросе.
 .quiz-site {
   .quiz-focus { width: min(100%, 528px); margin-inline: auto; }
+  .quiz-shared {
+    padding: 12px 14px;
+    background: var(--sc-surface);
+    border: 1px solid var(--sc-line);
+    border-radius: 16px;
+    .switch { width: 100%; padding: 0; gap: 12px; }
+    .switch__text { color: var(--sc-ink); line-height: 1.35; }
+    .switch__sub { color: var(--sc-muted); margin-top: 4px; }
+    &:has([aria-checked="true"]) {
+      border-color: color-mix(in srgb, var(--sc-accent) 32%, var(--sc-surface));
+      background: color-mix(in srgb, var(--sc-accent) 5%, var(--sc-surface));
+    }
+  }
+  .quiz-intro .quiz-shared { margin-bottom: 16px; }
   .quickstart {
     margin: 0;
     grid-template-columns: repeat(auto-fit, minmax(min(204px, 100%), 1fr));

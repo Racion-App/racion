@@ -34,9 +34,12 @@ type Plans struct {
 
 // Create собирает план по ответам квиза. Нелюбимые рецепты берутся только из аккаунта,
 // что бы ни прислал клиент; свои рецепты владельца подмешиваются в каталог.
-func (p *Plans) Create(ctx context.Context, params planner.Params, lang i18n.Lang, user *domain.User) (planner.Plan, error) {
+func (p *Plans) Create(ctx context.Context, params planner.Params, lang i18n.Lang, user *domain.User, sharedDishes []string) (planner.Plan, error) {
+	if len(sharedDishes) > 7*len(planner.SlotOrder) || !validCards(sharedDishes) {
+		return planner.Plan{}, domain.ErrBadInput
+	}
 	params, ownerID := p.weekParams(ctx, params, lang, user)
-	plan := p.recipes.CatalogFor(ctx, ownerID).Build(params)
+	plan := p.recipes.CatalogFor(ctx, ownerID).BuildFromShared(params, sharedDishes)
 	return p.saveWeek(ctx, plan, ownerID)
 }
 

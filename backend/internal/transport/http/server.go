@@ -121,6 +121,7 @@ func New(d Deps) http.Handler {
 	mux.HandleFunc("GET /api/meta", cors(s.meta))
 	mux.HandleFunc("POST /api/plans", cors(s.limited(s.lim.build, s.createPlan)))
 	mux.HandleFunc("GET /api/plans/{id}", cors(s.getPlan))
+	mux.HandleFunc("GET /api/plans/{id}/regions", s.limited(s.lim.build, s.planRegionQuotes))
 	mux.HandleFunc("POST /api/plans/{id}/swap", s.limited(s.lim.build, s.swap))
 	mux.HandleFunc("POST /api/plans/{id}/side", s.limited(s.lim.build, s.swapSide))
 	mux.HandleFunc("POST /api/plans/{id}/chat", s.limited(s.lim.build, s.planChat))

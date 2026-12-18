@@ -43,7 +43,7 @@ async function selectPhotos(plan: Plan, lang: Language, signal: AbortSignal): Pr
   for (const day of plan.days) {
     if (day.skipped) continue;
     for (const { recipeId, slot, own } of day.dishes) {
-      if (own || !/^[\w-]+$/.test(recipeId) || seen.has(recipeId)) continue;
+      if (own || typeof recipeId !== "string" || recipeId.startsWith("u_") || !/^[\w-]{1,160}$/.test(recipeId) || seen.has(recipeId)) continue;
       seen.add(recipeId);
       pool.push({ recipeId, slot });
     }

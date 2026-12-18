@@ -1,8 +1,12 @@
 import { useMemo, useState } from "react";
 import { ChevronDown, ShoppingBag } from "lucide-react";
-import type { Purchase } from "../lib/types";
+import type { PlanSummary, Purchase } from "../lib/types";
 import { dateShort, monthLabel } from "../lib/format";
+import { purchaseHistory, type Estimate } from "../lib/monthlyRecap";
+import { purchaseLabel } from "../lib/purchaseLabel";
 import { useT } from "../i18n";
+import { recapText } from "../i18n/monthlyRecap";
+import { BudgetChart } from "./BudgetChart";
 
 // История покупок как стопка маленьких чеков: день — один чек с датой, числом позиций и суммой,
 // свёрнутый показывает первые три строки и «ещё N», разворачивается на месте. Дни сгруппированы
@@ -10,44 +14,39 @@ import { useT } from "../i18n";
 
 const PREVIEW = 3;
 
-export function PurchaseReceipts({ purchases, money }: { purchases: Purchase[]; money: (v: number) => string }) {
+export function PurchaseReceipts({ purchases, plans }: { purchases: Purchase[]; plans: PlanSummary[] }) {
   const { t, tn, lang } = useT();
+  const text = recapText(lang);
   const [open, setOpen] = useState<Record<string, boolean>>({});
   const [monthsShown, setMonthsShown] = useState(2);
 
-  const months = useMemo(() => {
-    const byDay = new Map<string, Purchase[]>();
-    for (const p of purchases) {
-      const d = p.boughtAt.slice(0, 10);
-      byDay.set(d, [...(byDay.get(d) ?? []), p]);
-    }
-    const byMonth = new Map<string, [string, Purchase[]][]>();
-    for (const [day, items] of byDay) {
-      const m = day.slice(0, 7);
-      byMonth.set(m, [...(byMonth.get(m) ?? []), [day, items]]);
-    }
-    return [...byMonth.entries()];
-  }, [purchases]);
+  const history = useMemo(() => purchaseHistory(plans, purchases, new Date()), [plans, purchases]);
+  const { months } = history;
+  const totals = (values: Estimate[], withCode: boolean) => values.map(price =>
+    <span key={price.country.currency}>{purchaseLabel(price, lang, withCode)}</span>);
 
-  return (
+  return (<>
+    <p className="quiz__hint purch__hint">{text.estimate} {history.limited && text.limited}</p>
+    <BudgetChart history={history} plans={plans} />
     <div className="preceipts">
-      {months.slice(0, monthsShown).map(([month, days]) => {
-        const total = days.reduce((s, [, items]) => s + items.reduce((a, x) => a + x.cost, 0), 0);
-        const count = days.reduce((s, [, items]) => s + items.length, 0);
+      {months.slice(0, monthsShown).map(({ month, days, estimates, missingPrices }) => {
+        const count = days.reduce((s, day) => s + day.items.length, 0);
+        const multi = estimates.length > 1;
         return (
           <section className="preceipts__month" key={month} aria-label={monthLabel(month, lang)}>
             <header className="preceipts__mhead">
               <h3>{monthLabel(month, lang)}</h3>
-              <span className="num">
-                {days.length} {tn("trips", days.length)} · {count} {tn("items", count)} · {money(total)}
+              <span className="num preceipts__amounts">
+                <span>{count} {tn("items", count)}</span>
+                {totals(estimates, multi)}
               </span>
             </header>
+            {missingPrices && <small className="preceipts__missing">{text.missing}</small>}
             <div className="preceipts__grid">
-              {days.map(([day, items]) => {
+              {days.map(({ date: day, items, estimates: sums }) => {
                 const isOpen = !!open[day];
                 const shown = isOpen ? items : items.slice(0, PREVIEW);
                 const rest = items.length - PREVIEW;
-                const sum = items.reduce((s, x) => s + x.cost, 0);
                 return (
                   <article className={"preceipt" + (isOpen ? " is-open" : "")} key={day}>
                     <header className="preceipt__head">
@@ -58,12 +57,13 @@ export function PurchaseReceipts({ purchases, money }: { purchases: Purchase[]; 
                       <span className="preceipt__count num">{items.length} {tn("items", items.length)}</span>
                     </header>
                     <ul className="preceipt__lines">
-                      {shown.map((p) => (
+                      {shown.map(({ item: p, price, shared }) => (
                         <li key={p.id}>
                           <span className="preceipt__name">{p.name}</span>
                           <span className="preceipt__dots" aria-hidden />
                           <span className="preceipt__qty num">{p.qty}</span>
-                          <span className="preceipt__cost num">{p.cost > 0 ? money(p.cost) : "—"}</span>
+                          <span className="preceipt__cost num">{price ? purchaseLabel(price, lang, multi || shared) : "—"}</span>
+                          {shared && <small className="preceipt__shared">{text.shared}</small>}
                         </li>
                       ))}
                     </ul>
@@ -72,10 +72,10 @@ export function PurchaseReceipts({ purchases, money }: { purchases: Purchase[]; 
                         <ChevronDown size={14} aria-hidden /> {isOpen ? t("purch.less") : t("purch.more", { n: rest })}
                       </button>
                     )}
-                    <footer className="preceipt__total">
+                    {sums.length > 0 && <footer className="preceipt__total">
                       <span>{t("purch.total")}</span>
-                      <b className="num">{money(sum)}</b>
-                    </footer>
+                      <b className="num">{totals(sums, multi)}</b>
+                    </footer>}
                   </article>
                 );
               })}
@@ -89,5 +89,5 @@ export function PurchaseReceipts({ purchases, money }: { purchases: Purchase[]; 
         </button>
       )}
     </div>
-  );
+  </>);
 }

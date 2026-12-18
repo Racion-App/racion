@@ -1,9 +1,69 @@
 package planner
 
 import (
+	"reflect"
 	"slices"
 	"testing"
 )
+
+func TestSharedWeekPrefersPublicDishesWithinRecipientRules(t *testing.T) {
+	c := testCatalog(t)
+	for i, r := range c.Recipes {
+		r.Image = "/images/recipes/" + r.ID + ".webp"
+		c.Recipes[i], c.RecipeByID[r.ID] = r, r
+	}
+	p := baseParams()
+	p.Kids = nil
+	p.Slots = []string{"breakfast", "lunch", "dinner"}
+	base := c.Build(p)
+	seen := map[string]bool{}
+	for _, day := range base.Days {
+		for _, d := range day.Dishes {
+			seen[d.RecipeID] = true
+		}
+	}
+	var ids []string
+	for _, card := range c.TasteDeck(p, nil) {
+		if !seen[card.ID] {
+			ids = append(ids, card.ID)
+		}
+		if len(ids) == 21 {
+			break
+		}
+	}
+	if len(ids) < 3 {
+		t.Fatal("need public recipes outside the original week")
+	}
+	// One unavailable recipe must not invalidate the other choices.
+	p.ExcludeRecipes = ids[:1]
+	p.Exclude = []string{c.RecipeByID[ids[1]].Ingredients[0].IngredientID}
+	got := c.BuildFromShared(p, append(ids, "removed"))
+	if len(got.Days) != 7 || got.Params.shared != nil || len(got.Params.Favorites) != 0 || got.Params.BudgetValue != p.BudgetValue {
+		t.Fatal("unexpected recipient settings")
+	}
+	reused := 0
+	for _, day := range got.Days {
+		for _, d := range day.Dishes {
+			if d.RecipeID == ids[0] || d.RecipeID == ids[1] || d.Picked {
+				t.Fatal("ignored recipient exclusions or locked dish", d.RecipeID)
+			}
+			if slices.Contains(ids, d.RecipeID) {
+				reused++
+			}
+		}
+	}
+	if reused == 0 {
+		t.Fatal("no dishes reused")
+	}
+	for _, id := range ids {
+		r := c.RecipeByID[id]
+		r.Hidden = true
+		c.RecipeByID[id] = r
+	}
+	if !reflect.DeepEqual(c.BuildFromShared(p, ids).Days, c.Build(p).Days) {
+		t.Fatal("unavailable dishes should have no effect")
+	}
+}
 
 func TestTasteDeckAndWeek(t *testing.T) {
 	c := testCatalog(t)

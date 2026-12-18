@@ -6,8 +6,8 @@ import { grownKids, markKid } from "../lib/kids";
 import { SiteFooter } from "../components/SiteFooter";
 import { Showcase } from "../components/Showcase";
 import { OwnRecipeForm } from "../components/OwnRecipeForm";
-import { BudgetChart } from "../components/BudgetChart";
 import { PurchaseReceipts } from "../components/PurchaseReceipts";
+import { MonthlyRecap } from "../components/MonthlyRecap";
 import { CollectionsPanel } from "../components/CollectionsPanel";
 import { TranslationLine } from "../components/TranslationStatus";
 import { PhotoField } from "../components/PhotoField";
@@ -50,6 +50,7 @@ export function Account() {
   const tab: Tab = TABS.includes(sp.get("tab") as Tab) ? (sp.get("tab") as Tab) : "home";
   const [plans, setPlans] = useState<PlanSummary[] | null>(null);
   const [purchases, setPurchases] = useState<Purchase[] | null>(null);
+  const [recapOwner, setRecapOwner] = useState<string | null>(null);
   const [dislikes, setDislikes] = useState<{ id: string; title: string; slot: string }[] | null>(null);
   const [own, setOwn] = useState<OwnRecipe[] | null>(null);
   const [editing, setEditing] = useState<OwnRecipe | "new" | null>(null);
@@ -69,7 +70,6 @@ export function Account() {
   const [familySaving, setFamilySaving] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const { t, tn, lang } = useT();
-  const approxRub = (v: number) => approx(v, undefined, lang);
   // Страна для цены своих рецептов: из последнего квиза, иначе по языку интерфейса.
   const countryCode = (user?.defaults as { country?: string } | undefined)?.country || langCountry(lang);
   const country = meta?.countries.find((c) => c.code === countryCode);
@@ -87,12 +87,20 @@ export function Account() {
     } else {
       api.family().then(setFamily).catch(() => setFamily(null));
     }
-    api.myPlans().then(setPlans).catch(() => setPlans([]));
-    api.purchases(90).then(setPurchases).catch(() => setPurchases([]));
+    // Сводка ждёт обе выборки одного аккаунта. Ошибка загрузки не равна нулю покупок.
+    let active = true;
+    setRecapOwner(user.id);
+    setPlans(null);
+    setPurchases(null);
+    api.myPlans().then(rows => { if (active) setPlans(rows); })
+      .catch(() => { if (active) { setPlans([]); setRecapOwner(null); } });
+    api.purchases(90).then(rows => { if (active) setPurchases(rows); })
+      .catch(() => { if (active) { setPurchases([]); setRecapOwner(null); } });
     api.dislikes().then(setDislikes).catch(() => setDislikes([]));
     api.meta(countryCode).then(setMeta).catch(() => setMeta(null));
     api.ownRecipes(countryCode).then(setOwn).catch(() => setOwn([]));
     track("account_view");
+    return () => { active = false; };
   }, [user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
@@ -284,6 +292,7 @@ export function Account() {
                 ) : <CalendarDays size={70} />}
               </div>
             </section>}
+          {recapOwner === user.id && plans && purchases && <MonthlyRecap plans={plans} purchases={purchases} />}
           <h2 className="sc-m-title">{t("sc.member.meals")}</h2>
           <div className="sc-m-columns">
             <nav className="sc-m-list" aria-label={t("account.tabs")}>
@@ -623,11 +632,12 @@ export function Account() {
 
         {tab === "purchases" && (
           <section aria-label={t("account.purchases")} className="account__section">
-            <BudgetChart country={country} />
             <p className="quiz__hint purch__hint">{t("account.purchases.hint")}</p>
-            {purchases === null && <div className="skeleton" style={{ height: 120 }} />}
-            {purchases?.length === 0 && <EmptyState icon={<ShoppingBag size={20} />} text={t("account.purchases.empty")} />}
-            {purchases && purchases.length > 0 && <PurchaseReceipts purchases={purchases} money={approxRub} />}
+            {purchases === null || plans === null ? <div className="skeleton" style={{ height: 120 }} /> :
+              recapOwner !== user.id ? <p role="alert">{t("api.server")}</p> : <>
+              <PurchaseReceipts purchases={purchases} plans={plans} />
+              {purchases.length === 0 && <EmptyState icon={<ShoppingBag size={20} />} text={t("account.purchases.empty")} />}
+            </>}
           </section>
         )}
 

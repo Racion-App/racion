@@ -5,6 +5,7 @@ import { intlLocale, useT } from "../i18n";
 import { approx, minutes, money, people, qty, weekRange } from "../lib/format";
 import { readJSON, writeJSON } from "../lib/storage";
 import { type Dish, type Plan } from "../lib/types";
+import { RegionComparison } from "./RegionComparison";
 import { Sheet } from "./Sheet";
 import { ShoppingItem } from "./ShoppingItem";
 import { WeekMenu } from "./WeekMenu";
@@ -14,6 +15,7 @@ type Props = {
   plan: Plan;
   store: boolean;
   shared: boolean;
+  menuAction?: ReactNode;
   onStore: (shop: boolean) => void;
   purchase: { hasBudget: boolean; used: number; leftover: number };
   onShare: () => void;
@@ -128,9 +130,12 @@ export function WeekWorkspace(props: Props) {
             <Users size={17} aria-hidden />{people(plan.params.adults, plan.params.kids?.length ?? 0, lang)}<ChevronDown size={14} aria-hidden />
           </button>
         </div>
-        <div className="wk-modes" role="group" aria-label={t("plan.view")}>
-          <button type="button" aria-pressed={!week} onClick={() => setWeek(false)}><CalendarDays size={17} aria-hidden />{t("admin.daily")}</button>
-          <button type="button" aria-pressed={week} onClick={() => setWeek(true)}><LayoutGrid size={17} aria-hidden />{t("week.all")}</button>
+        <div className="wk-views">
+          <div className="wk-modes" role="group" aria-label={t("plan.view")}>
+            <button type="button" aria-pressed={!week} onClick={() => setWeek(false)}><CalendarDays size={17} aria-hidden />{t("admin.daily")}</button>
+            <button type="button" aria-pressed={week} onClick={() => setWeek(true)}><LayoutGrid size={17} aria-hidden />{t("week.all")}</button>
+          </div>
+          {props.menuAction}
         </div>
       </div>
       {(!!plan.warnings.length || !!plan.notes.length) && <button className="wk-alert" type="button" onClick={onDetails}>
@@ -249,6 +254,7 @@ export function WeekWorkspace(props: Props) {
               {purchase.leftover > 0 && <div className="wk-stat">{t("totals.leftover")}<b>{price(purchase.leftover)}</b></div>}
               {totals.babyCost > 0 && <div className="wk-stat">{t("totals.baby")}<b>{price(totals.babyCost)}</b></div>}
               {extraCost > 0 && <div className="wk-stat">{t("week.home")}<b>{price(extraCost)}</b></div>}
+              <RegionComparison plan={plan} />
               <div className="wk-stat"><span className="wk-label">{t("prep.stove")}</span><b>{minutes(totals.cookMin)}</b></div>
               <button type="button" className="wk-action" onClick={() => show("people")}><Users size={18} />{t("week.portions")}<ChevronRight size={16} /></button>
               {!!pantry.length && <button type="button" className="wk-action" onClick={() => show("supplies")}><PackageCheck size={18} />{t("week.home")}<ChevronRight size={16} /></button>}

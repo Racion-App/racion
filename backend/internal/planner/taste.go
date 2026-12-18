@@ -140,6 +140,23 @@ func (c *Catalog) TasteDeck(p Params, previous []string) []TasteCard {
 	return c.TasteCards(ids, i18n.Lang(p.Lang))
 }
 
+// BuildFromShared учитывает только общедоступные блюда. Все ограничения,
+// порции, вкусы и бюджет берём из анкеты получателя. Пропавшие блюда пропускаем.
+func (c *Catalog) BuildFromShared(p Params, ids []string) Plan {
+	if len(ids) == 0 {
+		return c.Build(p)
+	}
+	p.shared = make(map[string]bool, len(ids))
+	for _, id := range ids {
+		if r, ok := c.RecipeByID[id]; ok && tasteRecipe(r) && !slices.Contains(p.Meh, id) {
+			p.shared[id] = true
+		}
+	}
+	plan := c.Build(p)
+	plan.Params.shared = nil
+	return plan
+}
+
 // BuildTaste не меняет предпочтения в аккаунте. Выбор действует при сборке этой недели.
 func (c *Catalog) BuildTaste(p Params, likes, passes []string) (Plan, bool) {
 	p = c.Normalize(p)
