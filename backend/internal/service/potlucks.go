@@ -18,7 +18,10 @@ type PotluckRepo interface {
 	Save(context.Context, *domain.Potluck) error
 	Mine(context.Context, string) ([]domain.PotluckSummary, error)
 }
-type Potlucks struct{ repo PotluckRepo }
+type Potlucks struct {
+	repo    PotluckRepo
+	catalog *planner.CatalogRef
+}
 
 type PotluckView struct {
 	ID       string                    `json:"id"`
@@ -40,10 +43,12 @@ type PotluckDishView struct {
 }
 
 type PotluckChange struct {
-	Version int64  `json:"version"`
-	Action  string `json:"action"`
-	Index   *int   `json:"index"`
-	Name    string `json:"name"`
+	Version int64                   `json:"version"`
+	Action  string                  `json:"action"`
+	Index   *int                    `json:"index"`
+	Name    string                  `json:"name"`
+	Recipes []planner.PotluckRecipe `json:"recipes"`
+	Lang    i18n.Lang               `json:"-"`
 }
 
 func (p *Plans) PotluckMenu(ctx context.Context, id string, lang i18n.Lang) (planner.PotluckMenu, error) {
@@ -111,7 +116,7 @@ func (p *Potlucks) Board(ctx context.Context, id, actor string, change *PotluckC
 		return PotluckView{}, err
 	}
 	if change != nil {
-		if err = applyPotluckChange(&b, actor, *change); err != nil {
+		if err = p.applyChange(&b, actor, *change); err != nil {
 			return PotluckView{}, err
 		}
 		if err = p.repo.Save(ctx, &b); err != nil {
@@ -129,12 +134,21 @@ func cleanLabel(s string, limit int) string {
 	return s
 }
 
-func applyPotluckChange(b *domain.Potluck, actor string, c PotluckChange) error {
+func (p *Potlucks) applyChange(b *domain.Potluck, actor string, c PotluckChange) error {
 	if actor == "" {
 		return domain.ErrForbidden
 	}
 	if b.Version != c.Version {
 		return domain.ErrConflict
+	}
+	if c.Action == "addRecipes" {
+		if actor != b.Host {
+			return domain.ErrForbidden
+		}
+		if len(c.Recipes) == 0 || !p.catalog.Load().AddPotluckRecipes(&b.Menu, c.Recipes, c.Lang) {
+			return domain.ErrBadInput
+		}
+		return nil
 	}
 	if c.Action == "add" {
 		if actor != b.Host {

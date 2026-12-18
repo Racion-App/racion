@@ -47,15 +47,18 @@ export type PotluckBoard = { id: string; version: number; title: string; guests:
 export type PotluckSummary = Pick<PotluckBoard, "id" | "title" | "guests" | "host"> & {
   taken: number; total: number; mine: number; createdAt: string; image?: string;
 };
-export type PotluckChange = { action: "add" | "release" | "claim" | "remove"; index?: number; name?: string };
+export type PotluckRecipe = { recipeId: string; servings: number };
+export type PotluckChange = { action: "add" | "release" | "claim" | "remove"; index?: number; name?: string }
+  | { action: "addRecipes"; recipes: PotluckRecipe[] };
+export type DishResult = { ID: string; Title: string; Image: string; Kcal: number; TimeLabel: string; KcalLabel: string };
 
 export type TasteCard = { id: string; title: string; image: string; slot: string; timeMin: number; kcal: number; ingredients: string[] };
 export type TasteRoom = { id: string; cards: TasteCard[]; host: boolean; voted: boolean; otherVoted: boolean; matches?: string[] };
 
 export const api = {
-  searchDishes: (query: string, country: string, signal: AbortSignal) =>
-    request<{ items: { ID: string; Title: string; Image: string; Kcal: number }[] }>(
-      "/api/recipes?" + new URLSearchParams({ q: query, country, limit: "15" }), { signal }),
+  searchDishes: (query: string, country: string, signal: AbortSignal, offset = 0) =>
+    request<{ items: DishResult[]; total: number }>(
+      "/api/recipes?" + new URLSearchParams({ q: query, country, limit: "15", offset: String(offset) }), { signal }),
   tasteDeck: (params: Params, previous: string[]) => request<TasteCard[]>("/api/taste/deck", { method: "POST", body: JSON.stringify({ params, previous }) }),
   tasteInvite: (deck: string[]) => request<{ id: string }>("/api/taste/pairs", { method: "POST", body: JSON.stringify({ deck }) }),
   tasteRoom: (id: string) => request<TasteRoom>(`/api/taste/pairs/${encodeURIComponent(id)}`),
@@ -65,8 +68,8 @@ export const api = {
   myPotlucks: () => request<PotluckSummary[]>("/api/potlucks/mine", { cache: "no-store" }),
   previewPotluck: (source: string, signal?: AbortSignal) =>
     request<PotluckBoard>(`/api/potlucks/preview?${source}`, { signal }),
-  createPotluck: (source: string, title?: string) =>
-    request<PotluckBoard>(`/api/potlucks?${source}`, { method: "POST", body: JSON.stringify({ title }) }),
+  createPotluck: (source: string, title: string, recipes: PotluckRecipe[], onlyRecipes: boolean) =>
+    request<PotluckBoard>(`/api/potlucks?${source}`, { method: "POST", body: JSON.stringify({ title, recipes, onlyRecipes }) }),
   potluck: (id: string) => request<PotluckBoard>(`/api/potlucks/${encodeURIComponent(id)}`),
   changePotluck: (id: string, version: number, change: PotluckChange) =>
     request<PotluckBoard>(`/api/potlucks/${encodeURIComponent(id)}`, { method: "PUT", body: JSON.stringify({ ...change, version }) }),

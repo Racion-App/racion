@@ -6,7 +6,7 @@ const vite = await createServer({
   configFile: false, server: { middlewareMode: true, hmr: false, watch: null },
   optimizeDeps: { noDiscovery: true },
 });
-const [{ guestPresets, potluckSettings, potluckSource, validGuests }, { potluckText }] =
+const [{ extraDishes, guestPresets, potluckSettings, potluckSource, recipePayload, validGuests }, { potluckText }] =
   await Promise.all(["/src/lib/potluck.ts", "/src/i18n/potluck.ts"].map(path => vite.ssrLoadModule(path)))
     .finally(() => vite.close());
 
@@ -42,6 +42,23 @@ test("Нельзя отправить пустое или недопустимо
 
 test("Готовый план сохраняет свой состав и порции", () => {
   assert.equal(source("plan=abc&guests=24&variant=cheap"), "plan=abc");
+});
+
+test("При смене числа гостей пересчитываются только порции без ручной настройки", () => {
+  const picks = [{ recipeId: "soup", title: "Борщ" }, { recipeId: "pie", servings: 3, image: "pie.webp" }];
+  for (const n of [24, 12, 1]) {
+    const preview = extraDishes(picks, [], n);
+    assert.deepEqual(recipePayload(preview, n), [{ recipeId: "soup", servings: n }, { recipeId: "pie", servings: 3 }]);
+    assert.deepEqual(recipePayload(picks, n), recipePayload(preview, n));
+  }
+});
+
+test("При смене шаблона один рецепт не появляется дважды, исходный выбор остаётся", () => {
+  const picks = [{ recipeId: "pie" }, { recipeId: "salad" }, { recipeId: "pie" }];
+  const base = [{ recipeId: "salad" }, { title: "Лёд" }];
+  assert.deepEqual(extraDishes(picks, base, 5), [{ recipeId: "pie", servings: 5 }]);
+  assert.equal(extraDishes(picks, [], 5).length, 2);
+  assert.equal(picks.length, 3);
 });
 
 test("Все языки содержат подписи для списка встреч и настройки гостей", () => {

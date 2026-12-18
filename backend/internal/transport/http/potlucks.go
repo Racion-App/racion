@@ -43,9 +43,15 @@ func participant(w http.ResponseWriter, r *http.Request, issue bool, key, path s
 	return hex.EncodeToString(sum[:])
 }
 
-func (s *Server) potluckMenu(r *http.Request) (planner.PotluckMenu, error) {
+// До 60 пар идентификатор–порции плюс название стола.
+const potluckBodyLimit = 16 << 10
+
+func (s *Server) potluckMenu(r *http.Request, onlyRecipes bool) (planner.PotluckMenu, error) {
 	q := r.URL.Query()
 	lang := i18n.FromRequest(r)
+	if onlyRecipes && q.Has("plan") {
+		return planner.PotluckMenu{}, domain.ErrBadInput
+	}
 	if id := q.Get("plan"); id != "" {
 		return s.svc.Plans.PotluckMenu(r.Context(), id, lang)
 	}
@@ -69,6 +75,13 @@ func (s *Server) potluckMenu(r *http.Request) (planner.PotluckMenu, error) {
 			}
 			guests = n
 		}
+		// Для своего стола берём из шаблона только число гостей. В том числе
+		// не добавляем в покупки напитки и продукты праздничного меню.
+		if onlyRecipes {
+			return planner.PotluckMenu{
+				Guests: guests, Lang: lang, Title: i18n.T(lang, "potluck.title"),
+			}, nil
+		}
 		plan, ok := s.feastPlanForGuests(v, pageLocale{L: lang, P: prefix(lang), Country: country}, guests)
 		if !ok {
 			break
@@ -83,27 +96,35 @@ func (s *Server) potluckMenu(r *http.Request) (planner.PotluckMenu, error) {
 
 func (s *Server) startPotluck(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "private, no-store")
-	menu, err := s.potluckMenu(r)
-	if err != nil {
-		s.fail(w, r, err)
-		return
-	}
-	var actor string
 	var input struct {
-		Title string `json:"title"`
+		Title       string                  `json:"title"`
+		Recipes     []planner.PotluckRecipe `json:"recipes"`
+		OnlyRecipes bool                    `json:"onlyRecipes"`
 	}
-	status := 200
 	if r.Method == http.MethodPost {
 		if !strings.HasPrefix(r.Header.Get("Content-Type"), "application/json") {
 			writeErr(w, 415, "json required")
 			return
 		}
 		// Старые страницы создают стол без тела запроса.
-		if r.ContentLength != 0 && !decode(w, r, 2048, &input) {
+		if r.ContentLength != 0 && !decode(w, r, potluckBodyLimit, &input) {
 			return
 		}
+	}
+	menu, err := s.potluckMenu(r, input.OnlyRecipes)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	if (input.OnlyRecipes || len(input.Recipes) > 0) && !s.svc.Catalog.Base().AddPotluckRecipes(&menu, input.Recipes, i18n.FromRequest(r)) {
+		s.fail(w, r, domain.ErrBadInput)
+		return
+	}
+	var actor string
+	status := http.StatusOK
+	if r.Method == http.MethodPost {
 		actor = potluckActor(w, r, true)
-		status = 201
+		status = http.StatusCreated
 	}
 	board, err := s.svc.Potlucks.StartNamed(r.Context(), menu, actor, input.Title)
 	if err != nil {
@@ -117,8 +138,8 @@ func (s *Server) potluck(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "private, no-store")
 	var change *service.PotluckChange
 	if r.Method == http.MethodPut {
-		change = &service.PotluckChange{}
-		if !decode(w, r, 2048, change) {
+		change = &service.PotluckChange{Lang: i18n.FromRequest(r)}
+		if !decode(w, r, potluckBodyLimit, change) {
 			return
 		}
 	}
