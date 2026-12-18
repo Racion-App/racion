@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { ArrowLeft, ArrowRight, Check, ChevronDown, Copy, Link2, Plus, Share2, ShoppingBasket, Trash2, Users, Utensils, X } from "lucide-react";
 import { SiteFooter } from "../components/SiteFooter";
-import { TopBar } from "../components/TopBar";
+import { Showcase } from "../components/Showcase";
 import { useConfirm } from "../components/Confirm";
 import { useLang, useT } from "../i18n";
 import { api, ApiError, type PotluckBoard, type PotluckChange, type PotluckItem } from "../lib/api";
@@ -19,11 +19,10 @@ export function Potluck() {
   const { ready, lang } = useLang();
   const plan = query.get("plan");
   const source = new URLSearchParams(plan ? { plan } : { variant: query.get("variant") || "6", country: query.get("country") || "" }).toString();
-  return <div className="shell potluck">
-    <TopBar />
+  return <Showcase className="potluck">
     {ready && <Board key={id + source + lang} id={id} source={source} plan={plan} />}
     <SiteFooter />
-  </div>;
+  </Showcase>;
 }
 
 function Board({ id, source, plan }: { id: string; source: string; plan: string | null }) {

@@ -1,19 +1,21 @@
 {{template "head" .}}
-<nav class="crumbs" aria-label="Путь к разделу"><a href="/kitchen">Энциклопедия</a><span>›</span>{{if .Product}}<a href="/products">Продукты</a><span>›</span><span>{{.Tile.Name}}</span>{{else}}<span>Продукты</span>{{end}}</nav>
+<nav class="crumbs{{if not .Product}} sc-lib-crumb{{end}}" aria-label="Путь к разделу"><a href="/kitchen">Энциклопедия</a><span>›</span>{{if .Product}}<a href="/products">Продукты</a><span>›</span><span>{{.Tile.Name}}</span>{{else}}<span>Продукты</span>{{end}}</nav>
 <div class="foods" data-products>
 {{if not .Product}}
- <header class="foods-hero">
-  <div><p class="foods-caption">Кулинарная энциклопедия</p>
-   <h1>Справочник продуктов</h1>
+ <header class="sc-lib-head">
+  <div><h1>Справочник продуктов</h1>
    <p>Посчитайте калории и стоимость своей порции. Узнайте, что приготовить и чем заменить ингредиент.</p>
-   <div class="foods-search" hidden><label><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="20" height="20" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><input class="ym-disable-keys" type="search" placeholder="Например, творог" aria-label="Найти продукт"></label></div>
   </div>
-  <div class="foods-spread" aria-hidden="true"><img src="/images/ingredients/broccoli.webp" alt=""><img src="/images/ingredients/eggplant.webp" alt=""><img src="/images/ingredients/tomato.webp" alt=""><img src="/images/ingredients/garlic.webp" alt=""></div>
+  <a href="/kitchen">Энциклопедия <span aria-hidden="true">→</span></a>
  </header>
- <nav class="foods-filter" aria-label="Фильтр продуктов" hidden>
-  <button type="button" aria-pressed="true" data-section="">Все {{.Total}}</button>
+ <label class="foods-search sc-lib-search" hidden>
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="20" height="20" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+  <input class="ym-disable-keys" type="search" placeholder="{{t .L "own.ingredients.search"}}" aria-label="Найти продукт">
+ </label>
+ <nav class="foods-filter sc-lib-filters" aria-label="Фильтр продуктов" hidden>
+  <button type="button" aria-pressed="true" data-section="">{{t .L "catalog.all"}} · {{.Total}}</button>
   <button type="button" aria-pressed="false" data-section="articles">С советами · {{.Detailed}}</button>
-  <details><summary>Категории</summary><div>{{range .Groups}}<button type="button" data-section="{{.ID}}" aria-pressed="false">{{.Name}} <span>{{len .Tiles}}</span></button>{{end}}</div></details>
+  {{range .Groups}}<button type="button" data-section="{{.ID}}" aria-pressed="false">{{.Name}}</button>{{end}}
  </nav>
  <div class="foods-count" role="status" hidden></div>
  <button type="button" class="btn btn-soft" data-reset-food hidden>Показать все продукты</button>
@@ -21,7 +23,7 @@
   <div class="foods-group-top"><h2 tabindex="-1">{{.Name}}</h2><button type="button" data-expand-food hidden>Все {{len .Tiles}} →</button></div>
   <div class="foods-grid">{{range .Tiles}}
    <a class="foods-tile" href="{{.Href}}" data-food="{{.Name}}" {{if .Detailed}}data-full{{end}}>
-    {{if .Image}}<img loading="lazy" decoding="async" src="{{.Image}}" width="84" height="84" alt="">{{end}}
+    <span class="sc-food-img">{{if .Image}}<img loading="lazy" decoding="async" src="{{.Image}}" width="84" height="84" alt="">{{else}}<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M2 9h20l-3 11H5L2 9Zm3 0 5-6m9 6-5-6M10 13v3m4-3v3"/></svg>{{end}}</span>
     <span><b>{{.Name}}</b><small>{{.Kcal}} ккал · {{.Basis}}</small></span>
    </a>
   {{end}}</div>
@@ -81,5 +83,5 @@
  <div class="kitchen-links"><a href="/products">Все продукты →</a><a href="/kitchen">Кулинарная энциклопедия →</a></div>
 {{end}}
 </div>
-<script src="/products.js?v=157" defer></script>
+<script src="/products.js?v=showcase17" defer></script>
 {{template "foot" .}}

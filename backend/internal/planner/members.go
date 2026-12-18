@@ -20,6 +20,8 @@ type Member struct {
 	// Mom — беременность или кормление грудью: pregnant1 | pregnant2 | pregnant3 | nursing. Прибавка к ккал
 	// по МР 2.3.1.0253-21 (табл. 19) и блюда, которых при беременности избегают
 	Mom string `json:"mom,omitempty"`
+	// Готовый личный ориентир на весь день уже учитывает аппетит и состояние.
+	KcalTarget float64 `json:"kcalTarget,omitempty"`
 }
 
 // MomStates — беременность по триместрам и кормление грудью.
@@ -69,11 +71,18 @@ const refKcal = 2100 // ориентир для тех, у кого цели н�
 
 // kcalOf — дневной ориентир едока; для цели «без цели» — refKcal.
 func (m Member) kcalOf() float64 {
+	if m.KcalTarget > 0 {
+		return m.KcalTarget
+	}
 	k := GoalKcal[m.Goal]
 	if k == 0 {
 		k = refKcal
 	}
-	return k*appetiteMult[m.Appetite] + momKcal[m.Mom]
+	mult := appetiteMult[m.Appetite]
+	if mult == 0 {
+		mult = 1
+	}
+	return k*mult + momKcal[m.Mom]
 }
 
 func (m Member) eats(slot string) bool {
@@ -81,6 +90,9 @@ func (m Member) eats(slot string) bool {
 }
 
 func (m Member) normalized(slots []string) Member {
+	if !(m.KcalTarget >= 1000 && m.KcalTarget <= 6000) {
+		m.KcalTarget = 0
+	}
 	if !slices.Contains(Goals, m.Goal) {
 		m.Goal = "none"
 	}
@@ -131,6 +143,10 @@ func normalizeMembers(p Params) Params {
 	}
 	for i := range p.Members {
 		p.Members[i] = p.Members[i].normalized(p.Slots)
+		if p.Members[i].KcalTarget > 0 {
+			// Старое общее значение меняло бы и личные доли, и ориентиры остальных.
+			p.KcalTarget = 0
+		}
 	}
 	p.Adults = len(p.Members)
 	// цель меню: все худеют — «похудение»; кто-то худеет или следит — «правильное»; все набирают — «набор»
@@ -165,12 +181,6 @@ func NormalizeFamily(p Params) Params {
 	}
 	for i := range p.Kids {
 		k := &p.Kids[i]
-		if k.AgeMonths < 0 {
-			k.AgeMonths = 0
-		}
-		if k.AgeMonths > 17*12 {
-			k.AgeMonths = 17 * 12
-		}
 		if len([]rune(k.Name)) > 40 {
 			k.Name = string([]rune(k.Name)[:40])
 		}
@@ -191,35 +201,42 @@ func NormalizeFamily(p Params) Params {
 	return p
 }
 
-// memberFactors — коэффициенты порций и ориентир для одной средней порции.
-// Если цель есть хотя бы у одного взрослого, доли и цель блюда должны опираться
-// на одно и то же среднее. Иначе едок без цели меняет доли, но не размер блюда.
-func memberFactors(p Params) (factors []float64, meanKcal float64) {
+// adultEnergy — среднее для расчёта долей и цель блюда. Едоки без цели
+// участвуют в среднем со своим аппетитом, но не получают личную норму.
+func adultEnergy(p Params) (mean, target float64) {
 	if len(p.Members) == 0 {
-		return nil, 0
+		return 0, 0
 	}
 	var sum float64
 	withGoal := false
 	for _, m := range p.Members {
 		sum += m.kcalOf()
-		if GoalKcal[m.Goal] > 0 {
+		if m.KcalTarget > 0 || GoalKcal[m.Goal] > 0 {
 			withGoal = true
 		}
 	}
-	mean := sum / float64(len(p.Members))
+	mean = sum / float64(len(p.Members))
+	if p.KcalTarget > 0 {
+		target = p.KcalTarget
+	} else if withGoal {
+		target = math.Round(mean)
+	}
+	return mean, target
+}
+
+func memberFactors(p Params) (factors []float64, meanKcal float64) {
+	mean, meanKcal := adultEnergy(p)
+	if mean <= 0 {
+		return nil, 0
+	}
 	factors = make([]float64, len(p.Members))
 	for i, m := range p.Members {
 		factors[i] = math.Round(m.kcalOf()/mean*100) / 100
 	}
-	if p.KcalTarget > 0 {
-		meanKcal = p.KcalTarget
-	} else if withGoal {
-		meanKcal = math.Round(mean)
-	}
 	return factors, meanKcal
 }
 
-// slotPortions — порции по приёмам: едоки, которые едят этот приём дома, плюс дети по возрастным долям.
+// slotPortions — порции по приёмам для взрослых и детей за общим столом.
 func slotPortions(p Params) map[string]float64 {
 	factors, _ := memberFactors(p)
 	out := map[string]float64{}
@@ -231,7 +248,7 @@ func slotPortions(p Params) map[string]float64 {
 			}
 		}
 		for _, k := range p.Kids {
-			v += k.SlotPortionFactor(s)
+			v += p.childSlotFactor(k, s)
 		}
 		out[s] = math.Round(v*100) / 100
 	}
@@ -249,7 +266,7 @@ func memberViews(p Params, l i18n.Lang) []MemberView {
 		kcal := 0.0
 		if p.KcalTarget > 0 {
 			kcal = math.Round(p.KcalTarget * factors[i])
-		} else if GoalKcal[m.Goal] > 0 {
+		} else if m.KcalTarget > 0 || GoalKcal[m.Goal] > 0 {
 			kcal = math.Round(m.kcalOf())
 		}
 		out = append(out, MemberView{Name: m.Name, Goal: m.Goal, GoalLabel: GoalLabel(l, m.Goal), Kcal: kcal, Factor: factors[i], Slots: slots})
@@ -262,7 +279,7 @@ func dayPortions(p Params, perSlot map[string]float64, day int, slot string) flo
 	v := perSlot[slot]
 	for _, k := range p.Kids {
 		if k.AwayOn(day, slot) {
-			v -= k.SlotPortionFactor(slot)
+			v -= p.childSlotFactor(k, slot)
 		}
 	}
 	return math.Round(math.Max(v, 0)*100) / 100

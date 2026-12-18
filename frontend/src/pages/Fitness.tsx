@@ -1,19 +1,20 @@
 import { Select } from "../components/Select";
 import { useEffect, useState, type FormEvent } from "react";
-import { ArrowRight, CalendarDays, ChartNoAxesColumn, PersonStanding, Check, ChevronLeft, ChevronRight, Clock3, Dumbbell, Footprints, Link2, LockKeyhole, Pencil, Plus, RefreshCw, ShoppingBasket, Search as SearchIcon, Timer, Trophy, Utensils } from "lucide-react";
+import { ArrowRight, Check, ChevronLeft, ChevronRight, Clock3, Dumbbell, Footprints, Link2, LockKeyhole, Pencil, Plus, RefreshCw, ShoppingBasket, Search as SearchIcon, Timer, Utensils } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
 import { Training } from "./Training";
 import { ResultView, workoutName } from "./WorkoutPlayer";
 import { clock, seconds, cover, programs, duration, type Result } from "../lib/workouts";
 import { Sheet } from "../components/Sheet";
 import { SiteFooter } from "../components/SiteFooter";
-import { TopBar } from "../components/TopBar";
+import { Showcase } from "../components/Showcase";
 import { langCountry, useT } from "../i18n";
 import { api } from "../lib/api";
 import { track } from "../lib/analytics";
 import { activities, dayKey, fields, foodFrom, loadDay, nextDish, rounds, shiftDay, totals, weekOf, type Day, type Entry, type Food } from "../lib/fitness";
 import { readTable, TABLE_MAX, writeTable } from "../lib/table";
 import type { Recipe } from "../lib/types";
+import { readJSON } from "../lib/storage";
 import { useAuth } from "../lib/auth";
 import "../styles/fitness.scss";
 import "../styles/studio.scss";
@@ -234,6 +235,7 @@ function Diary({ account }: { account: string }) {
   const { t, lang } = useT();
   const [params, setParams] = useSearchParams();
   const training = params.has("workout");
+  const overview = !training && !params.has("diary") && !params.has("game");
   const tab = params.get("workout") || "1";
   const view = ["courses", "moves", "progress"].includes(tab) ? tab : "1";
   const tool = training ? (view === "1" ? "workouts" : view) : (params.get("game") === "1" ? "game" : "fitness");
@@ -246,8 +248,11 @@ function Diary({ account }: { account: string }) {
   const section = (sport: boolean | string) => {
     const next = new URLSearchParams(params);
     next.delete("game");
-    if (sport) next.set("workout", sport === true ? "1" : sport);
-    else next.delete("workout");
+    next.delete("diary");
+    next.delete("workout");
+    if (sport === "overview") change(new Date());
+    else if (sport) next.set("workout", sport === true ? "1" : sport);
+    else next.set("diary", "1");
     setParams(next, { replace: true });
     show(null);
     window.scrollTo(0, 0);
@@ -261,6 +266,15 @@ function Diary({ account }: { account: string }) {
   const [unsaved, warn] = useState(false);
   const [cache, refresh] = useState<Record<string, Day>>({});
   const prefixKey = "racion.fitness.v1." + account + ".";
+  const { user } = useAuth();
+  const defaults = user?.defaults;
+  const personal = defaults?.adults === 1 ? defaults.members?.[0]?.kcalTarget || defaults.kcalTarget || 0 : 0;
+  const goalKey = prefixKey + "kcal";
+  const [goal, setGoal] = useState(() => {
+    const n = readJSON(goalKey, personal);
+    return Number.isInteger(n) && n > 0 ? n : 0;
+  });
+  const [editingGoal, editGoal] = useState(false);
   const keyOf = (d: Date) => prefixKey + dayKey(d);
   const get = (d: Date) => cache[keyOf(d)] ?? loadDay(keyOf(d), d);
   const key = keyOf(date);
@@ -340,20 +354,63 @@ function Diary({ account }: { account: string }) {
   }
   const log = (food: Food) => show({ page: "food", food });
   const calendar = (d: Date) => d.toLocaleDateString(lang, { day: "numeric", month: "long", year: d.getFullYear() === new Date().getFullYear() ? undefined : "numeric" });
+  const difference = goal - Math.round(sum.kcal);
+  const nutrition = <section className="sc-m-nutrition fit-card">
+    <div className="fit-row">
+      <h2>{t("sc.member.nutrition")}</h2>
+      <button className="work-text" onClick={() => section(false)}>{t("work.diary")} <ArrowRight size={17}/></button>
+    </div>
+    <div className="sc-m-balance" aria-live="polite">
+      <div className="sc-m-ring">
+        <svg viewBox="0 0 100 100" aria-hidden>
+          <circle cx="50" cy="50" r="44"/>
+          {goal > 0 && sum.kcal > 0 && <circle cx="50" cy="50" r="44" pathLength={100} strokeDasharray={Math.min(100, sum.kcal / goal * 100) + " 100"} />}
+        </svg>
+        <strong>{round(sum.kcal)}</strong>
+        <small>{goal ? t("sc.member.of", { n: round(goal) }) : t("kcal")}</small>
+      </div>
+      <div>
+        {goal > 0 && <strong>{t(difference < 0 ? "sc.member.over" : "sc.member.left")} · {round(Math.abs(difference))} {t("kcal")}</strong>}
+        <div className="sc-m-macros">{fields.slice(1).map(k => <div key={k}>
+          <small>{t("fit." + k)}</small><b>{portionText(Math.round(sum[k] * 10) / 10, lang)} {t("fit.g")}</b>
+        </div>)}</div>
+        <button className="work-text" onClick={() => editGoal(true)}><Pencil size={14}/>{t(goal ? "sc.member.edit" : "sc.member.set")}</button>
+      </div>
+    </div>
+    <button className="fit-btn" onClick={() => show({ page: "food" })}><Plus size={19}/>{t("fit.addFood")}</button>
+  </section>;
   return <main className="fitness ym-hide-content">
-    <header>
-      <h1>{training ? t(view === "1" ? "work.title" : "studio." + view) : t("fit.title")}</h1>
-      {!training && <button className="fit-game-link" onClick={() => show({ page: "game" })}><Trophy size={18}/>{t("fit.game")}<ArrowRight size={16}/></button>}
+    <header className="sc-m-head">
+      <div>
+        <h1>{t("fit.name")}</h1>
+        <p>{date.toLocaleDateString(lang, { weekday: "long", day: "numeric", month: "long" })}</p>
+      </div>
     </header>
     <nav className="fit-nav" aria-label={t("fit.name")}>
-      <button aria-pressed={!training} onClick={() => section(false)}><Utensils size={17}/>{t("work.diary")}</button>
-      <button aria-pressed={training && view === "1"} onClick={() => section(true)}><Dumbbell size={19}/>{t("work.title")}</button>
-      <button aria-pressed={training && view === "courses"} onClick={() => section("courses")}><CalendarDays size={18}/>{t("studio.courses")}</button>
-      <button aria-pressed={training && view === "moves"} onClick={() => section("moves")}><PersonStanding size={19}/>{t("studio.moves")}</button>
-      <button aria-pressed={training && view === "progress"} onClick={() => section("progress")}><ChartNoAxesColumn size={18}/>{t("studio.progress")}</button>
+      <button aria-pressed={overview} onClick={() => section("overview")}>{t("sc.member.overview")}</button>
+      <button aria-pressed={!training && !overview} onClick={() => section(false)}>{t("work.diary")}</button>
+      <button aria-pressed={training && view === "1"} onClick={() => section(true)}>{t("work.title")}</button>
+      {["courses", "moves", "progress"].map(v =>
+        <button key={v} aria-pressed={training && view === v} onClick={() => section(v)}>{t("studio." + v)}</button>)}
+      <button onClick={() => show({ page: "game" })}>{t("fit.game")}</button>
     </nav>
+    <Sheet open={editingGoal} onClose={() => editGoal(false)} title={t("quiz.kcal")} closeLabel={t("fit.close")}>
+      <form className="fit-dialog" onSubmit={e => {
+        e.preventDefault();
+        const value = Number(new FormData(e.currentTarget).get("kcal"));
+        setGoal(value);
+        try { localStorage.setItem(goalKey, JSON.stringify(value)); } catch { warn(true); }
+        editGoal(false);
+      }}>
+        <label>{t("quiz.kcal")}<input className="form-control ym-disable-keys" type="number" name="kcal" inputMode="numeric"
+          min="1" max="99999" defaultValue={goal || ""}/></label>
+        <small>{t("fit.local")}</small>
+        <button className="fit-btn" type="submit">{t("save")}</button>
+      </form>
+    </Sheet>
     {unsaved && <p role="alert">{t("fit.failed")}</p>}
-    {training ? <Training key={prefixKey + view} storage={prefixKey} view={view} goto={section}
+    {training || overview ? <Training key={prefixKey + (overview ? "overview" : view)} storage={prefixKey}
+      view={overview ? "overview" : view} goto={section} nutrition={nutrition}
       scheduleAt={(d, plan) => persist({ ...get(d), plan }, keyOf(d))} date={date} get={get} change={change} schedule={plan => persist({ ...day, plan })}
       complete={complete} diary={() => section(false)} /> : <div className="fit-layout">
       <div className="fit-left">
@@ -433,9 +490,8 @@ export function Fitness() {
   const { lang } = useT();
   const { user, loading } = useAuth();
   const account = user?.id ?? "guest";
-  return <div className="shell fit-shell">
-    <TopBar/>
+  return <Showcase className="fit-shell">
     {!loading && <Diary account={account} key={lang + account}/>}
     <SiteFooter/>
-  </div>;
+  </Showcase>;
 }

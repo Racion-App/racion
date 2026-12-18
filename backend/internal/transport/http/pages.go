@@ -31,6 +31,7 @@ var metrikaID string
 
 var pageTpl = template.Must(template.New("").Funcs(template.FuncMap{
 	"ogLocale":       ogLocale,
+	"showcaseNav":    showcaseNav,
 	"discoveryLinks": func() []recipeMenuLink { return discoveryLinks },
 	"metrika":        func() string { return metrikaID },
 	"lower":          strings.ToLower,
@@ -526,8 +527,8 @@ func (s *Server) recipesPage(w http.ResponseWriter, r *http.Request) {
 	var titleParts []string
 	// быстрые вкладки по приёму пищи над сеткой: «Все» снимает slot, остальное — обычные фильтры
 	type slotTab struct {
-		Label, Href string
-		On          bool
+		ID, Label, Href string
+		On              bool
 	}
 	slotTabs := []slotTab{{Label: i18n.T(pl.L, "catalog.all"), Href: link(toggle("slot", "", false), 1), On: len(active["slot"]) == 0}}
 	for _, g := range service.CatalogFilters {
@@ -535,7 +536,7 @@ func (s *Server) recipesPage(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		for _, o := range g.Options {
-			slotTabs = append(slotTabs, slotTab{Label: filterLabel(pl, g.Param, o), Href: link(toggle(g.Param, o, g.Multi), 1), On: active.Has(g.Param, o)})
+			slotTabs = append(slotTabs, slotTab{ID: o, Label: filterLabel(pl, g.Param, o), Href: link(toggle(g.Param, o, g.Multi), 1), On: active.Has(g.Param, o)})
 		}
 	}
 	sectionTitle := i18n.T(pl.L, "catalog.section.all")
@@ -684,6 +685,7 @@ func (s *Server) recipesPage(w http.ResponseWriter, r *http.Request) {
 		},
 		"L": pl.L, "P": pl.P, "Country": pl.Country,
 		"NavRecipes": true, "SlotTabs": slotTabs, "SectionTitle": sectionTitle,
+		"Viewer":  currentUser(r),
 		"Filters": views, "ActiveCount": activeCount, "Q": q, "ResetHref": link(service.ActiveFilters{}, 1),
 		"Items": all[lo:hi], "Total": total, "Page": page, "Pages": pages,
 		"Prev": "", "Next": "",
@@ -726,6 +728,8 @@ func (s *Server) recipesPage(w http.ResponseWriter, r *http.Request) {
 	data["CountryLabel"] = i18n.T(pl.L, "country."+pl.Country.Code)
 	// редакционные подборки — на первой странице каталога
 	if page == 1 && q == "" && activeCount == 0 {
+		data["Features"], data["Quick"] = showcaseRecipes(all)
+		data["QuickHref"] = link(toggle("time", "20", false), 1)
 		type colCard struct {
 			Name, Slug, Description, Cover, Href string
 			Count                                int

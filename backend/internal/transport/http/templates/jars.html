@@ -1,10 +1,13 @@
 {{template "head" .}}
 <nav class="crumbs" aria-label="breadcrumbs"><a href="{{if .P}}{{.P}}{{else}}/{{end}}">{{t .L "page.brand"}}</a><span>›</span><a href="{{.P}}/recipes">{{t .L "page.recipes"}}</a><span>›</span><span>{{.H1}}</span></nav>
 
+<div class="sc-topic sc-topic--jars">
 <header class="agehead">
   <h1 class="agehead__title">{{.H1}}</h1>
   <nav class="agescale" aria-label="{{t .L "jars.switch"}}">{{range .Switch}}<a href="{{.Href}}"{{if .Current}} aria-current="page"{{end}}>{{.Label}}</a>{{end}}</nav>
 </header>
+
+<nav class="jarnav" aria-label="{{t .L "jars.nav"}}">{{range .Sections}}<a class="chip chip--sm" href="#{{.ID}}">{{.Title}} <span class="num">{{len .Cards}}</span></a>{{end}}</nav>
 
 <div class="agetop">
   {{if .Season}}
@@ -56,8 +59,6 @@
   <div class="rgrid">{{range .Now}}{{template "card" .}}{{end}}</div>
 </section>
 {{end}}
-
-<nav class="jarnav" aria-label="{{t .L "jars.nav"}}">{{range .Sections}}<a class="chip chip--sm" href="#{{.ID}}">{{.Title}} <span class="num">{{len .Cards}}</span></a>{{end}}</nav>
 
 {{range .Sections}}
 <section class="agesec colgroup jarsec" id="{{.ID}}" aria-labelledby="h-{{.ID}}">
@@ -115,4 +116,5 @@
   {{range .FAQ}}<details class="faq"><summary>{{.Q}}</summary><p>{{.A}}</p></details>{{end}}
 </section>
 {{end}}
+</div>
 {{template "foot" .}}

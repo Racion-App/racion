@@ -1,5 +1,5 @@
 import { Select } from "../components/Select";
-import { useCallback, useState } from "react";
+import { useCallback, useState, type ReactNode } from "react";
 import { ArrowDown, ArrowUp, Check, ChevronLeft, ChevronRight, CirclePlay, Clock3, CalendarDays, Heart, Goal, ListPlus, LockKeyhole, Pencil, Play, Plus, Trash2, X } from "lucide-react";
 import { Sheet } from "../components/Sheet";
 import { useConfirm } from "../components/Confirm";
@@ -15,6 +15,7 @@ import "../styles/training.scss";
 import "../styles/sessions.scss";
 
 type Props = {
+  nutrition?: ReactNode;
   view: string; goto: (view: string) => void; scheduleAt: (d: Date, plan?: Routine) => void;
   storage: string; date: Date; get: (date: Date) => Day; change: (date: Date) => void;
   schedule: (p?: Routine) => void; complete: (result: Result) => void; diary: () => void;
@@ -161,7 +162,7 @@ function Overview({ routine, edit, start, plan, planned, date, close, back }: {
   </div>;
 }
 
-export function Training({ view, goto, scheduleAt, storage, date, get, change, schedule, complete, diary }: Props) {
+export function Training({ nutrition, view, goto, scheduleAt, storage, date, get, change, schedule, complete, diary }: Props) {
   const { t, lang } = useT();
   const confirm = useConfirm();
   const [detail, open] = useState<Routine>();
@@ -191,7 +192,8 @@ export function Training({ view, goto, scheduleAt, storage, date, get, change, s
   const [saved, mark] = useState(false);
   const [showPlan, show] = useState(false);
   const selected = get(date);
-  const routine = selected.plan ?? programs[0];
+  const overview = view === "overview";
+  const routine = selected.plan ?? (overview && programs.find(r => r.id === "wake") || programs[0]);
   const weekday = date.toLocaleDateString(lang, { day: "numeric", month: "long" });
   const persist = useCallback((key: string, value: unknown) => {
     try {
@@ -233,6 +235,11 @@ export function Training({ view, goto, scheduleAt, storage, date, get, change, s
     open(undefined);
     top();
   }
+  function toggleFavorite(id: string) {
+    const next = favorites.includes(id) ? favorites.filter(x => x !== id) : [...favorites, id];
+    star(next);
+    persist("favorites", next);
+  }
   const problem = failed && <p role="alert">{t("fit.failed")}</p>;
   if (active) return <>{problem}<Player initial={active.run} autoplay={active.autoplay} saveDraft={saveDraft}
     finish={complete} leave={() => { activate(undefined); top(); }}/></>;
@@ -259,7 +266,42 @@ export function Training({ view, goto, scheduleAt, storage, date, get, change, s
       <div><small>{t("work.pending")} · {clock(seconds(draft))}</small><strong>{workoutName(draft.routine,t)}</strong></div>
       <button className="fit-btn" onClick={() => { activate({ run: draft, autoplay: false }); top(); }}>{t("work.resume")}</button>
     </div>}
-    {view !== "1" && <div hidden={!!detail}>
+    {overview && !detail && <>
+      <div className="sc-m-today">
+        <section className="sc-m-work">
+          <div>
+            <small>{t(wasDone ? "work.done" : "studio.today")}</small>
+            <h2>{workoutName(routine, t)}</h2>
+            <p><Length r={routine}/> · <Equipment r={routine}/></p>
+            <div className="sc-m-buttons">
+              <button className="sc-m-primary" onClick={() => start(routine)}><Play size={16}/> {t("sc.member.start")}</button>
+              <button className="work-text" onClick={() => showRoutine(routine)}>{t("sc.member.details")}</button>
+            </div>
+          </div>
+          <img src={"/fit/" + cover(routine) + ".jpg"} alt="" />
+        </section>
+        {nutrition}
+      </div>
+      <div className="sc-m-title">
+        <h2>{t("sc.member.home")}</h2>
+        <button className="work-text" onClick={() => goto("1")}>{t("catalog.all")} <ChevronRight size={17}/></button>
+      </div>
+      <div className="sc-m-classes">
+        {programs.filter(r => ["floor", "arms", "stride", "basic", "chair"].includes(r.id) && r.id !== routine.id).slice(-4).map(r =>
+          <article key={r.id}>
+            <button className="sc-m-open" onClick={() => showRoutine(r)}>
+              <img src={"/fit/" + cover(r) + ".jpg"} alt="" loading="lazy" />
+              <strong>{workoutName(r, t)}</strong>
+              <small><Length r={r}/> · <Equipment r={r}/></small>
+            </button>
+            <button className="sc-m-fav" aria-pressed={favorites.includes(r.id)}
+              aria-label={t(favorites.includes(r.id) ? "studio.unlike" : "studio.like") + " · " + workoutName(r,t)}
+              onClick={() => toggleFavorite(r.id)}><Heart size={20}/></button>
+          </article>)}
+      </div>
+      <small className="fit-local"><LockKeyhole size={15}/>{t("fit.local")}</small>
+    </>}
+    {!overview && view !== "1" && <div hidden={!!detail}>
       <FitnessStudio view={view} get={get} date={date} scheduleAt={scheduleAt} open={(r,d) => { if (d) change(d); showRoutine(r); }}
         visit={(d,v) => { change(d); goto(v); }}/>
     </div>}
@@ -267,7 +309,7 @@ export function Training({ view, goto, scheduleAt, storage, date, get, change, s
     <div className="work-main">
       <div className="work-left">
         {detail ? <Overview routine={detail} edit={() => edit(detail)} start={() => start(detail)}
-          back={t(view === "1" ? "work.library" : "studio." + view)}
+          back={t(overview ? "sc.member.overview" : view === "1" ? "work.library" : "studio." + view)}
           plan={async () => {
             if (selected.plan && selected.plan.id !== detail.id && !await confirm({
               title: t("series.replace"), text: weekday + " · " + workoutName(selected.plan, t) + " → " + workoutName(detail, t),
@@ -313,10 +355,7 @@ export function Training({ view, goto, scheduleAt, storage, date, get, change, s
               </button>
               <button className="fit-icon plain studio-star" aria-pressed={favorites.includes(r.id)}
                 aria-label={t(favorites.includes(r.id) ? "studio.unlike" : "studio.like") + " · " + workoutName(r,t)}
-                onClick={() => {
-                  const next = favorites.includes(r.id) ? favorites.filter(id => id !== r.id) : [...favorites,r.id];
-                  star(next); persist("favorites",next);
-                }}><Heart size={20}/></button>
+                onClick={() => toggleFavorite(r.id)}><Heart size={20}/></button>
               {r.name && <button className="fit-icon plain" aria-label={t("work.delete")} onClick={async () => {
                 if (await confirm({ title: t("work.deleteTitle"), text: r.name, ok: t("work.delete"), danger: true })) library(custom.filter(c => c.id !== r.id));
               }}><Trash2 size={17}/></button>}

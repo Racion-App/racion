@@ -1,5 +1,5 @@
 {{template "head" .}}
-<nav class="crumbs" aria-label="breadcrumbs"><a href="{{.P}}/recipes">{{t .L "page.foot.recipes"}}</a><span>›</span><span>{{t .L "coll.public.title"}}</span></nav>
+<nav class="crumbs" aria-label="{{t .L "crumbs"}}"><a href="{{.P}}/recipes">{{t .L "page.foot.recipes"}}</a><span>›</span><span>{{t .L "coll.public.title"}}</span></nav>
 <h1 class="pages__title">{{t .L "coll.public.title"}}</h1>
 <p class="pages__lead">{{t .L "coll.public.lead"}}</p>
 {{template "discovery" .}}
@@ -14,7 +14,7 @@
 </details>
 {{end}}
 {{if .Sections}}
-<nav class="jarnav" aria-label="Koleksiyon başlıkları">{{range .Sections}}<a href="#group-{{.Key}}" class="chip chip--sm">{{.Title}}</a>{{end}}</nav>
+<nav class="jarnav" aria-label="{{t .L "coll.public.title"}}">{{range .Sections}}<a href="#group-{{.Key}}" class="chip chip--sm">{{.Title}}</a>{{end}}</nav>
 {{range .Sections}}
 <section class="rpage__section" aria-labelledby="group-{{.Key}}">
   <h2 id="group-{{.Key}}">{{.Title}}</h2>

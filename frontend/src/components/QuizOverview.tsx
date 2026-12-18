@@ -22,6 +22,7 @@ export function QuizModeSwitch({ pro, change, busy }: { pro: boolean; change: (v
 }
 
 type Props = {
+  secondaryHeading?: boolean;
   p: Params;
   meta: Meta | null;
   country?: Country;
@@ -32,14 +33,18 @@ type Props = {
   open: (step: number) => void;
 };
 
-export function QuizOverview({ p, meta, country, stores, week, busy, open, missingMeal }: Props) {
+export function QuizOverview({ p, meta, country, stores, week, busy, open, missingMeal, secondaryHeading }: Props) {
+  const Heading = secondaryHeading ? "h2" : "h1";
   const { t, tn, lang } = useT();
   const copy = quizText(lang);
   const dinner = dinnerText(lang);
   const store = stores.find(x => x.code === p.store);
   const adults = p.members.length, kids = p.kids.length;
   const family = [adults && `${adults} ${tn("people.adults", adults)}`, kids && `${kids} ${tn("people.kids", kids)}`].filter(Boolean).join(" · ");
-  const goals = new Set(p.members.map(m => meta?.goals.find(g => g.id === m.goal)?.label).filter(Boolean));
+  const goals = new Set(p.members.map(m => {
+    const goal = meta?.goals.find(g => g.id === m.goal)?.label;
+    return goal && m.kcalTarget ? goal + " · " + m.kcalTarget + " " + t("kcal") : goal;
+  }).filter(Boolean));
   const allergies = p.allergens.map(id => meta?.allergens.find(a => a.id === id)?.label ?? id);
   const labels = productLabels(lang);
   const foods = [p.excludeTags.length + p.exclude.length, p.wants.length, p.have.length]
@@ -61,7 +66,7 @@ export function QuizOverview({ p, meta, country, stores, week, busy, open, missi
     <section className="quiz-overview">
       <div className="quiz-overview__heading">
         <div>
-          <h1 className="quiz__title">{copy.week}</h1>
+          <Heading className="quiz__title">{copy.week}</Heading>
           <button type="button" disabled={busy} onClick={() => open(7)}><CalendarDays size={16} aria-hidden />{week}<ChevronRight size={15} aria-hidden /></button>
         </div>
         <img src="/quiz-bag.svg" width="104" height="93" alt="" />

@@ -60,9 +60,25 @@ func roundUp(v, step float64) float64 {
 
 // Seed делает план воспроизводимым: одинаковые ответы → одинаковая неделя.
 func Seed(p Params) int64 {
+	return profileSeed(p, true)
+}
+
+func profileSeed(p Params, energy bool) int64 {
+	// Сохраняем исходную последовательность полей: новый ноль в %v структуры
+	// поменял бы выбор рецептов у каждой семьи со старой анкетой.
+	members := make([]string, len(p.Members))
+	for i, m := range p.Members {
+		members[i] = fmt.Sprintf("{%v %v %v %v %v}", m.Name, m.Goal, m.Appetite, m.Slots, m.Mom)
+	}
+	kids := make([]string, len(p.Kids))
+	for i, k := range p.Kids {
+		kids[i] = fmt.Sprintf("{%v %v %v %v %v %v %v %v %v %v %v %v %v %v %v %v %v %v}",
+			k.Name, k.AgeMonths, k.Feeding, k.SharesMeals, k.Formula, k.FormulaBrand, k.FormulaMl, k.FormulaFeeds, k.Breast,
+			k.Meals, k.Introduced, k.Avoid, k.ID, k.Diary, k.Sex, k.Allergens, k.AgeAt, k.Away)
+	}
 	h := fnv.New64a()
 	fmt.Fprintf(h, "%s|%s|%d|%v|%s|%.0f|%s|%.0f|%s|%s|%s|%s|%s|%s|%s",
-		p.Store, p.Region, p.Adults, p.Kids, p.Goal, p.KcalTarget, p.BudgetMode, p.BudgetValue,
+		p.Store, p.Region, p.Adults, kids, p.Goal, p.KcalTarget, p.BudgetMode, p.BudgetValue,
 		strings.Join(sorted(p.Allergens), ","),
 		strings.Join(sorted(p.Exclude), ","),
 		strings.Join(sorted(p.ExcludeTags), ","),
@@ -70,10 +86,22 @@ func Seed(p Params) int64 {
 		strings.Join(sorted(p.Slots), ","),
 		p.StartDate,
 		strings.Join(sorted(p.ExcludeRecipes), ","))
-	fmt.Fprintf(h, "|%v|%s|%s|%s", p.Members, strings.Join(sorted(p.Wants), ","), strings.Join(sorted(p.Favorites), ","), strings.Join(sorted(p.Have), ","))
+	fmt.Fprintf(h, "|%v|%s|%s|%s", members, strings.Join(sorted(p.Wants), ","), strings.Join(sorted(p.Favorites), ","), strings.Join(sorted(p.Have), ","))
 	fmt.Fprintf(h, "|%s|%s|%s|%v", strings.Join(sorted(p.Liked), ","), strings.Join(sorted(p.Meh), ","), strings.Join(sorted(p.CollectionIDs), ","), p.Compact)
 	if p.BuyPantry || len(p.DinnerPrefs) != 0 {
 		fmt.Fprintf(h, "|dinners:%v|pantry:%t", p.DinnerPrefs, p.BuyPantry)
+	}
+	if energy {
+		for i, m := range p.Members {
+			if m.KcalTarget > 0 {
+				fmt.Fprintf(h, "|kcal:%d:%v", i, m.KcalTarget)
+			}
+		}
+		for i, k := range p.Kids {
+			if p.eerFactor(k) > 0 {
+				fmt.Fprintf(h, "|eer:%d:%d", i, k.EER)
+			}
+		}
 	}
 	return int64(h.Sum64() & math.MaxInt64)
 }
@@ -117,19 +145,13 @@ func (c *Catalog) Normalize(p Params) Params {
 	}
 	for i := range p.Kids {
 		k := &p.Kids[i]
-		if k.AgeMonths < 0 {
-			k.AgeMonths = 0
-		}
-		if k.AgeMonths > 17*12 {
-			k.AgeMonths = 17 * 12
-		}
 		*k = k.normalized()
 		k.Diary = nil // история дневника живёт в семье и черновике, плану она не нужна
 	}
 	if !slices.Contains(Goals, p.Goal) {
 		p.Goal = "none"
 	}
-	if p.KcalTarget < 0 || p.KcalTarget > 6000 {
+	if !(p.KcalTarget >= 0 && p.KcalTarget <= 6000) {
 		p.KcalTarget = 0
 	}
 	if p.KcalTarget > 0 && p.KcalTarget < 1000 {
@@ -224,11 +246,15 @@ func nextMonday(t time.Time) time.Time {
 	return t.AddDate(0, 0, delta)
 }
 
-// Portions — сколько взрослых порций готовим: взрослые + дети по возрастным долям.
+// Portions — сколько взрослых порций готовим с учётом детей за общим столом.
 func Portions(p Params) float64 {
 	v := float64(p.Adults)
 	for _, k := range p.Kids {
-		v += k.PortionFactor()
+		if factor := p.eerFactor(k); factor > 0 {
+			v += k.portionFactor(factor)
+		} else {
+			v += k.PortionFactor()
+		}
 	}
 	return math.Round(v*100) / 100
 }
@@ -824,6 +850,7 @@ func (c *Catalog) Localize(plan Plan, l i18n.Lang) Plan {
 	plan.Goal.Label = GoalLabel(l, plan.Goal.Level)
 	plan.Store.Note = StoreKindLabel(l, plan.Store.Kind)
 	// Список покупок, предупреждения и источник цен проще пересчитать: числа те же, подписи новые.
+	plan.Shopping = nil // не заменяем подписи и ссылки на блюда в исходном плане
 	c.finish(&plan)
 	if plan.Occasion != nil {
 		plan.Warnings = occasionWarnings(plan, l)
@@ -862,7 +889,7 @@ func (c *Catalog) budget(p Params, portions float64) Budget {
 func goalOf(p Params) Goal {
 	g := Goal{Level: p.Goal, Label: GoalLabel(i18n.Lang(p.Lang), p.Goal), KcalTarget: p.KcalTarget}
 	if g.KcalTarget == 0 {
-		_, g.KcalTarget = memberFactors(p)
+		_, g.KcalTarget = adultEnergy(p)
 	}
 	if g.KcalTarget == 0 {
 		g.KcalTarget = GoalKcal[p.Goal]
@@ -1047,14 +1074,21 @@ func (c *Catalog) buildWeek(p Params, seed int64, swaps int, picks map[string]bo
 		}
 	}
 
+	// Личные ориентиры меняют только общий стол. Оставляем прежний порядок
+	// детских рецептов, прикорма и перекусов с собой.
+	kidSeed := seed
+	if len(p.Kids) > 0 && (slices.ContainsFunc(p.Members, func(m Member) bool { return m.KcalTarget > 0 }) ||
+		slices.ContainsFunc(p.Kids, func(k Child) bool { return k.EER > 0 })) {
+		kidSeed = profileSeed(p, false)
+	}
 	kidsMenus := []KidMenu{}
 	for i, k := range p.Kids {
 		switch k.Feeding {
 		case FeedSeparate:
-			kidsMenus = append(kidsMenus, c.buildKidMenu(i, k, p, pr, rand.New(rand.NewSource(seed+int64(i)*101+int64(swaps)*7919))))
+			kidsMenus = append(kidsMenus, c.buildKidMenu(i, k, p, pr, rand.New(rand.NewSource(kidSeed+int64(i)*101+int64(swaps)*7919))))
 		case FeedMix, FeedJars:
 			if k.AgeMonths >= 12 {
-				km := c.buildKidMenu(i, k, p, pr, rand.New(rand.NewSource(seed+int64(i)*101+int64(swaps)*7919)))
+				km := c.buildKidMenu(i, k, p, pr, rand.New(rand.NewSource(kidSeed+int64(i)*101+int64(swaps)*7919)))
 				kidsMenus = append(kidsMenus, km)
 				break
 			}
@@ -1067,7 +1101,7 @@ func (c *Catalog) buildWeek(p Params, seed int64, swaps int, picks map[string]bo
 	}
 
 	for i, k := range p.Kids {
-		kidsMenus = c.addLunchbox(kidsMenus, i, k, p, pr, rand.New(rand.NewSource(seed+int64(i)*131+int64(swaps)*7919)))
+		kidsMenus = c.addLunchbox(kidsMenus, i, k, p, pr, rand.New(rand.NewSource(kidSeed+int64(i)*131+int64(swaps)*7919)))
 	}
 
 	store.Note = StoreKindLabel(lang, store.Kind)
@@ -1151,11 +1185,55 @@ func (c *Catalog) dish(r Recipe, slot string, pr pricer) Dish {
 // finish пересчитывает итоги дней, список покупок, детские строки и источник цен. Вызывается после Build и Swap.
 func (c *Catalog) finish(plan *Plan) map[string]float64 {
 	p := plan.Params
+	if plan.Occasion == nil {
+		plan.KidFactors = p.kidFactors()
+	}
 	pr := c.pricerFor(p)
 	lang := pr.lang
+	if plan.Occasion == nil {
+		c.syncSkippedBatches(plan, lang)
+	}
 	c.kidNotes(plan, lang)
 	need := map[string]float64{}
-	usedIn := map[string][]string{}
+	// Для старых клиентов остаётся одно название на блюдо. В uses один
+	// рецепт может встретиться в разные дни или в разных приёмах.
+	type references struct {
+		titles      []string
+		uses        []ShopUse
+		lastCooking int
+	}
+	refs := make(map[string]*references, len(plan.Days)*8)
+	cooking := 0
+	record := func(id string, use ShopUse, uniqueTitle bool) {
+		ref := refs[id]
+		if ref == nil {
+			ref = &references{}
+			refs[id] = ref
+		}
+		// В своём рецепте продукт может идти двумя строками, например
+		// молоко в тесто и в начинку. Это по-прежнему одна готовка.
+		if use.RecipeID != "" && ref.lastCooking == cooking {
+			ref.uses[len(ref.uses)-1].Amount += use.Amount
+			return
+		}
+		if !uniqueTitle || !slices.Contains(ref.titles, use.Title) {
+			ref.titles = append(ref.titles, use.Title)
+		}
+		ref.uses = append(ref.uses, use)
+		ref.lastCooking = cooking
+	}
+	addRecipe := func(r Recipe, use ShopUse) {
+		cooking++
+		use.Title, use.RecipeID, use.Image = r.LocalTitle(lang), r.ID, r.Image
+		if use.Kid {
+			use.Title = i18n.T(lang, "kid.tag", use.Title)
+		}
+		for _, ri := range r.Ingredients {
+			use.Amount = ri.Amount * use.Portions
+			need[ri.IngredientID] += use.Amount
+			record(ri.IngredientID, use, true)
+		}
+	}
 	var kcal, prot, fat, carb, usedCost float64
 	cookMin := 0
 	factors, _ := memberFactors(p)
@@ -1211,27 +1289,15 @@ func (c *Catalog) finish(plan *Plan) map[string]float64 {
 				continue
 			}
 			day.CookMin += dish.TimeMin
-			r := c.RecipeByID[dish.RecipeID]
-			mult := 1.0
+			use := ShopUse{Day: &d, Slot: dish.Slot, Portions: plan.portionsForDish(dish), Batch: dish.Batch}
 			if dish.Batch {
-				mult = 2
+				use.Portions *= 2
 			}
-			title := r.LocalTitle(lang)
-			for _, ri := range r.Ingredients {
-				need[ri.IngredientID] += ri.Amount * plan.portionsForDish(dish) * mult
-				if !slices.Contains(usedIn[ri.IngredientID], title) {
-					usedIn[ri.IngredientID] = append(usedIn[ri.IngredientID], title)
-				}
-			}
+			addRecipe(c.RecipeByID[dish.RecipeID], use)
 			if dish.Side != nil {
 				if sr, ok := c.RecipeByID[dish.Side.RecipeID]; ok {
-					st := sr.LocalTitle(lang)
-					for _, ri := range sr.Ingredients {
-						need[ri.IngredientID] += ri.Amount * plan.portionsForDish(dish) * mult
-						if !slices.Contains(usedIn[ri.IngredientID], st) {
-							usedIn[ri.IngredientID] = append(usedIn[ri.IngredientID], st)
-						}
-					}
+					use.Side = true
+					addRecipe(sr, use)
 				}
 			}
 		}
@@ -1239,7 +1305,7 @@ func (c *Catalog) finish(plan *Plan) map[string]float64 {
 			for _, item := range c.NewYearTableExtras(plan) {
 				id := item.IngredientID
 				need[id] += item.Amount
-				usedIn[id] = append(usedIn[id], i18n.T(lang, "feast.extras"))
+				record(id, ShopUse{Title: i18n.T(lang, "feast.extras"), Amount: item.Amount, Day: &d}, false)
 				day.Cost += item.Amount * pr.unitPrice(c.Ingredients[id])
 			}
 		}
@@ -1254,23 +1320,28 @@ func (c *Catalog) finish(plan *Plan) map[string]float64 {
 
 	// Детские меню: продукты идут в общий список, стоимость — отдельной строкой и в «съедите за неделю».
 	var kidsMenuCost float64
+	kidDay := func(index int) *int {
+		if index < 0 || index >= len(plan.Days) {
+			return nil
+		}
+		return &index
+	}
 	for _, km := range plan.KidsMenus {
 		if km.Weaning != nil {
 			tag := i18n.T(lang, "weaning.tag")
-			for id, v := range weaningNeed(km.Weaning) {
+			weekly := weaningNeed(km.Weaning, func(day int, id string, amount float64) {
+				record(id, ShopUse{Title: tag, Amount: amount, Day: kidDay(day), Kid: true}, true)
+			})
+			for id, v := range weekly {
 				need[id] += v
-				if !slices.Contains(usedIn[id], tag) {
-					usedIn[id] = append(usedIn[id], tag)
-				}
 			}
 		}
 		for _, d := range km.Days {
+			day := kidDay(d.Index)
 			for _, dish := range d.Dishes {
 				if dish.Kind == KidBedtime { // кефир перед сном малышу 1–3 лет
 					need["kefir"] += bedtimeKefirMl
-					if tag := i18n.T(lang, "kid.bedtime.tag"); !slices.Contains(usedIn["kefir"], tag) {
-						usedIn["kefir"] = append(usedIn["kefir"], tag)
-					}
+					record("kefir", ShopUse{Title: i18n.T(lang, "kid.bedtime.tag"), Amount: bedtimeKefirMl, Day: day, Slot: dish.Slot, Kid: true}, true)
 					continue
 				}
 				r, ok := c.RecipeByID[dish.RecipeID]
@@ -1282,13 +1353,7 @@ func (c *Catalog) finish(plan *Plan) map[string]float64 {
 				if dish.Factor > 0 {
 					f = dish.Factor
 				}
-				for _, ri := range r.Ingredients {
-					need[ri.IngredientID] += ri.Amount * f
-					tag := i18n.T(lang, "kid.tag", r.LocalTitle(lang))
-					if !slices.Contains(usedIn[ri.IngredientID], tag) {
-						usedIn[ri.IngredientID] = append(usedIn[ri.IngredientID], tag)
-					}
-				}
+				addRecipe(r, ShopUse{Day: day, Slot: dish.Slot, Portions: f, Kid: true})
 			}
 		}
 	}
@@ -1325,7 +1390,8 @@ func (c *Catalog) finish(plan *Plan) map[string]float64 {
 		_, fromStore := pr.storeItem(ing)
 		item := ShopItem{
 			IngredientID: id, Name: ing.LocalName(lang), Category: ing.Category, Unit: ing.Unit,
-			Needed: round1(n), Pack: ing.Pack, Loose: ing.Loose, Pantry: pr.atHome(ing), Rosstat: fromRosstat && !fromStore, Store: fromStore, UsedIn: usedIn[id], Image: ing.Image,
+			Needed: round1(n), Pack: ing.Pack, Loose: ing.Loose, Pantry: pr.atHome(ing), Rosstat: fromRosstat && !fromStore, Store: fromStore,
+			UsedIn: refs[id].titles, Uses: refs[id].uses, Image: ing.Image,
 		}
 		// дома есть одна типовая упаковка: покупаем только остаток
 		if slices.Contains(p.Have, id) {
@@ -1375,7 +1441,13 @@ func (c *Catalog) finish(plan *Plan) map[string]float64 {
 		babyTotal += it.Cost
 	}
 
-	plan.Shopping = plan.Shopping[:0]
+	// После пропуска всей недели список остаётся массивом, в том числе
+	// при повторной загрузке сохранённой недели через Localize.
+	if plan.Shopping == nil {
+		plan.Shopping = []ShopGroup{}
+	} else {
+		plan.Shopping = plan.Shopping[:0]
+	}
 	for _, cat := range CategoryOrder {
 		if g, ok := groups[cat]; ok {
 			sort.Slice(g.Items, func(i, j int) bool { return g.Items[i].Name < g.Items[j].Name })
@@ -1723,12 +1795,15 @@ func (c *Catalog) kidNotes(plan *Plan, l i18n.Lang) {
 			seen := map[string]bool{}
 			r0 := c.RecipeByID[dish.RecipeID]
 			kind := dishPortionKind(r0, dish.Slot, dish.Side != nil)
-			for _, k := range kids {
+			for i, k := range kids {
 				if k.MealSource(dish.Slot) != MealShared || k.AwayOn(d, dish.Slot) {
 					continue
 				}
 				if young < 0 || k.AgeMonths < young {
 					young = k.AgeMonths
+				}
+				if i < len(plan.KidFactors) && plan.KidFactors[i] > 0 {
+					continue // личная доля заменяет общую подсказку по возрасту
 				}
 				if p := KidPortion(kind, dish.Side != nil, k.AgeMonths, l); p != "" {
 					if line := k.AgeLabel(l) + " — " + p; !seen[line] {
@@ -1758,7 +1833,11 @@ func (c *Catalog) kidNotes(plan *Plan, l i18n.Lang) {
 			continue
 		}
 		age := kids[km.Child].AgeMonths
+		km.AgeLabel = kids[km.Child].AgeLabel(l)
 		km.Norm = KidNorm(age, kids[km.Child].Sex, l)
+		if km.Child < len(plan.KidFactors) && plan.KidFactors[km.Child] > 0 {
+			km.Norm = "" // личный ориентир уже указан рядом с долей ребёнка
+		}
 		for d := range km.Days {
 			for j := range km.Days[d].Dishes {
 				x := &km.Days[d].Dishes[j]
@@ -1783,10 +1862,17 @@ func (c *Catalog) kidNotes(plan *Plan, l i18n.Lang) {
 func momNotes(p Params, l i18n.Lang) []string {
 	var out []string
 	for _, key := range []string{"pregnant", "nursing"} {
+		personal := p.KcalTarget > 0 || slices.ContainsFunc(p.Members, func(m Member) bool {
+			return strings.HasPrefix(m.Mom, key) && m.KcalTarget > 0
+		})
 		for _, m := range p.Members {
 			if strings.HasPrefix(m.Mom, key) {
 				note := i18n.T(l, "note.mom."+key)
-				if add := momKcal[m.Mom]; key == "pregnant" && add > 0 {
+				if personal {
+					if key == "nursing" {
+						note = i18n.T(l, "note.mom.nursing.target")
+					}
+				} else if add := momKcal[m.Mom]; key == "pregnant" && add > 0 {
 					note += " " + i18n.T(l, "note.mom.kcal", add)
 				}
 				out = append(out, note)

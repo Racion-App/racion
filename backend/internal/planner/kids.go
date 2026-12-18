@@ -63,7 +63,11 @@ type Child struct {
 	// Away — где ребёнок ест по будням: "" — дома, kindergarten — в саду (завтрак, обед, полдник),
 	// school — обед в школе, schoolBreakfast — завтрак, schoolBoth — оба.
 	Away string `json:"away,omitempty"`
+	// EER — рассчитанный ориентир на весь день. Влияет только на долю общего блюда.
+	EER int `json:"eer,omitempty"`
 }
+
+const adultMonths = 18 * 12
 
 // DiaryEntry — запись дневника прикорма: продукт (id из WeaningFoods), как прошло (ok | reaction) и день.
 type DiaryEntry struct {
@@ -119,7 +123,15 @@ func (c *Child) grow(start time.Time) {
 	if months <= 0 {
 		return
 	}
-	c.AgeMonths = min(c.AgeMonths+months, 17*12)
+	next := c.AgeMonths + months
+	// При смене возрастной группы для EER нужен новый расчёт.
+	for _, boundary := range [...]int{48, 108, 168, adultMonths} {
+		if c.AgeMonths < boundary && next >= boundary {
+			c.EER = 0
+			break
+		}
+	}
+	c.AgeMonths = min(next, adultMonths-1)
 	c.AgeAt = start.Format("2006-01")
 }
 
@@ -139,7 +151,15 @@ func FeedingOptions(ageMonths int) []string {
 	}
 }
 
+func (c Child) validEER() bool {
+	return c.AgeMonths >= 36 && c.AgeMonths < adultMonths && c.EER >= 500 && c.EER <= 6000
+}
+
 func (c Child) normalized() Child {
+	if !c.validEER() {
+		c.EER = 0
+	}
+	c.AgeMonths = max(0, min(c.AgeMonths, adultMonths-1))
 	if c.Feeding == "" {
 		if c.SharesMeals {
 			c.Feeding = FeedShared
@@ -338,11 +358,53 @@ func (c Child) SlotPortionFactor(slot string) float64 {
 	return c.ageFactor()
 }
 
+// eerFactor — доля за общим столом в каждом выбранном приёме, без
+// перераспределения дневного ориентира на одни только домашние блюда.
+// Ноль оставляет обычное правило по возрасту. Ограничения множителя
+// защищают расчёт закупки от крайних сочетаний двух введённых ориентиров.
+func (p Params) eerFactor(k Child) float64 {
+	if !k.validEER() || p.Adults == 0 || !slices.ContainsFunc(p.Slots, func(s string) bool { return k.MealSource(s) == MealShared }) {
+		return 0
+	}
+	mean, target := adultEnergy(p)
+	if target == 0 {
+		target = mean
+	}
+	if target <= 0 {
+		return 0
+	}
+	return max(0.25, min(2, math.Round(float64(k.EER)/target*100)/100))
+}
+
+func (p Params) childSlotFactor(k Child, slot string) float64 {
+	if factor := p.eerFactor(k); factor > 0 && k.MealSource(slot) == MealShared {
+		return factor
+	}
+	return k.SlotPortionFactor(slot)
+}
+
+func (p Params) kidFactors() []float64 {
+	var factors []float64
+	for i, k := range p.Kids {
+		if factor := p.eerFactor(k); factor > 0 {
+			if factors == nil {
+				factors = make([]float64, len(p.Kids))
+			}
+			factors[i] = factor
+		}
+	}
+	return factors
+}
+
 // PortionFactor — доля взрослой порции по возрасту в среднем за день (для тех, кто ест с общего стола).
 func (c Child) PortionFactor() float64 {
+	return c.portionFactor(c.ageFactor())
+}
+
+func (c Child) portionFactor(factor float64) float64 {
 	switch c.Feeding {
 	case FeedShared:
-		return c.ageFactor()
+		return factor
 	case FeedMix:
 		n := 0
 		for _, s := range MealSlots(c.AgeMonths) {
@@ -350,7 +412,7 @@ func (c Child) PortionFactor() float64 {
 				n++
 			}
 		}
-		return math.Round(c.ageFactor()*float64(n)/float64(len(MealSlots(c.AgeMonths)))*100) / 100
+		return math.Round(factor*float64(n)/float64(len(MealSlots(c.AgeMonths)))*100) / 100
 	}
 	return 0
 }
@@ -736,6 +798,7 @@ func (c *Catalog) babyItems(kids []Child, menus []KidMenu, pr pricer) ([]ShopIte
 			Needed: need, Buy: float64(packs) * pack, Packs: packs, Pack: pack,
 			Cost: pr.round(float64(packs) * pack / 1000 * perKg * pr.idx), Rosstat: fromRosstat,
 			UsedIn: []string{i18n.T(l, "baby.perday", who, perDay, i18n.T(l, "unit."+unit))},
+			Uses:   []ShopUse{{Title: who, Amount: need, Kid: true}},
 		}
 	}
 	for i, k := range kids {
@@ -763,6 +826,7 @@ func (c *Catalog) babyItems(kids []Child, menus []KidMenu, pr pricer) ([]ShopIte
 				Needed: math.Round(grams), Buy: float64(packs) * b.PackG, Packs: packs, Pack: b.PackG,
 				Cost: pr.round(float64(packs) * b.PackG / 1000 * perKg * b.Factor * pr.idx), Rosstat: fromRosstat,
 				UsedIn: []string{i18n.T(l, "baby.perday", who, float64(ml), i18n.T(l, "unit.ml"))},
+				Uses:   []ShopUse{{Title: who, Amount: math.Round(grams), Kid: true}},
 			})
 		}
 		switch k.Feeding {
@@ -841,6 +905,7 @@ func mergeBaby(items []ShopItem) []ShopItem {
 		m.Buy = float64(m.Packs) * m.Pack
 		m.Cost = math.Round(per * m.Buy)
 		m.UsedIn = append(m.UsedIn, it.UsedIn...)
+		m.Uses = append(m.Uses, it.Uses...)
 	}
 	return out
 }
@@ -866,7 +931,7 @@ type KidDish struct {
 // без его аллергенов и того, что исключила семья.
 func (c *Catalog) kidFallback(slot string, k Child, p Params, allergens []string) []Recipe {
 	q := p
-	q.Kids = []Child{{AgeMonths: k.AgeMonths, Feeding: FeedShared, Allergens: k.Allergens}}
+	q.Kids = []Child{{AgeMonths: k.AgeMonths, Feeding: FeedShared, Allergens: k.Allergens, Avoid: k.Avoid}}
 	q.Allergens = allergens
 	e := c.effective(q)
 	var out []Recipe

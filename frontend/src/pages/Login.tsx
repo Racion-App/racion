@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { AlertCircle, MessageCircle, Send } from "lucide-react";
 import { SiteFooter } from "../components/SiteFooter";
-import { TopBar } from "../components/TopBar";
+import { Showcase } from "../components/Showcase";
 import { OAuthButtons } from "../components/OAuthButtons";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
@@ -76,9 +76,9 @@ export function Login() {
   };
 
   return (
-    <div className="shell">
-      <TopBar />
-      <main className="auth">
+    <Showcase className="shell--wide sc-member-shell">
+      <main className="auth sc-m-login">
+        <img className="sc-m-login-cover" src="/images/recipes/syrniki.webp" alt="" />
         <div className="auth__card">
         <h1 className="auth__title">{mode === "login" ? t("auth.login") : mode === "register" ? t("auth.register") : mode === "forgot" ? t("auth.forgot.title") : t("auth.reset.title")}</h1>
         <p className="auth__lead">{mode === "login" ? t("auth.login.lead") : mode === "register" ? t("auth.register.lead") : mode === "forgot" ? t("auth.forgot.lead") : t("auth.reset.lead")}</p>
@@ -157,6 +157,6 @@ export function Login() {
         </div>
       </main>
       <SiteFooter />
-    </div>
+    </Showcase>
   );
 }

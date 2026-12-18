@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 import { SearchX } from "lucide-react";
 import { SiteFooter } from "../components/SiteFooter";
-import { TopBar } from "../components/TopBar";
+import { Showcase } from "../components/Showcase";
 import { useT } from "../i18n";
 
 // Неизвестный адрес внутри приложения: та же страница ошибки, что и у серверных страниц.
@@ -9,8 +9,7 @@ export function NotFound() {
   const { t, lang } = useT();
   const prefix = lang === "ru" ? "" : `/${lang}`;
   return (
-    <div className="shell">
-      <TopBar />
+    <Showcase>
       <main className="state errpage">
         <div className="state__box">
           <span className="errpage__icon" aria-hidden>
@@ -30,6 +29,6 @@ export function NotFound() {
         </div>
       </main>
       <SiteFooter />
-    </div>
+    </Showcase>
   );
 }

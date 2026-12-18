@@ -129,7 +129,7 @@
   const search = document.querySelector('[data-article-search]');
   if (search) {
     const input=search.querySelector('input'),filters=document.querySelectorAll('[data-kind]');
-    const topics=document.querySelector('.cook-topics'),active=document.querySelector('.cook-current');
+    const total=document.querySelector('[data-article-count]');
     const empty=document.querySelector('.cook-miss'),found=document.querySelector('.cook-found');
     const norm=s=>s.toLowerCase().replace(/ё/g,'е').trim();
     const groups=Array.from(document.querySelectorAll('[data-article-group]'),el=>({
@@ -138,7 +138,7 @@
         a,title:norm(a.querySelector('b').textContent),text:norm(a.dataset.article+' '+a.textContent)
       }))
     }));
-    const small=matchMedia('(max-width:710px)');
+    const compact=matchMedia('(max-width:920px)');
     let kind='';
     function filter() {
       const words=norm(input.value).match(/[а-яa-z0-9]+/g)||[];
@@ -149,7 +149,7 @@
       for(const group of groups) {
         const match=!kind||group.kind===kind;
         let count=0;
-        const max=group.kind==='grains'?5:(small.matches?2:3);
+        const max=compact.matches?2:3;
         for(const row of group.articles) {
           const hit=match && query.every(q=>row.text.includes(q));
           row.a.hidden=!hit || (preview && count>=max);
@@ -159,9 +159,8 @@
         shown+=count;
         group.el.hidden=!count;
         group.more.hidden=!preview || count<=max;
-        if(group.kind===kind)active.textContent=group.el.querySelector('h2').textContent;
       }
-      active.hidden=!kind;
+      if(total) total.hidden=!preview;
       for(const el of filters)el.setAttribute('aria-pressed',String(el.dataset.kind===kind));
       empty.hidden=shown>0;
       found.hidden=!shown||preview;
@@ -169,8 +168,13 @@
     }
     function choose(id) {
       kind=id;
-      topics.open=false;
       filter();
+      const current=document.querySelector('[data-kind][aria-pressed=true]');
+      if(current) {
+        const bar=current.parentElement;
+        const delta=current.getBoundingClientRect().left-bar.getBoundingClientRect().left;
+        if(delta<0 || delta+current.offsetWidth>bar.clientWidth)bar.scrollLeft+=delta-(bar.clientWidth-current.offsetWidth)/2;
+      }
     }
     function navigate(id) {
       if(kind!==id)window.history.pushState(null,'',location.pathname+location.search+(id?'#'+id:''));
@@ -190,7 +194,6 @@
         if(e.ctrlKey||e.metaKey||e.shiftKey)return;
         e.preventDefault();
         navigate(el.dataset.kind);
-        if(topics.contains(el))topics.querySelector('summary').focus();
       };
     }
     for(const group of groups) {
@@ -200,8 +203,6 @@
         group.el.querySelector('h2').focus({preventScroll:true});
       };
     }
-    document.addEventListener('click',e=>{if(!topics.contains(e.target))topics.open=false;});
-    topics.addEventListener('keydown',e=>{if(e.key==='Escape'){topics.open=false;topics.querySelector('summary').focus();}});
     empty.querySelector('button').onclick=()=>{input.value='';navigate('');input.focus();};
     search.onsubmit=e=>{
       e.preventDefault();
@@ -211,7 +212,7 @@
     };
     window.addEventListener('popstate',fromURL);
     window.addEventListener('pageshow',fromURL);
-    small.addEventListener('change',filter);
+    compact.addEventListener('change',filter);
     input.addEventListener('input',filter);
     search.hidden=false;
     fromURL();
@@ -223,6 +224,7 @@
   const thread = $('[data-thread]'), intro = $('[data-intro]'), form = $('[data-ask]');
   const question = $('textarea'), send = $('button[type=submit]'), reset = $('[data-reset-chat]');
   const progress = $('[data-progress]'), stop = $('[data-stop]'), note = $('[data-context-note]');
+  const suggestions = $('.sc-chat-suggestions');
   const choices = root.querySelectorAll('input[type=checkbox]');
   const selected = $('[data-dish]')?.dataset.dish;
   let history = [], ids = [], pending;
@@ -247,6 +249,7 @@
     send.disabled = busy;
     question.readOnly = busy;
     choices.forEach(el => { el.disabled = busy; });
+    if (suggestions) suggestions.hidden = busy || !thread.childElementCount;
   }
   function startOver() {
     pending?.abort();
@@ -256,6 +259,7 @@
     wait(false);
     question.value = '';
     thread.replaceChildren();
+    if (suggestions) suggestions.hidden = true;
     intro.hidden = false;
     reset.hidden = true;
     note.hidden = true;
@@ -267,7 +271,7 @@
     el.onchange = () => { if (thread.childElementCount) startOver(); };
   });
   stop.onclick = () => pending?.abort();
-  root.querySelectorAll('.kitchen-prompts button').forEach(button => {
+  root.querySelectorAll('.kitchen-prompts button, .sc-chat-suggestions button').forEach(button => {
     button.onclick = () => { question.value = button.textContent.trim(); question.focus(); };
   });
   const stages={
@@ -488,6 +492,11 @@
     }
     if(block.getBoundingClientRect().top>window.innerHeight*.55)block.scrollIntoView({block:'start'});
   }
+  // При потере фокуса возвращается нижняя навигация и сдвигает кнопку
+  // до mouseup. Сохраняем фокус до обычного click, в том числе после тапа.
+  send.addEventListener('mousedown',e=>{
+    if(e.button===0 && document.activeElement===question)e.preventDefault();
+  });
   question.onkeydown=e=>{
     if(e.key==='Enter' && !e.shiftKey && !e.isComposing && !matchMedia('(pointer:coarse)').matches){
       e.preventDefault();form.requestSubmit();

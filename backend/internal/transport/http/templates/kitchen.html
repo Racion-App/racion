@@ -20,7 +20,7 @@
 {{end}}
 {{template "head" .}}
 {{$article := .Entry.Slug}}
-<nav class="crumbs" aria-label="Путь к разделу"><a href="/recipes">Рецепты</a><span>›</span>{{if $article}}<a href="/kitchen">Энциклопедия</a><span>›</span><a href="/kitchen#{{.Entry.Kind}}">{{.Entry.Section}}</a>{{else}}<span>Энциклопедия</span>{{end}}</nav>
+<nav class="crumbs{{if not $article}} sc-lib-crumb{{end}}" aria-label="Путь к разделу"><a href="/recipes">Рецепты</a><span>›</span>{{if $article}}<a href="/kitchen">Энциклопедия</a><span>›</span><a href="/kitchen#{{.Entry.Kind}}">{{.Entry.Section}}</a>{{else}}<span>Энциклопедия</span>{{end}}</nav>
 <div class="cookbook">
 {{if $article}}
  <header class="cook-article cook-article--{{.Entry.Kind}}">
@@ -90,40 +90,30 @@
  {{if .Cards}}<section id="dishes" class="rpage__section"><h2>Рецепты с этим продуктом</h2><div class="rgrid">{{range .Cards}}{{template "card" .}}{{end}}</div></section>{{end}}
 {{else}}
 <div class="kitchen-index">
- <header class="cook-hero">
-  <div class="cook-cover">
-   <h1>Кулинарная энциклопедия</h1>
-   <div class="cook-total">{{.Count}} статей в {{len .Groups}} разделах</div>
-   <p>{{.Entry.Intro}}</p>
-   <form role="search" data-article-search hidden>
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="21" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg>
-    <input class="ym-disable-keys" type="search" placeholder="Например, сырники" aria-label="Найти статью">
-   </form>
-   <a class="food-link" href="/products">Справочник продуктов и калькулятор КБЖУ →</a>
-  </div>
-  <div class="cook-still" aria-hidden="true">
-   <img src="/images/ingredients/flour.webp" alt="">
-   <img src="/images/ingredients/honey.webp" alt="">
-   <img src="/images/ingredients/cinnamon.webp" alt="">
-   <img src="/images/ingredients/oats.webp" alt="">
-   <img src="/images/ingredients/raspberry.webp" alt="">
-  </div>
+ <header class="sc-lib-head">
+  <div><h1>{{.Entry.Title}}</h1><p>{{t .L "sc.library.intro"}}</p></div>
+  <a href="/products">{{t .L "cook.products"}} <span aria-hidden="true">→</span></a>
  </header>
- <nav class="cook-filter" aria-label="Разделы">
-  <button type="button" data-kind="" aria-pressed="true" hidden>Все <span>{{.Count}}</span></button>
-  <details class="cook-topics">
-   <summary>Разделы <span>{{len .Groups}}</span></summary>
-   <div>{{range .Groups}}<a href="#{{.ID}}" data-kind="{{.ID}}">{{.Tab}} <span>{{len .Entries}}</span></a>{{end}}</div>
-  </details>
-  <span class="cook-current" hidden></span>
-  <div class="cook-quick">
-   <a href="#equipment" data-kind="equipment">Техника</a>
-   <a href="#breakfast" data-kind="breakfast">Завтраки</a>
-   <a href="#cakes" data-kind="cakes">Выпечка</a>
-   <a href="#weight" data-kind="weight">Меры</a>
-   <a href="#swap" data-kind="swap">Замены</a>
+ {{range .Groups}}{{if eq .ID "equipment"}}{{$group := .}}{{range .Entries}}{{if eq .Slug "oven-potato"}}
+ <a class="sc-lib-feature" href="/kitchen/{{.Slug}}">
+  <img src="/images/recipes/potato_baked_rosemary.webp" alt="" width="768" height="512" fetchpriority="high">
+  <div>
+   <small>{{$group.Tab}} · {{t $.L "equipment.oven"}}</small>
+   <h2>{{.Title}}</h2>
+   <p>{{.Intro}}</p>
+   <span>{{t $.L "sc.library.open"}} <span aria-hidden="true">→</span></span>
   </div>
+ </a>
+ {{end}}{{end}}{{end}}{{end}}
+ <form class="sc-lib-search" role="search" data-article-search hidden>
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="20" height="20" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg>
+  <input class="ym-disable-keys" type="search" placeholder="{{t .L "sc.library.find"}}" aria-label="Найти статью">
+ </form>
+ <nav class="sc-lib-filters" aria-label="Разделы">
+  <button type="button" data-kind="" aria-pressed="true" hidden>{{t .L "catalog.all"}}</button>
+  {{range .Groups}}<a href="#{{.ID}}" data-kind="{{.ID}}">{{if eq .ID "grains"}}{{t $.L "sc.library.grains"}}{{else if eq .ID "weight"}}{{t $.L "sc.library.measures"}}{{else}}{{.Tab}}{{end}}</a>{{end}}
  </nav>
+ <p class="sc-lib-count" data-article-count>{{.Count}} статей в {{len .Groups}} разделах</p>
  <div class="cook-found" role="status" hidden></div>
  <div class="cook-miss" role="status" hidden>Статей по этому запросу пока нет. <button type="button">Сбросить фильтры</button></div>
 </div>
@@ -138,10 +128,9 @@
   <a href="/kitchen/{{.Slug}}" data-article="{{.Name}} {{.Note.Question}}">
    <div class="cook-photo{{if .Note.Recipe}} cook-photo--dish{{end}}">
     <img src="{{.Photo}}" alt="" width="360" height="210" {{if ne .Kind "grains"}}loading="lazy"{{end}}>
-    {{if eq .Kind "grains"}}<small><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="15" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></svg>{{.Short}}</small>{{end}}
    </div>
-   <div class="cook-text"><b>{{if eq .Kind "grains"}}{{.Name}}{{else}}{{.Title}}{{end}}</b>
-    <small>{{if eq .Kind "grains"}}Крупа и вода · 1 к {{.Proportion}}{{else}}{{.Short}}{{end}}</small>
+   <div class="cook-text"><b>{{.Title}}</b>
+    <small>{{if eq .Kind "grains"}}{{.Short}} · 1 к {{.Proportion}}{{else}}{{.Short}}{{end}}</small>
    </div>
    <svg class="cook-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
   </a>
@@ -150,5 +139,5 @@
 {{end}}{{end}}
 <div class="kitchen-links"><a href="/assistant">Спросить кухонного помощника</a>{{if $article}}<a href="/kitchen">Вся энциклопедия</a>{{end}}</div>
 </div>
-<script src="/kitchen.js?v=156" defer></script>
+<script src="/kitchen.js?v=showcase17" defer></script>
 {{template "foot" .}}

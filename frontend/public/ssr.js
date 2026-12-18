@@ -1,10 +1,12 @@
 // Страницы рецептов (SSR): кнопка темы и запоминание языка. Внешний файл ради строгой CSP.
-// Анкета меняет HTML на React при загрузке. Переходим сразу, как при открытии общего стола.
+// Клиентские страницы при загрузке заменяют разметку. Для них пропускаем переход между документами.
 window.addEventListener("pageswap", function (event) {
   const url = event.activation?.entry?.url;
   if (!event.viewTransition || !url) return;
-  const query = new URL(url).searchParams;
-  if (query.get("source") === "recipe" || query.has("cuisine")) {
+  const { pathname, searchParams } = new URL(url);
+  const toApp = /^(?:\/[a-z]{2})?\/?$/.test(pathname) ||
+    /^\/(?:[a-z]{2}\/)?(?:me|login|fitness|taste|plan|event|cook)(?:\/|$)/.test(pathname);
+  if (toApp || searchParams.get("source") === "recipe" || searchParams.has("cuisine")) {
     event.viewTransition.ready.catch(() => {});
     event.viewTransition.skipTransition();
   }

@@ -46,7 +46,10 @@ export type Meta = {
   ai?: boolean; // помощник (нейросеть) для своих рецептов включён на сервере
   photos?: boolean; // загрузка фото включена (есть S3)
   bots?: Partial<Record<"telegram" | "max", string>>; // имена ботов: по ним кабинет показывает привязку мессенджера
-  sample?: { country: string; dishes: number; items: number; cost: number; store: string }; // неделя на двоих при стартовых ответах
+  sample?: {
+    country: string; dishes: number; items: number; cost: number; store: string;
+    days?: { label: string; dishes: { id: string; title: string; slot: string; minutes: number; kcal: number; image?: string; href?: string }[] }[];
+  }; // неделя на двоих при стартовых ответах
 };
 
 // DiaryEntry — запись дневника прикорма: продукт, как прошло и день (YYYY-MM-DD).
@@ -55,6 +58,7 @@ export type DiaryEntry = { food: string; how: "ok" | "reaction"; date: string };
 export type Child = {
   name?: string;
   ageMonths: number;
+  eer?: number; // Суточная оценка для общей порции с 3 лет, без исходных мерок
   feeding: "shared" | "separate" | "jars" | "milk" | string;
   sharesMeals: boolean;
   formula: boolean;
@@ -130,7 +134,7 @@ export type Params = {
 };
 
 // Едок семьи: цель, аппетит и приёмы дома (пусто — все).
-export type Member = { name: string; goal: string; appetite: "small" | "normal" | "big"; slots: string[]; mom?: string };
+export type Member = { name: string; goal: string; appetite: "small" | "normal" | "big"; slots: string[]; mom?: string; kcalTarget?: number };
 // беременность по триместрам или кормление грудью: прибавка к ккал мамы и блюда, которых при беременности избегают
 export const MOM_STATES = ["", "pregnant1", "pregnant2", "pregnant3", "nursing"] as const;
 export type MemberView = { name: string; goal: string; goalLabel: string; kcal: number; factor: number; slots: string[] };
@@ -182,6 +186,19 @@ export type Day = {
   skipped?: boolean; // «не дома»: не считается в покупках и итогах
 };
 
+export type ShopUse = {
+  title: string;
+  amount: number; // в единицах ShopItem, на весь объём приготовления
+  day?: number; // индекс в plan.days, начиная с нуля
+  slot?: string;
+  recipeId?: string;
+  image?: string;
+  portions?: number;
+  batch?: boolean;
+  side?: boolean;
+  kid?: boolean;
+};
+
 export type ShopItem = {
   ingredientId: string;
   name: string;
@@ -199,6 +216,7 @@ export type ShopItem = {
   image?: string; // картинка продукта для подсказки
   atHome?: boolean; // дома хватает на всю неделю
   usedIn: string[];
+  uses?: ShopUse[];
 };
 
 export type ShopGroup = { category: string; label: string; items: ShopItem[]; cost: number };
@@ -232,6 +250,7 @@ export type Plan = {
   budget: { mode: string; value: number; perDay: number; targetWeek: number };
   goal: { level: string; label: string; kcalTarget: number };
   members?: MemberView[];
+  kidFactors?: number[];
   slotPortions?: Record<string, number>;
   family?: string[];
   bots?: Partial<Record<"telegram" | "max", string>>; // ссылки на ботов: по ним неделя подключается и список приходит в чат

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, ArrowRight, Check, ChevronRight, Clock, Copy, Flame, Heart, RefreshCw, RotateCcw, Share2, SlidersHorizontal, Users, X } from "lucide-react";
 import { Sheet } from "../components/Sheet";
-import { TopBar } from "../components/TopBar";
+import { Showcase } from "../components/Showcase";
 import { SiteFooter } from "../components/SiteFooter";
 import { api, ApiError, type TasteCard, type TasteRoom } from "../lib/api";
 import { useAuth } from "../lib/auth";
@@ -34,11 +34,10 @@ export function Taste() {
   const { id = "" } = useParams();
   const { lang } = useT();
   const { loading, user } = useAuth();
-  return <div className="shell taste-shell">
-    <TopBar />
+  return <Showcase className="taste-shell">
     {!loading && <Round key={id + lang + (user?.id ?? "")} pair={id} account={user?.id} defaults={user?.defaults as Partial<Params> | undefined} />}
     <SiteFooter />
-  </div>;
+  </Showcase>;
 }
 
 function Round({ pair, account, defaults }: { pair: string; account?: string; defaults?: Partial<Params> }) {

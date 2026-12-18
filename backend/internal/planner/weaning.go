@@ -446,7 +446,7 @@ func (c *Catalog) weaningExtra(kind string, grams float64, l i18n.Lang) WeaningI
 }
 
 // weaningNeed — сколько продуктов купить на неделю прикорма (в единицах продукта базы).
-func weaningNeed(w *Weaning) map[string]float64 {
+func weaningNeed(w *Weaning, record func(day int, id string, amount float64)) map[string]float64 {
 	need := map[string]float64{}
 	for _, d := range w.Days {
 		for _, f := range d.Feeds {
@@ -458,7 +458,9 @@ func weaningNeed(w *Weaning) map[string]float64 {
 				if wf, ok := weaningFood(it.Food); ok {
 					raw = wf.RawPerUnit
 				}
-				need[it.Food] += it.Grams * raw
+				amount := it.Grams * raw
+				need[it.Food] += amount
+				record(d.Index, it.Food, amount)
 			}
 		}
 	}

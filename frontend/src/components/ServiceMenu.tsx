@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { BookOpen, ChevronRight, Dumbbell, Globe, Heart, LayoutGrid, Sparkles, type LucideIcon } from "lucide-react";
+import { Blocks, BookOpen, ChevronRight, Dumbbell, Globe, Heart, Sparkles, type LucideIcon } from "lucide-react";
 import { useT } from "../i18n";
 import { track } from "../lib/analytics";
 import { Sheet } from "./Sheet";
@@ -41,9 +41,9 @@ export function ServiceButton() {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button type="button" className="service-button" aria-haspopup="dialog" aria-expanded={open}
+      <button type="button" className="sc-services" aria-haspopup="dialog" aria-expanded={open}
         onClick={() => { setOpen(true); track("services_view", { placement: "header" }); }}>
-        <LayoutGrid aria-hidden size={17} />{t("nav.services")}
+        <Blocks aria-hidden />{t("nav.services")}
       </button>
       {open && <Sheet open onClose={() => setOpen(false)} title={t("nav.services")} closeLabel={t("close")}>
         <ServiceMenu inSheet />

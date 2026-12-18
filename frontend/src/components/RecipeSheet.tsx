@@ -12,7 +12,7 @@ import { intlLocale, useT } from "../i18n";
 import { portionHint } from "../i18n/portionHint";
 import { IngredientPic } from "./IngredientPic";
 
-export function RecipeSheet({ recipeId, portions, country, onClose }: { recipeId: string | null; portions: number; country?: string; onClose: () => void }) {
+export function RecipeSheet({ recipeId, portions, country, ingredientId, onClose }: { recipeId: string | null; portions: number; country?: string; ingredientId?: string; onClose: () => void }) {
   const { t, tn, lang } = useT();
   const [recipe, setRecipe] = useState<Recipe | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -122,11 +122,11 @@ export function RecipeSheet({ recipeId, portions, country, onClose }: { recipeId
           )}
           <h3>{t("recipe.products")}</h3>
           <div>
-            {recipe.ingredients.map((i) => {
+            {recipe.ingredients.map((i, index) => {
               const sw = swapped[i.ingredientId];
               const opts = subsFor(i.ingredientId);
               return (
-                <div key={i.ingredientId} className={"ing" + (i.pantry ? " ing--pantry" : "") + (sw ? " ing--swapped" : "")}>
+                <div key={`${i.ingredientId}-${index}`} className={"ing" + (i.pantry ? " ing--pantry" : "") + (sw ? " ing--swapped" : "") + (ingredientId === i.ingredientId && !sw ? " ing--from-list" : "")}>
                   <span>
                     {sw ? sw.name : i.name}
                     <IngredientPic src={sw ? undefined : i.image} />
