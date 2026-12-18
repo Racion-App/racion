@@ -63,6 +63,8 @@ func (p *Plan) Anonymize() {
 	}
 	p.Family = nil
 	p.Params.DinnerPrefs = nil
+	p.Params.TasteMemory = nil
+	p.Params.taste = nil
 }
 
 var appetiteMult = map[string]float64{"small": 0.85, "normal": 1, "big": 1.2}

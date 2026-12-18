@@ -48,6 +48,7 @@ func (c *Catalog) BuildBasket(items []BasketItem, p Params, guests int) (Plan, e
 	p.Slots = []string{"dinner"}
 	p.BudgetValue = 0
 	p = c.Normalize(p)
+	p.taste = nil
 	lang := i18n.Lang(p.Lang)
 	pr := c.pricerFor(p)
 

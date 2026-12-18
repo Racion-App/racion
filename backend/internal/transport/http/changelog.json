@@ -1,5 +1,14 @@
 [
  {
+  "version": "1.84",
+  "date": "2026-12-18",
+  "title": {"ru": "Выбор замены и «Мои вкусы»", "en": "Choose a replacement and explore My tastes"},
+  "items": {
+   "ru": ["Нажми «Заменить» на карточке блюда. Можно найти рецепт по названию или продукту, выбрать вариант подешевле, побыстрее или из тех же продуктов. До замены увидишь сумму покупок на неделю и калории на день для каждого взрослого.", "В меню блюда нажми «Кому нравится блюдо?» и отметь его для всей семьи или для одного человека. В следующих меню учтём любимые блюда и кухни. Если заменить блюдо в разные дни, будем предлагать его реже.", "Открой «Мои вкусы» в профиле или под меню недели. Там можно посмотреть, что готовили и меняли, удалить отдельные отметки или поставить историю на паузу. История хранится в этом браузере."],
+   "en": ["Tap Swap on a meal card. Search by recipe or ingredient, find quicker or cheaper dishes, or stick to the groceries on your list. Check the weekly grocery total and daily calories for each adult before you confirm.", "Open a dish’s menu and tap “Who likes this dish?” to mark a favourite for one person or everyone. Future menus take favourite dishes and cuisines into account. If you swap a dish on different days, we’ll suggest it less often.", "Open My tastes in your profile or below the weekly menu to review cooked meals and swaps, remove entries or pause history. Your history stays in this browser."]
+  }
+ },
+ {
   "version": "1.83",
   "date": "2026-12-18",
   "title": {"ru": "Рецепты для общего стола", "en": "Recipes for your shared table"},

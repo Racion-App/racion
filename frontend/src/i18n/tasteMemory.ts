@@ -1,0 +1,40 @@
+const ru = {
+  title: "Мои вкусы", subtitle: "Любимые блюда, кухни и замены", mark: "Кому нравится блюдо?",
+  all: "Все вместе", adult: "Взрослый", kid: "Ребёнок", cuisines: "Любимые кухни",
+  favorite: "Любимые", cooked: "Готовили", replaced: "Заменили", on: "В любимых", add: "В любимые",
+  history: "История блюд", empty: "Отмечай в меню, что приготовили и кому понравилось блюдо. Учтём это в следующих неделях.",
+  hint: "Чаще предлагаем любимые блюда и кухни. Если дважды заменить одно блюдо в разные дни, будем предлагать его реже.",
+  local: "История хранится в этом браузере. При подборе меню отправляем на сервер номера блюд, номера участников и их отметки.",
+  pause: "Учитывать историю", paused: "История на паузе. Новые отметки сюда не попадут.",
+  remove: "Забыть блюдо", clear: "Очистить историю", sure: "Удалить все отметки из этого браузера для текущего профиля?",
+  keep: "Оставить", saved: "Избранное аккаунта сохранится.", account: "В избранном аккаунта",
+  settings: "Как работают рекомендации", show: "Показать ещё",
+  swap: "Заменить", other: "Другой участник", accountNote: "Общие любимые блюда сохраняем в избранном аккаунта.",
+};
+const en: typeof ru = {
+  title: "My tastes", subtitle: "Favourites, cuisines and swaps", mark: "Who likes this dish?",
+  all: "Everyone", adult: "Adult", kid: "Child", cuisines: "Favourite cuisines",
+  favorite: "Favourites", cooked: "Cooked", replaced: "Swapped", on: "In favourites", add: "Add to favourites",
+  history: "Meal history", empty: "Mark what you cooked and who liked it. We’ll use that when planning future weeks.",
+  hint: "We suggest favourite dishes and cuisines more often. Swap a dish on two different days and we’ll suggest it less often.",
+  local: "History stays in this browser. We send dish IDs, seat numbers and counts for recommendations.",
+  pause: "Use history", paused: "History is paused. New activity won’t be saved here.",
+  remove: "Forget dish", clear: "Clear history", sure: "Remove all history for this profile from this browser?",
+  keep: "Keep", saved: "Account favourites will stay.", account: "In account favourites",
+  settings: "How recommendations work", show: "Show more",
+  swap: "Swap", other: "Other member", accountNote: "Shared favourites are saved to your account.",
+};
+const de: typeof ru = {
+  title: "Mein Geschmack", subtitle: "Lieblingsgerichte, Küchen und Wechsel", mark: "Wem schmeckt das Gericht?",
+  all: "Alle", adult: "Erwachsener", kid: "Kind", cuisines: "Lieblingsküchen",
+  favorite: "Favoriten", cooked: "Gekocht", replaced: "Ersetzt", on: "In Favoriten", add: "Zu Favoriten",
+  history: "Bisherige Gerichte", empty: "Markiere, was du gekocht hast und wem es geschmeckt hat. Das hilft bei der nächsten Woche.",
+  hint: "Wir empfehlen Lieblingsgerichte und Küchen öfter. Ersetzt du ein Gericht an zwei verschiedenen Tagen, schlagen wir es seltener vor.",
+  local: "Der Verlauf bleibt im Browser. Für Vorschläge senden wir Gericht-IDs, Platznummern und die Anzahl der Markierungen.",
+  pause: "Verlauf nutzen", paused: "Der Verlauf pausiert. Neue Einträge werden hier nicht gespeichert.",
+  remove: "Gericht vergessen", clear: "Verlauf löschen", sure: "Den gesamten Verlauf dieses Profils in diesem Browser löschen?",
+  keep: "Behalten", saved: "Favoriten im Konto bleiben erhalten.", account: "In deinen Kontofavoriten",
+  settings: "So funktionieren die Empfehlungen", show: "Mehr anzeigen",
+  swap: "Ersetzen", other: "Andere Person", accountNote: "Gemeinsame Favoriten speichern wir in deinem Konto.",
+};
+export const memoryText = (lang: string) => lang === "ru" ? ru : lang === "de" ? de : en;

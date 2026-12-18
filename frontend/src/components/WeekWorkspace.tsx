@@ -10,6 +10,11 @@ import { Sheet } from "./Sheet";
 import { ShoppingItem } from "./ShoppingItem";
 import { WeekMenu } from "./WeekMenu";
 import { WeekPeople } from "./WeekPeople";
+import { Heart } from "lucide-react";
+import { TastePanel } from "./TastePanel";
+import { memoryText } from "../i18n/tasteMemory";
+import { rememberDish } from "../lib/tasteMemory";
+import { useAuth } from "../lib/auth";
 
 type Props = {
   plan: Plan;
@@ -58,6 +63,9 @@ export function WeekWorkspace(props: Props) {
   const [day, selectDay] = useState(() => firstDay(plan, sp.get("day")));
   const [week, setWeek] = useState(false);
   const [panel, show] = useState<Panel | null>(null);
+  const [memory, showMemory] = useState<"history" | "mark" | null>(null);
+  const { user } = useAuth();
+  const words = memoryText(lang);
   const [choice, setChoice] = useState({ day: 0, index: 0 });
   const [busy, setBusy] = useState(false);
   const [query, search] = useState("");
@@ -111,6 +119,7 @@ export function WeekWorkspace(props: Props) {
     const next = cooked.includes(key) ? cooked.filter(s => s !== key) : [...cooked, key];
     setCooked(next);
     writeJSON(doneKey, next);
+    if (!props.shared) rememberDish(plan, chosen, choice.day, user?.id, "cooked", next.includes(key));
     close();
   }
   const inCart = t("plan.inCart");
@@ -143,6 +152,7 @@ export function WeekWorkspace(props: Props) {
       </button>}
       {props.calorieAlert}
       <WeekMenu plan={plan} day={day} week={week} onDay={pickDay} onPeople={() => show("people")} done={done}
+        onSwap={!props.shared && !busy ? props.onSwap : undefined}
         onRecipe={dishRecipe} onActions={(day, index) => { setChoice({ day, index }); show("dish"); }} />
       <div className="wk-shopbar">
         <button className="wk-shopinfo" type="button" onClick={() => show("summary")}>
@@ -156,6 +166,9 @@ export function WeekWorkspace(props: Props) {
       </div>
       {!week && days[day].skipped && !!plan.kidsMenus?.length && <p className="quiz__hint">{t("day.skip.title")}</p>}
       <div className="wk-tools">
+        {!props.shared && <button type="button" aria-haspopup="dialog" onClick={() => showMemory("history")}>
+          <Heart size={16} aria-hidden />{words.title}
+        </button>}
         {!week && !props.shared && <button type="button" disabled={busy} title={days[day].skipped ? t("day.unskip") : t("day.skip.title")} onClick={() => update(() => props.onSkip(day, !days[day].skipped))}>
           <CalendarOff size={16} aria-hidden />{t(days[day].skipped ? "day.unskip" : "day.skip")}
         </button>}
@@ -241,6 +254,8 @@ export function WeekWorkspace(props: Props) {
       {props.offlineStatus}
       <main className={"wk-width" + (store ? " wk-shopping" : "")}>{store ? shopping : menu}</main>
       {panel === "people" && <WeekPeople plan={plan} day={day} onDay={selectDay} onClose={close} />}
+      {memory && <TastePanel key={user?.id} plan={plan} onClose={() => showMemory(null)}
+        selection={memory === "mark" && chosen ? { day: choice.day, dish: chosen } : undefined} />}
       {panel && panel !== "people" && (
         <Sheet open onClose={close} title={title} closeLabel={t("close")}>
           <div className="wk-sheet" key={panel}>
@@ -287,6 +302,9 @@ export function WeekWorkspace(props: Props) {
                 <CircleCheckBig size={18} />{t(done(choice.day, choice.index) ? "week.unmark" : "week.cooked")}
               </button>
               {!props.shared && !chosen.leftover && <>
+                <button type="button" className="wk-action" onClick={() => { close(); showMemory("mark"); }}>
+                  <Heart size={18} aria-hidden />{words.mark}<ChevronRight size={15} aria-hidden />
+                </button>
                 {!chosen.batch && targets.length > 0 && <button type="button" className="wk-action" onClick={() => show("move")}>
                   <ArrowLeftRight size={18} />{t("dish.move.title")}<ChevronRight size={15} />
                 </button>}

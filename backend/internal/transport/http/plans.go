@@ -10,6 +10,7 @@ import (
 	"racion/internal/domain"
 	"racion/internal/i18n"
 	"racion/internal/planner"
+	"racion/internal/service"
 )
 
 func (s *Server) createPlan(w http.ResponseWriter, r *http.Request) {
@@ -53,24 +54,42 @@ func (s *Server) private(r *http.Request, plan *planner.Plan) {
 // links — ссылки на ботов в мессенджерах: по ним бот подключает неделю и присылает список покупок.
 // Имён в них нет, поэтому их получает каждый, у кого есть ссылка на неделю.
 func (s *Server) links(plan *planner.Plan) {
+	plan.Params.TasteMemory = nil
+	plan.Params.Favorites, plan.Params.Liked, plan.Params.Meh = nil, nil, nil
 	plan.Bots = s.svc.Bots.PlanLinks(plan.ID)
 }
 
 func (s *Server) swap(w http.ResponseWriter, r *http.Request) {
-	var body struct {
-		Day  int    `json:"day"`
-		Slot string `json:"slot"`
-	}
-	if !decode(w, r, 4<<10, &body) {
+	var body service.SwapRequest
+	if !decode(w, r, 64<<10, &body) {
 		return
 	}
-	plan, err := s.svc.Plans.Swap(r.Context(), r.PathValue("id"), body.Day, body.Slot, i18n.FromRequest(r), currentUser(r))
+	plan, err := s.svc.Plans.ApplySwap(r.Context(), r.PathValue("id"), body, i18n.FromRequest(r), currentUser(r))
 	if err != nil {
 		s.fail(w, r, err)
 		return
 	}
 	s.private(r, &plan)
 	writeJSON(w, 200, plan)
+}
+
+func (s *Server) swapOptions(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		service.SwapRequest
+		Filter string `json:"filter"`
+		Query  string `json:"query"`
+		Offset int    `json:"offset"`
+	}
+	if !decode(w, r, 64<<10, &body) {
+		return
+	}
+	res, err := s.svc.Plans.SwapOptions(r.Context(), r.PathValue("id"), body.SwapRequest, body.Filter, body.Query, body.Offset, i18n.FromRequest(r), currentUser(r))
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	w.Header().Set("Cache-Control", "private, no-store")
+	writeJSON(w, 200, res)
 }
 
 func (s *Server) swapSide(w http.ResponseWriter, r *http.Request) {

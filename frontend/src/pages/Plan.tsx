@@ -8,6 +8,10 @@ import { TopBar } from "../components/TopBar";
 import { MenuPoster } from "../components/MenuPoster";
 import { sharedDishIds } from "../lib/sharedWeek";
 import { WeekWorkspace } from "../components/WeekWorkspace";
+import { SwapSheet } from "../components/SwapSheet";
+import { swapText } from "../i18n/swap";
+import { memoryFor, rememberDish } from "../lib/tasteMemory";
+import type { SwapContext } from "../lib/types";
 import { RecipeSheet } from "../components/RecipeSheet";
 import { CartSheet } from "../components/CartSheet";
 import { localGroceryDelivery } from "../lib/cart";
@@ -111,6 +115,8 @@ function PlanView({ id }: { id: string }) {
   const [extraForm, setExtraForm] = useState<{ open: boolean; name: string; qty: string; due: string }>({ open: false, name: "", qty: "", due: "" });
   const [selectedRecipe, selectRecipe] = useState<{ id: string; portions: number; ingredientId?: string } | null>(null);
   const [swapping, setSwapping] = useState<string | null>(null);
+  const [picker, setPicker] = useState<{ day: number; dish: Dish; context: SwapContext } | null>(null);
+  const [swapError, setSwapError] = useState<string | null>(null);
   const [fresh, setFresh] = useState<string | null>(null);
   // блок заготовок: свёрнут/развёрнут, итоги по всем дням заготовок
   const [prepOpen, setPrepOpen] = useState(true);
@@ -149,6 +155,13 @@ function PlanView({ id }: { id: string }) {
   // и если сервер отвечал не тем языком (нет cookie), запросы шли по кругу до 429.
   const planRef = useRef(plan);
   planRef.current = plan;
+  // После правки недели браузер не должен восстанавливать исходное меню из анкеты.
+  useEffect(() => {
+    const state = window.history.state;
+    if (initial && rawPlan && rawPlan !== initial && state?.usr?.plan?.id === id) {
+      window.history.replaceState({ ...state, usr: { ...state.usr, plan: undefined } }, "");
+    }
+  }, [id, initial, rawPlan]);
   useEffect(() => {
     const cur = planRef.current;
     if (cur && cur.id === id && cur.lang === lang) return;
@@ -358,18 +371,35 @@ function PlanView({ id }: { id: string }) {
     }
   };
 
-  const swap = async (day: number, slot: string) => {
+  const chooseSwap = async (day: number, slot: string) => {
+    if (!plan || swapping || shared) return;
+    if (plan.occasion || plan.basket) return swap(day, slot);
+    const dish = plan.days[day]?.dishes.find(d => d.slot === slot);
+    if (!dish || dish.leftover) return;
+    setSwapError(null);
+    setPicker({ day, dish, context: {
+      current: dish.recipeId, swaps: plan.swaps, scheduleEdits: plan.scheduleEdits ?? 0,
+      supplies, tasteMemory: memoryFor(plan.params, user?.id, plan.members),
+    } });
+    track("dish_swap_open", { day, slot });
+  };
+  const swap = async (day: number, slot: string, recipeId?: string) => {
     if (!plan || swapping) return;
     const key = `${day}:${slot}`;
     setSwapping(key);
     try {
-      const updated = await api.swap(plan.id, day, slot);
+      const updated = await api.swap(plan.id, day, slot, recipeId, picker?.context);
+      if (picker) {
+        rememberDish(plan, picker.dish, day, user?.id, "replaced", true);
+        setPicker(null);
+      }
       setPlan(updated);
       setFresh(key);
       window.setTimeout(() => setFresh(null), 700);
-      track("dish_swap", { day, slot });
+      track("dish_swap", { day, slot, method: recipeId ? "choice" : "quick" });
     } catch (e) {
-      setToast((e as Error).message);
+      if (picker) setSwapError((e as ApiError).status === 409 ? swapText(lang).conflict : (e as Error).message);
+      else setToast((e as Error).message);
     } finally {
       setSwapping(null);
     }
@@ -431,7 +461,7 @@ function PlanView({ id }: { id: string }) {
         ? await api.createTable(plan.days[0].dishes.map((d) => ({ recipeId: d.recipeId, servings: d.servings || plan.basket!.guests })), plan.basket.guests, params)
         : plan.occasion
           ? await api.createOccasion(plan.occasion.id, plan.occasion.guests, params)
-          : await api.createPlan(params);
+          : await api.createPlan(params, undefined, memoryFor(params, user?.id, plan.members));
       track("plan_limits_clear", { occasion: plan.occasion?.id ?? "" });
       nav(`/plan/${next.id}`);
     } catch (e) {
@@ -449,7 +479,7 @@ function PlanView({ id }: { id: string }) {
     try {
       const startDate = nextWeekStart(plan.days[0].date);
       const members = (plan.params.members ?? []).map((member, index) => ({ ...member, name: plan.members?.[index]?.name ?? member.name }));
-      const next = await api.createPlan({ ...plan.params, members, startDate });
+      const next = await api.createPlan({ ...plan.params, members, startDate }, undefined, memoryFor(plan.params, user?.id, plan.members));
       rememberNames(next);
       track("plan_created", { id: next.id, cost: next.totals.cost, source: "shopping_list" });
       track("next_week_from_list_created", { account: !!user });
@@ -704,6 +734,10 @@ function PlanView({ id }: { id: string }) {
   );
   const dialogs = (
     <>
+      {picker && <SwapSheet plan={plan} day={picker.day} slot={picker.dish.slot} current={picker.dish}
+        context={picker.context} busy={!!swapping} error={swapError}
+        onClose={() => { if (!swapping) setPicker(null); }}
+        onApply={recipeId => swap(picker.day, picker.dish.slot, recipeId)} />}
       <RecipeSheet recipeId={selectedRecipe?.id ?? null} portions={selectedRecipe?.portions ?? 1} country={plan.country.code} ingredientId={selectedRecipe?.ingredientId} onClose={() => selectRecipe(null)} />
       {user && <PlanChat planId={plan.id} open={chatOpen} onClose={() => setChatOpen(false)} onPlan={(p) => { setPlan(p); setToast(t("chat.applied")); }} />}
       <CartSheet open={cartOpen} onClose={() => setCartOpen(false)} planId={plan.id} storeCart={!!plan.priceSource.store} storeCode={plan.store.code} storeName={plan.store.name} country={plan.country.code} region={region || undefined} delivery={delivery} items={cartItems} onToast={setToast} />
@@ -747,7 +781,7 @@ function PlanView({ id }: { id: string }) {
             track("recipe_open", { id, source: ingredientId ? "shopping_list" : "week" });
           }}
           getPortions={dish => cookingPortions(plan, dish)}
-          onMove={(from, to, slot) => move(to, { day: from, slot })} onSwap={swap}
+          onMove={(from, to, slot) => move(to, { day: from, slot })} onSwap={chooseSwap}
           onSide={swapSide} onSkip={skipDay} onDislike={user ? dislike : undefined}
           onChat={user && aiOn ? () => setChatOpen(true) : undefined}
           onNext={canPlanNextWeek && online && !nextWeekBusy ? createNextWeek : undefined}
@@ -1056,7 +1090,7 @@ function PlanView({ id }: { id: string }) {
                   selectRecipe({ id: dish.recipeId, portions: cookingPortions(plan, dish) });
                   track("recipe_open", { id: dish.recipeId });
                 }}
-                onSwap={() => swap(day.index, dish.course ? `${dish.slot}#${di}` : dish.slot)}
+                onSwap={() => chooseSwap(day.index, dish.course ? `${dish.slot}#${di}` : dish.slot)}
                 onOpenSide={dish.side ? () => {
                   selectRecipe({ id: dish.side!.recipeId, portions: cookingPortions(plan, dish) });
                   track("recipe_open", { id: dish.side!.recipeId, side: true });

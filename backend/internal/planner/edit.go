@@ -29,6 +29,9 @@ func (c *Catalog) SetSkip(plan Plan, day int, skip bool) (Plan, error) {
 		return plan, fmt.Errorf("day out of range")
 	}
 	plan = cloneForSwap(plan)
+	if plan.Days[day].Skipped != skip {
+		plan.ScheduleEdits++
+	}
 	plan.Days[day].Skipped = skip
 	c.finish(&plan)
 	return plan, nil
@@ -103,6 +106,7 @@ func (c *Catalog) Move(plan Plan, from, to int, slot string) (Plan, error) {
 		b.Portions = dayPortions(plan.Params, plan.SlotPortions, from, slot)
 	}
 	plan.Days[from].Dishes[fi], plan.Days[to].Dishes[ti] = b, a
+	plan.ScheduleEdits++
 	c.finish(&plan)
 	return plan, nil
 }
@@ -122,6 +126,7 @@ func (c *Catalog) Repeat(plan Plan, start string) (Plan, error) {
 	plan.Params.StartDate = start
 	plan.Rejected = map[string][]string{}
 	plan.Swaps = 0
+	plan.ScheduleEdits = 0
 	plan.Family = nil
 	for d := range plan.Days {
 		plan.Days[d].Date = t.AddDate(0, 0, d).Format("2006-01-02")

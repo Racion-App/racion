@@ -12,6 +12,27 @@ func tasteActor(w http.ResponseWriter, r *http.Request, issue bool) string {
 	return participant(w, r, issue, "racion_taste", "/api/taste", 30)
 }
 
+// Имена и подписи остаются на устройстве. Серверу нужны только отметки и номера едоков.
+func (s *Server) tasteCuisines(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Memory []planner.TasteSignal `json:"memory"`
+		Member int                   `json:"member"`
+	}
+	if !decode(w, r, 64<<10, &req) {
+		return
+	}
+	if len(req.Memory) > planner.MaxTasteSignals || req.Member < 0 || req.Member > 16 {
+		writeErr(w, 400, "bad request")
+		return
+	}
+	w.Header().Set("Cache-Control", "private, no-store")
+	var favorites []string
+	if user := currentUser(r); user != nil && req.Member == 0 {
+		favorites = s.svc.Social.FavoriteIDs(r.Context(), user.ID)
+	}
+	writeJSON(w, 200, s.catalog.TopTasteCuisines(req.Memory, req.Member, favorites...))
+}
+
 func (s *Server) tasteDeck(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Params   planner.Params `json:"params"`

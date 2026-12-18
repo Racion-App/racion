@@ -1,0 +1,75 @@
+.tm-link { background: transparent; border: 0; width: 100%; text-align: left; }
+.bsheet:has(.tm-panel) {
+  max-width: 560px;
+  background: light-dark(white, #182438);
+  color: light-dark(#132744, #ecf2ff);
+}
+.tm-panel {
+  --tm-line: light-dark(#dce5f1,#36485f);
+  --tm-soft: light-dark(#ecf4ff,#203c60);
+  --tm-blue: light-dark(#0862d3,#91c0ff);
+  --tm-sub: light-dark(#4e627d,#afc3df);
+  --tm-red: light-dark(#c52052,#ff9ab3);
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px;
+  font-size: 15px; line-height: 1.4; letter-spacing: -.015em;
+  h2, h3, p { margin: 0; color: inherit; }
+  h2 { font-size: 24px; font-weight: 720; letter-spacing: -.035em; padding-right: 35px; }
+  h3 { font-size: 16px; font-weight: 660; margin-bottom: 6px; }
+  p, small { color: var(--tm-sub); font-size: 14px; }
+  button, summary {
+    border: 0; appearance: none; background: none; color: var(--tm-blue); padding: 0;
+    display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px;
+    font-weight: 600; line-height: 1.28; border-radius: 12px; cursor: pointer; touch-action: manipulation;
+  }
+  button:focus-visible, summary:focus-visible { outline: 3px solid #639dfb; outline-offset: 2px; }
+  button:disabled { opacity: .55; cursor: default; }
+  .tm-favorite { background: var(--tm-soft); min-height: 46px; }
+  .tm-favorite[aria-pressed=true] { color: var(--tm-red); background: light-dark(#fff0f4, #432338); }
+  .tm-seats, .tm-cuisines div { display: flex; gap: 7px; flex-wrap: wrap; }
+  .tm-seats button, .tm-cuisines span {
+    border-radius: 12px; border: 1px solid var(--tm-line); padding: 7px 12px; overflow-wrap: anywhere;
+    font-size: 14px; color: inherit;
+  }
+  .tm-seats button[aria-pressed=true] { border-color: var(--tm-blue); color: var(--tm-blue); background: var(--tm-soft); }
+  .tm-cuisines span { background: light-dark(#e4f7ef,#173e36); color: light-dark(#0a694d,#86e3bf); border: none; font-weight: 570; }
+  .tm-summary { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 7px; }
+  .tm-summary div {
+    display: flex; align-items: center; justify-content: center; gap: 4px 8px; flex-wrap: wrap;
+    background: light-dark(#f3f7fd,#24354c); border-radius: 16px; padding: 12px 2px;
+    svg { color: var(--tm-blue); }
+    &:first-child svg { color: var(--tm-red); }
+    &:nth-child(2) svg { color: light-dark(#097657,#80e2bc); }
+    b { font-size: 21px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+    span { width: 100%; font-size: 13px; text-align: center; color: var(--tm-sub); overflow-wrap: anywhere; }
+  }
+  .tm-dish, .tm-row {
+    display: flex; align-items: center; gap: 12px; overflow-wrap: anywhere;
+    img, .tm-fallback { width: 54px; height: 54px; flex: none; border-radius: 13px; object-fit: cover; }
+    .tm-fallback { display: grid; place-items: center; color: var(--tm-sub); background: var(--tm-soft); }
+    strong { font-weight: 640; }
+    small { display: block; margin-top: 3px; font-size: 13px; }
+  }
+  .tm-row {
+    padding: 10px 0;
+    + .tm-row { border-top: 1px solid var(--tm-line); }
+    button { width: 40px; flex: none; margin-left: auto; color: var(--tm-sub); }
+    button:hover, button[aria-pressed=true] { color: var(--tm-red); }
+  }
+  .tm-more { width: 100%; background: var(--tm-soft); }
+  summary { justify-content: space-between; list-style: none; color: inherit; }
+  summary::-webkit-details-marker { display:none; }
+  details[open] summary svg { transform: rotate(180deg); }
+  .tm-info { border-top: 1px solid var(--tm-line); padding-top: 8px; }
+  .tm-info p { margin-top: 8px; }
+  .tm-toggle { justify-content: space-between; color: inherit; }
+  .tm-toggle span {
+    display: flex; align-items: center; flex-shrink: 0; width: 46px; height: 28px; padding: 3px;
+    color: transparent; background: light-dark(#8797ae,#556983); border-radius: 100px;
+    &::after { content: ''; width: 22px; height: 22px; background: white; border-radius: 50%; order: -1; }
+  }
+  .tm-toggle[aria-checked=true] span { background: #0865dc; color: white; justify-content: space-between; }
+  .tm-toggle[aria-checked=true] span::after { order: 1; }
+  .tm-clear { color: var(--tm-red); }
+  .tm-confirm { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+  .tm-confirm p { flex: 0 0 100%; }
+}

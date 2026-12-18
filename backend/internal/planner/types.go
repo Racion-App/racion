@@ -303,6 +303,9 @@ type Params struct {
 	// Liked / Meh — ответы «как было?» после ужина (сервер): понравившееся ставим чаще, «не зашло» — реже.
 	Liked []string `json:"liked,omitempty"`
 	Meh   []string `json:"meh,omitempty"`
+	// Память устройства нужна только на время подбора. В сохранённой неделе её нет.
+	TasteMemory []TasteSignal `json:"tasteMemory,omitempty"`
+	taste       *tasteProfile
 }
 
 // DishCount — сколько блюд в неделе без «доедаем вчерашнее», как в шапке недели на сайте.
@@ -452,33 +455,34 @@ type Goal struct {
 }
 
 type Plan struct {
-	ID           string              `json:"id"`
-	Params       Params              `json:"params"`
-	Lang         string              `json:"lang"`
-	Country      Country             `json:"country"`
-	Store        Store               `json:"store"`
-	Portions     float64             `json:"portions"`
-	SlotPortions map[string]float64  `json:"slotPortions,omitempty"` // порций на приём: кто ест дома
-	Members      []MemberView        `json:"members,omitempty"`
-	KidFactors   []float64           `json:"kidFactors,omitempty"` // по порядку Kids, ноль — EER не применён
-	Days         []Day               `json:"days"`
-	Shopping     []ShopGroup         `json:"shopping"`
-	Totals       Totals              `json:"totals"`
-	Budget       Budget              `json:"budget"`
-	Goal         Goal                `json:"goal"`
-	PriceSource  PriceSource         `json:"priceSource"`
-	KidsMenus    []KidMenu           `json:"kidsMenus"` // детские меню для детей в режиме «готовим отдельно»
-	Seed         int64               `json:"seed"`
-	Swaps        int                 `json:"swaps"`
-	Rejected     map[string][]string `json:"rejected,omitempty"` // "день:приём" → что уже отклонили
-	GeneratedAt  string              `json:"generatedAt"`
-	Warnings     []string            `json:"warnings"`
-	Notes        []string            `json:"notes"`              // пояснения (дети, источник цен)
-	Family       []string            `json:"family,omitempty"`   // имена аккаунтов, присоединившихся к плану; ставит транспорт
-	Bots         map[string]string   `json:"bots,omitempty"`     // мессенджер → ссылка, по которой бот подключает неделю; ставит транспорт
-	Occasion     *OccasionInfo       `json:"occasion,omitempty"` // событие вместо недели
-	Basket       *BasketInfo         `json:"basket,omitempty"`   // стол, который человек набрал сам
-	PrepDays     []PrepDay           `json:"prepDays,omitempty"` // режим заготовок: что готовить в дни заготовок
+	ID            string              `json:"id"`
+	Params        Params              `json:"params"`
+	Lang          string              `json:"lang"`
+	Country       Country             `json:"country"`
+	Store         Store               `json:"store"`
+	Portions      float64             `json:"portions"`
+	SlotPortions  map[string]float64  `json:"slotPortions,omitempty"` // порций на приём: кто ест дома
+	Members       []MemberView        `json:"members,omitempty"`
+	KidFactors    []float64           `json:"kidFactors,omitempty"` // по порядку Kids, ноль — EER не применён
+	Days          []Day               `json:"days"`
+	Shopping      []ShopGroup         `json:"shopping"`
+	Totals        Totals              `json:"totals"`
+	Budget        Budget              `json:"budget"`
+	Goal          Goal                `json:"goal"`
+	PriceSource   PriceSource         `json:"priceSource"`
+	KidsMenus     []KidMenu           `json:"kidsMenus"` // детские меню для детей в режиме «готовим отдельно»
+	Seed          int64               `json:"seed"`
+	Swaps         int                 `json:"swaps"`
+	ScheduleEdits int                 `json:"scheduleEdits,omitempty"` // переносы и пропуски не меняют счётчик замен
+	Rejected      map[string][]string `json:"rejected,omitempty"`      // "день:приём" → что уже отклонили
+	GeneratedAt   string              `json:"generatedAt"`
+	Warnings      []string            `json:"warnings"`
+	Notes         []string            `json:"notes"`              // пояснения (дети, источник цен)
+	Family        []string            `json:"family,omitempty"`   // имена аккаунтов, присоединившихся к плану; ставит транспорт
+	Bots          map[string]string   `json:"bots,omitempty"`     // мессенджер → ссылка, по которой бот подключает неделю; ставит транспорт
+	Occasion      *OccasionInfo       `json:"occasion,omitempty"` // событие вместо недели
+	Basket        *BasketInfo         `json:"basket,omitempty"`   // стол, который человек набрал сам
+	PrepDays      []PrepDay           `json:"prepDays,omitempty"` // режим заготовок: что готовить в дни заготовок
 }
 
 // Справочники для UI.

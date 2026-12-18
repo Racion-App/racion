@@ -221,6 +221,7 @@ func (c *Catalog) BuildOccasionWithSeed(o Occasion, p Params, guests int, seed i
 	}
 	p.BudgetValue = 0
 	p = c.Normalize(p)
+	p.taste = nil
 	lang := i18n.Lang(p.Lang)
 	e := c.effective(p)
 	pr := c.pricerFor(p)

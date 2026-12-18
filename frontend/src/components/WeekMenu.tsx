@@ -1,12 +1,13 @@
 import { useMemo, useState, type CSSProperties } from "react";
 import {
   Apple, ArrowRight, CalendarOff, Check, ChevronRight, CircleCheckBig, Clock3, Coffee,
-  CookingPot, Ellipsis, GlassWater, Heart, Refrigerator, Repeat2, Snowflake, Soup, Utensils,
+  CookingPot, Ellipsis, GlassWater, Heart, Refrigerator, RefreshCw, Repeat2, Snowflake, Soup, Utensils,
 } from "lucide-react";
 import { intlLocale, useT } from "../i18n";
 import { minutes } from "../lib/format";
 import { weekPhoto, weekPhotos } from "../lib/weekPhotos";
 import { slotLabel, type Day, type Dish, type Plan } from "../lib/types";
+import { memoryText } from "../i18n/tasteMemory";
 
 type Props = {
   plan: Plan;
@@ -15,6 +16,7 @@ type Props = {
   onDay: (day: number) => void;
   onRecipe: (day: number, index: number, side?: boolean) => void;
   onActions: (day: number, index: number) => void;
+  onSwap?: (day: number, slot: string) => void;
   onPeople: () => void;
   done: (day: number, index: number) => boolean;
 };
@@ -60,11 +62,11 @@ function People({ plan, current, onPeople }: Pick<Props, "plan" | "onPeople"> & 
   );
 }
 
-type CardProps = Pick<Props, "onRecipe" | "onActions"> & {
+type CardProps = Pick<Props, "onRecipe" | "onActions" | "onSwap"> & {
   dish: Dish; source?: string; index: number; day: number; compact: boolean; cooked: boolean;
 };
 
-function MealCard({ dish, source, day, index, compact, cooked, onRecipe, onActions }: CardProps) {
+function MealCard({ dish, source, day, index, compact, cooked, onRecipe, onActions, onSwap }: CardProps) {
   const { lang, t } = useT();
   const Icon = icons[dish.slot] ?? Utensils;
   const label = slotLabel(lang, dish.slot);
@@ -112,6 +114,12 @@ function MealCard({ dish, source, day, index, compact, cooked, onRecipe, onActio
                 <>{t(dish.leftover ? "recipe" : "recipe.cook")}<ArrowRight size={17} /></>}
             </span>
           )}
+          {showActions && onSwap && !compact && (
+            <button type="button" className="wm-swap" onClick={() => onSwap(day, dish.slot)} aria-haspopup="dialog"
+              title={t("dish.swap.title")} aria-label={t("dish.swap", { title: dish.title })}>
+              <RefreshCw size={16} aria-hidden /><span>{memoryText(lang).swap}</span>
+            </button>
+          )}
           {showActions && (
             <button type="button" className="wm-actions" onClick={() => onActions(day, index)}
               aria-label={`${t("more")} · ${dish.title}`} title={t("more")} aria-haspopup="dialog">
@@ -124,7 +132,7 @@ function MealCard({ dish, source, day, index, compact, cooked, onRecipe, onActio
   );
 }
 
-export function WeekMenu({ plan, day, week, onDay, onRecipe, onActions, onPeople, done }: Props) {
+export function WeekMenu({ plan, day, week, onDay, onRecipe, onActions, onPeople, onSwap, done }: Props) {
   const { lang, t } = useT();
   const locale = intlLocale(lang);
   const [filter, setFilter] = useState("");
@@ -155,7 +163,7 @@ export function WeekMenu({ plan, day, week, onDay, onRecipe, onActions, onPeople
   const count = entries.reduce((sum, e) => sum + e.count, 0);
   const showDish = (i: number, entry: typeof entries[number]["dishes"][number]) => (
     <MealCard key={entry.index} {...entry} day={i} compact={week} source={weekPhoto(entry.dish, photos)}
-      onRecipe={onRecipe} onActions={onActions} />
+      onRecipe={onRecipe} onActions={onActions} onSwap={onSwap} />
   );
   const duration = (v: number) => v > 0 && <span className="wm-time"><Clock3 size={16} aria-hidden />{minutes(v)}</span>;
   const empty = (skipped?: boolean) => <div className="wm-empty">{skipped && <CalendarOff size={19} aria-hidden />}{t(skipped ? "day.skipped" : "catalog.empty")}</div>;

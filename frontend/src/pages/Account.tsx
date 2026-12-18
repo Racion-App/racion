@@ -10,6 +10,8 @@ import { Showcase } from "../components/Showcase";
 import { OwnRecipeForm } from "../components/OwnRecipeForm";
 import { PurchaseReceipts } from "../components/PurchaseReceipts";
 import { MonthlyRecap } from "../components/MonthlyRecap";
+import { TastePanel } from "../components/TastePanel";
+import { memoryText } from "../i18n/tasteMemory";
 import { CollectionsPanel } from "../components/CollectionsPanel";
 import { TranslationLine } from "../components/TranslationStatus";
 import { PhotoField } from "../components/PhotoField";
@@ -64,6 +66,7 @@ export function Account() {
   const [name, setName] = useState(user?.name ?? "");
   const [nick, setNick] = useState(user?.nick ?? "");
   const [favorites, setFavorites] = useState<Favorite[] | null>(null);
+  const [memory, showMemory] = useState(false);
   const [familyRaw, setFamilyRaw] = useState<Family | null>(null);
   // Go отдаёт slots без поля, когда едят всё: приводим к пустому списку
   const setFamily = (f: Family | null) => setFamilyRaw(f && { ...f, adults: f.adults.map((m) => ({ ...m, slots: m.slots ?? [] })), kids: grownKids(f.kids) }); // возраст детей растёт сам с отметки ageAt
@@ -297,6 +300,11 @@ export function Account() {
           <div className="sc-m-columns">
             <nav className="sc-m-list" aria-label={t("account.tabs")}>
               {row("?tab=family", Users, "account.family", names || user.name || t("sc.member.shared"))}
+              <button type="button" className="sc-m-row tm-link" aria-haspopup="dialog" onClick={() => showMemory(true)}>
+                <span className="sc-m-icon"><Heart size={21} aria-hidden /></span>
+                <span><strong>{memoryText(lang).title}</strong><small>{memoryText(lang).subtitle}</small></span>
+                <ChevronRight size={17} aria-hidden />
+              </button>
               {row("?tab=plans", CalendarDays, "account.plans.aria", t("sc.member.plans"))}
               {row(prefix + "/potluck/new", Users, "potluck.title", potluckText(lang).tables)}
               {row("?tab=purchases", ReceiptText, "account.purchases", t("sc.member.period"))}
@@ -314,6 +322,8 @@ export function Account() {
               <Link className="sc-m-settings" to="?tab=settings"><Settings2 size={18}/>{t("sc.member.settings")}</Link>
             </div>
           </div>
+          {memory && <TastePanel key={user.id} family={family ? { members: family.adults, kids: family.kids } : user.defaults}
+            favorites={favorites} onFavorites={setFavorites} onClose={() => showMemory(false)} />}
           {!!favorites?.length && <>
             <div className="sc-m-title">
               <h2>{t("account.favs")}</h2>
