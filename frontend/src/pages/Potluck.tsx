@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 import { ArrowLeft, Check, ChevronDown, Copy, Link2, Plus, Share2, ShoppingBasket, Trash2, Users, Utensils, X } from "lucide-react";
 import { PotluckStart } from "../components/PotluckStart";
+import { PotluckRecipes } from "../components/PotluckRecipes";
+import { potluckLimit, recipePayload } from "../lib/potluck";
 import { potluckText } from "../i18n/potluck";
 import { SiteFooter } from "../components/SiteFooter";
 import { Showcase } from "../components/Showcase";
@@ -42,6 +44,9 @@ function Board({ id }: { id: string }) {
   const [selection, setSelection] = useState<Selection | null>(null);
   const [name, setName] = useState("");
   const [extra, setExtra] = useState("");
+  const [picker, setPicker] = useState(false);
+  const [added, setAdded] = useState<string>();
+  const addedRow = useRef<HTMLLIElement>(null);
   const [manual, setManual] = useState("");
   const dialog = useRef<HTMLDialogElement>(null);
   const opened = useRef(false);
@@ -90,6 +95,13 @@ function Board({ id }: { id: string }) {
   }, [notice]);
 
   useEffect(() => {
+    if (!added || picker) return;
+    addedRow.current?.scrollIntoView({ block: "center" });
+    const timer = window.setTimeout(() => setAdded(undefined), 3500);
+    return () => window.clearTimeout(timer);
+  }, [added, picker]);
+
+  useEffect(() => {
     if (selection) dialog.current?.showModal();
     else dialog.current?.close();
   }, [selection]);
@@ -122,10 +134,21 @@ function Board({ id }: { id: string }) {
       accept(result);
       track("potluck_" + action.action);
       if (action.action === "add") { setExtra(""); setFilter("all"); }
+      if (action.action === "addRecipes") {
+        setFilter("all");
+        setAdded(action.recipes[0].recipeId);
+      }
       if (action.action === "release" && !result.dishes.some((d) => d.mine)) setFilter("all");
       if (action.action === "claim" && filter === "free" && result.dishes.every(d => d.name)) setFilter("all");
       setSelection(null);
     } catch (e) {
+      if (action.action === "addRecipes") {
+        if (e instanceof ApiError && e.status === 409) {
+          setRetry(x => x + 1);
+          return t("potluck.conflict");
+        }
+        return e instanceof ApiError && e.status === 403 ? t("potluck.device") : copyText.addRecipesError;
+      }
       if (e instanceof ApiError && e.status === 409) {
         setSelection(null);
         setError(t(action.action === "add" ? "potluck.addError" : "potluck.conflict"));
@@ -201,6 +224,10 @@ function Board({ id }: { id: string }) {
     </div>
     <div className="pt-grid">
       <section className="pt-dishes">
+        {host && <button type="button" className="pt-catalog-open" disabled={busy || dishes.length >= potluckLimit}
+          onClick={() => setPicker(true)}>
+          <Plus size={19} aria-hidden />{dishes.length >= potluckLimit ? copyText.full : copyText.fromCatalog}
+        </button>}
         <div className="pt-tabs">{(["all","free","mine"] as const).map((key,i) =>
             <button key={key} type="button" aria-pressed={key === filter} onClick={() => setFilter(key)}>
               {t("potluck." + key)} <span>{[dishes.length, free, mine.length][i]}</span>
@@ -210,11 +237,12 @@ function Board({ id }: { id: string }) {
         <ul className="pt-rows">
           {dishes.map((dish, index) => {
             if ((filter === "mine" && !dish.mine) || (filter === "free" && dish.name)) return null;
-            return <li key={index + ":" + dish.title} className={dish.mine ? "is-mine" : ""}>
+            const recent = !!added && dish.recipeId === added;
+            return <li key={index + ":" + dish.title} ref={recent ? addedRow : undefined} className={recent ? "pt-added" : dish.mine ? "is-mine" : ""}>
               {dish.image ? <img src={dish.image} loading="lazy" alt="" /> : <div className="pt-placeholder"><Utensils size={22} /></div>}
               <div className="pt-dish">
                 {dish.recipeId ? <a href={prefix + "/recipe/" + encodeURIComponent(dish.recipeId)} target="_blank" rel="noopener noreferrer">{dish.title}</a> : <strong>{dish.title}</strong>}
-                {dish.servings && <small>{t("table.portions")} · {dish.servings}</small>}
+                {dish.servings && <small>{t("table.portions")} · {dish.servings}{recent && <b role="status"> · {copyText.added}</b>}</small>}
                 {dish.name && <span className="pt-person">{dish.mine && <Check size={15} />}
                   {dish.mine ? t("potluck.yours") + " · " + dish.name : t("potluck.taken", {name: dish.name})}
                 </span>}
@@ -230,7 +258,7 @@ function Board({ id }: { id: string }) {
         {host && <form className="pt-add" onSubmit={(e) => { e.preventDefault(); void change({ action:"add", name:extra.trim() }); }}>
           <label htmlFor="pt-extra">{t("potluck.custom")}</label>
           <div><input id="pt-extra" value={extra} maxLength={64} onChange={(e) => setExtra(e.target.value)} placeholder={t("potluck.sample")} />
-            <button className="btn btn-soft" disabled={busy || !extra.trim() || dishes.length >= 60}><Plus size={16} />{t("add")}</button></div>
+            <button className="btn btn-soft" disabled={busy || !extra.trim() || dishes.length >= potluckLimit}><Plus size={16} />{t("add")}</button></div>
         </form>}
       </section>
       <aside id="my-list">
@@ -238,6 +266,8 @@ function Board({ id }: { id: string }) {
         <p className="pt-privacy">{t("potluck.privacy")}</p>
       </aside>
     </div>
+    {picker && host && <PotluckRecipes guests={board.guests} dishes={dishes} onClose={() => setPicker(false)}
+      onApply={picks => change({ action: "addRecipes", recipes: recipePayload(picks, board.guests) })} />}
     <dialog ref={dialog} className="pt-dialog" aria-labelledby="pt-question" onCancel={() => {setSelection(null);setError("");}}>
       {selection && <form onSubmit={e => { e.preventDefault(); void change({ action:"claim",index:selection.index,name:name.trim() },selection.version); }}>
         <button className="btn btn-ghost pt-close" type="button" aria-label={t("close")} onClick={() => {setSelection(null);setError("");}}><X size={19}/></button>

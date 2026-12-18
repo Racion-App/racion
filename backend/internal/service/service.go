@@ -174,7 +174,7 @@ func New(repos Repos, catalog *planner.CatalogRef, subscriber, baseURL string) *
 	social := &Social{repo: repos.Social, recipes: recipes}
 	family := &Family{repo: repos.Households}
 	return &Services{
-		Potlucks:    &Potlucks{repo: repos.Potlucks},
+		Potlucks:    &Potlucks{repo: repos.Potlucks, catalog: catalog},
 		TastePairs:  &TastePairs{repo: repos.TastePairs, catalog: catalog},
 		Accounts:    &Accounts{users: repos.Users, resets: repos.Resets, sessions: repos.Sessions, plans: repos.Plans, dislikes: repos.Dislikes, purchases: repos.Purchases, catalog: catalog, baseURL: strings.TrimRight(baseURL, "/")},
 		Plans:       &Plans{plans: repos.Plans, checks: repos.Checks, purchases: repos.Purchases, extras: repos.Extras, dislikes: repos.Dislikes, members: repos.PlanMembers, recipes: recipes, social: social, family: family, catalog: catalog, collections: NewCollections(repos.Collections, recipes)},

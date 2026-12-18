@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowDown, ArrowLeft, ArrowRight, Check, ChevronRight, Minus, PartyPopper, Plus, Salad, Sandwich, Users, Utensils, Wallet } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowRight, BookOpen, Check, ChevronRight, Minus, PartyPopper, Plus, Salad, Sandwich, Users, Utensils, Wallet, X } from "lucide-react";
 import { intlLocale, useT } from "../i18n";
 import { potluckText } from "../i18n/potluck";
 import { api, ApiError, type PotluckBoard, type PotluckSummary } from "../lib/api";
 import { track } from "../lib/analytics";
-import { guestPresets, menuStyles, potluckSettings, potluckSource, type MenuStyle } from "../lib/potluck";
+import { extraDishes, guestPresets, menuStyles, potluckLimit, potluckSettings, potluckSource, recipePayload, type DishPick, type MenuStyle } from "../lib/potluck";
+import { PotluckRecipes } from "./PotluckRecipes";
 
 const icons = { classic: Salad, cheap: Wallet, lavish: PartyPopper, buffet: Sandwich };
 
@@ -85,6 +86,9 @@ export function PotluckStart({ query }: { query: URLSearchParams }) {
   const { plan, country } = defaults;
   const [count, setCount] = useState(defaults.guests);
   const [style, setStyle] = useState<MenuStyle>(defaults.style);
+  const [onlyRecipes, setOnlyRecipes] = useState(false);
+  const [picker, setPicker] = useState(false);
+  const [picks, setPicks] = useState<DishPick[]>([]);
   const [title, setTitle] = useState("");
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState("");
@@ -95,12 +99,17 @@ export function PotluckStart({ query }: { query: URLSearchParams }) {
   const first = useRef(true);
   const submitted = useRef(false);
   const board = preview?.board;
-  const ready = !!board && source === preview?.source && (!!plan || board.guests === Number(count));
+  const ready = onlyRecipes ? !!source : !!board && source === preview?.source && (!!plan || board.guests === Number(count));
   const pending = !!source && !ready && failed !== source;
   const invalid = !source || (!plan && board && preview.source === source && board.guests !== Number(count));
+  const base = onlyRecipes ? [] : board?.dishes ?? [];
+  const guests = onlyRecipes ? Number(count) : board?.guests ?? Number(count);
+  const extras = extraDishes(picks, base, guests);
+  const menu = [...extras, ...base];
+  const canCreate = ready && menu.length > 0 && menu.length <= potluckLimit && !creating;
 
   useEffect(() => {
-    if (!source) return;
+    if (!source || onlyRecipes) return;
     const controller = new AbortController();
     const wait = window.setTimeout(async () => {
       try {
@@ -115,22 +124,24 @@ export function PotluckStart({ query }: { query: URLSearchParams }) {
       }
     }, first.current ? 0 : 240);
     return () => { window.clearTimeout(wait); controller.abort(); };
-  }, [source, retry]);
+  }, [source, retry, onlyRecipes]);
 
   async function create() {
-    if (!ready || submitted.current) return;
+    if (!canCreate || submitted.current) return;
     submitted.current = true;
     setCreating(true);
     setError("");
     try {
-      const result = await api.createPotluck(source, title.trim());
+      const result = await api.createPotluck(source, title.trim(), recipePayload(extras, guests), onlyRecipes);
       track("potluck_created", { guests: result.guests, dishes: result.dishes.length });
       // Загружаем приглашение без счётчиков публичной страницы.
       window.location.replace(prefix + "/potluck/" + encodeURIComponent(result.id));
     } catch (e) {
       submitted.current = false;
       setCreating(false);
-      setError(e instanceof ApiError && e.status === 400 && title.trim() ? copy.titleError : copy.createError);
+      setError(e instanceof ApiError && e.status === 400
+        ? extras.length ? copy.addRecipesError : title.trim() ? copy.titleError : copy.createError
+        : copy.createError);
     }
   }
 
@@ -146,7 +157,7 @@ export function PotluckStart({ query }: { query: URLSearchParams }) {
         <div className="pt-section-title">
           <h2>{copy.newTable}</h2>
           <a className="pt-jump" href="#pt-menu">
-            {t("potluck.preview")}{ready && board && " · " + board.dishes.length} <ArrowDown size={16} aria-hidden />
+            {t("potluck.preview")}{ready && " · " + menu.length} <ArrowDown size={16} aria-hidden />
           </a>
         </div>
         <fieldset disabled={creating}>
@@ -176,18 +187,27 @@ export function PotluckStart({ query }: { query: URLSearchParams }) {
             <div className="pt-label" id="pt-style">{copy.style}</div>
             <div className="pt-styles" role="group" aria-labelledby="pt-style">
               {menuStyles.map(key => {
-                const Icon = style === key ? Check : icons[key];
-                return <button type="button" key={key} aria-pressed={style === key} onClick={() => setStyle(key)}>
+                const active = !onlyRecipes && style === key;
+                const Icon = active ? Check : icons[key];
+                return <button type="button" key={key} aria-pressed={active} onClick={() => { setOnlyRecipes(false); setStyle(key); }}>
                   <Icon size={18} aria-hidden />{copy[key]}
                 </button>;
               })}
+              <button type="button" className="pt-own-menu" aria-pressed={onlyRecipes} onClick={() => setOnlyRecipes(true)}>
+                {onlyRecipes ? <Check size={18} aria-hidden /> : <Utensils size={18} aria-hidden />}{copy.emptyMenu}
+              </button>
             </div>
           </>}
+          <button type="button" className="pt-catalog-open" disabled={!ready} onClick={() => setPicker(true)}>
+            <BookOpen size={19} aria-hidden />{copy.fromCatalog}{!!extras.length && " · " + extras.length}<ChevronRight size={17} aria-hidden />
+          </button>
+          {ready && !menu.length && <p className="pt-hint">{copy.noDishes}</p>}
+          {ready && menu.length > potluckLimit && <p role="alert">{copy.full}</p>}
           <label className="pt-label" htmlFor="pt-name">{copy.label} <small>({copy.optional})</small></label>
           <input id="pt-name" className="ym-disable-keys" autoComplete="off" value={title} maxLength={64}
             onChange={e => { setTitle(e.target.value); setError(""); }} placeholder={copy.sample} />
           {error && <p role="alert">{error}</p>}
-          <button type="submit" className="btn btn-primary pt-submit" disabled={!ready || creating} aria-busy={creating || pending}>
+          <button type="submit" className="btn btn-primary pt-submit" disabled={!canCreate} aria-busy={creating || pending}>
             {pending && !invalid ? copy.calculating : t("potluck.create")} <ArrowRight size={18} aria-hidden />
           </button>
           <p className="pt-hint">{copy.saveHint}</p>
@@ -196,26 +216,34 @@ export function PotluckStart({ query }: { query: URLSearchParams }) {
       <section className="pt-preview" id="pt-menu" tabIndex={-1} aria-busy={pending}>
         <div className="pt-section-title">
           <h2>{t("potluck.preview")}</h2>
-          <small aria-live="polite">{ready && board && <><Users size={16} aria-hidden />{t("potluck.guestCount")} · {board.guests}</>}</small>
+          <small aria-live="polite">{ready && <><Users size={16} aria-hidden />{t("potluck.guestCount")} · {guests}</>}</small>
         </div>
-        {source && (failed === source || invalid) && <div className="pt-alert" role="alert">
+        {!onlyRecipes && source && (failed === source || invalid) && <div className="pt-alert" role="alert">
           {plan ? t("potluck.missing") : copy.previewError}
           <button className="btn btn-soft btn-sm" onClick={() => { setFailed(""); refresh(n => n + 1); }}>{t("offline.retry")}</button>
         </div>}
         {!board && pending && <div className="skeleton pt-menu-load" />}
-        {board && <ul className={"pt-rows" + (ready ? "" : " is-stale")} inert={!ready}>
-          {board.dishes.map((dish, index) => <li key={index + ":" + dish.title}>
+        {ready && !menu.length && <button type="button" className="pt-catalog-open" disabled={creating} onClick={() => setPicker(true)}>
+          <Plus size={18} aria-hidden />{copy.fromCatalog}
+        </button>}
+        {!!menu.length && <ul className={"pt-rows" + (ready ? "" : " is-stale")} inert={!ready}>
+          {menu.map((dish, index) => <li key={index + ":" + dish.title}>
             {dish.image ? <img src={dish.image} loading="lazy" alt="" /> : <div className="pt-placeholder"><Utensils size={22} /></div>}
             <div className="pt-dish">
               {dish.recipeId ? <a href={prefix + "/recipe/" + encodeURIComponent(dish.recipeId)} target="_blank" rel="noopener noreferrer">{dish.title}</a> : <strong>{dish.title}</strong>}
-              {!!dish.servings && <small>{t("table.portions")} · {dish.servings}</small>}
+              {!!dish.servings && <small>{t("table.portions")} · {dish.servings}{index < extras.length && <b> · {copy.extra}</b>}</small>}
             </div>
+            {index < extras.length && <button type="button" className="pt-drop" disabled={creating}
+              aria-label={copy.removeSelected + " · " + dish.title}
+              onClick={() => setPicks(picks.filter(r => r.recipeId !== dish.recipeId))}><X size={17} /></button>}
           </li>)}
         </ul>}
-        {board && <button className="btn btn-primary pt-submit pt-end" type="button" disabled={!ready || creating} onClick={create}>
+        {!!menu.length && <button className="btn btn-primary pt-submit pt-end" type="button" disabled={!canCreate} onClick={create}>
           {t("potluck.create")} <ArrowRight size={18} aria-hidden />
         </button>}
       </section>
     </div>
+    {picker && <PotluckRecipes guests={guests} dishes={base} country={country} initial={picks}
+      onClose={() => setPicker(false)} onApply={next => { setPicks(next); setError(""); }} />}
   </main>;
 }

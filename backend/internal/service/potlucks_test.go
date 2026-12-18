@@ -47,23 +47,24 @@ func TestPotluckStartNamed(t *testing.T) {
 }
 
 func TestPotluckRolesAndVersion(t *testing.T) {
+	svc := &Potlucks{}
 	b := domain.Potluck{Host: "host-secret", Version: 1, Claims: map[int]domain.PotluckClaim{}, Menu: planner.PotluckMenu{Dishes: []planner.PotluckDish{{Title: "Вода", Custom: true}, {Title: "Лёд", Custom: true}}}}
 	first, second := 0, 1
 	take := PotluckChange{Version: 1, Action: "claim", Index: &second, Name: "  Маша  "}
-	if err := applyPotluckChange(&b, "guest-secret", take); err != nil {
+	if err := svc.applyChange(&b, "guest-secret", take); err != nil {
 		t.Fatal(err)
 	}
 	b.Version++
-	if err := applyPotluckChange(&b, "stranger", take); err != domain.ErrConflict {
+	if err := svc.applyChange(&b, "stranger", take); err != domain.ErrConflict {
 		t.Fatal("stale claim", err)
 	}
 	take.Version = 2
-	if err := applyPotluckChange(&b, "stranger", take); err != domain.ErrConflict {
+	if err := svc.applyChange(&b, "stranger", take); err != domain.ErrConflict {
 		t.Fatal("already taken", err)
 	}
 	take.Index = &first
 	take.Name = "маша"
-	if err := applyPotluckChange(&b, "stranger", take); err == nil {
+	if err := svc.applyChange(&b, "stranger", take); err == nil {
 		t.Fatal("name collision")
 	}
 	guest := potluckView(b, "guest-secret")
@@ -80,19 +81,20 @@ func TestPotluckRolesAndVersion(t *testing.T) {
 		{Action: "remove", Version: 2, Index: &first},
 		{Action: "add", Version: 2, Name: "Вилки"},
 	} {
-		if err := applyPotluckChange(&b, "stranger", change); err != domain.ErrForbidden {
+		if err := svc.applyChange(&b, "stranger", change); err != domain.ErrForbidden {
 			t.Fatal(change, err)
 		}
 	}
-	if err := applyPotluckChange(&b, b.Host, PotluckChange{Action: "remove", Version: 2, Index: &first}); err != nil || b.Claims[0].Name != "Маша" {
+	if err := svc.applyChange(&b, b.Host, PotluckChange{Action: "remove", Version: 2, Index: &first}); err != nil || b.Claims[0].Name != "Маша" {
 		t.Fatal("claim must follow its dish", err)
 	}
-	if err := applyPotluckChange(&b, b.Host, PotluckChange{Action: "release", Version: 2, Index: &first}); err != nil || len(b.Claims) > 0 {
+	if err := svc.applyChange(&b, b.Host, PotluckChange{Action: "release", Version: 2, Index: &first}); err != nil || len(b.Claims) > 0 {
 		t.Fatal(err)
 	}
 }
 
 func TestPotluckInvalidChange(t *testing.T) {
+	svc := &Potlucks{}
 	b := domain.Potluck{Host: "owner", Version: 1, Claims: map[int]domain.PotluckClaim{}, Menu: planner.PotluckMenu{Dishes: []planner.PotluckDish{{Title: "Вода", Custom: true}}}}
 	i, negative, overflow := 0, -1, 1
 	for _, c := range []PotluckChange{
@@ -102,7 +104,7 @@ func TestPotluckInvalidChange(t *testing.T) {
 		{Action: "remove", Index: &i}, {Action: "add", Name: "вода"}, {Action: "unknown", Index: &i},
 	} {
 		c.Version = 1
-		if err := applyPotluckChange(&b, "owner", c); err == nil {
+		if err := svc.applyChange(&b, "owner", c); err == nil {
 			t.Fatal(c)
 		}
 	}

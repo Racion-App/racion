@@ -1,5 +1,14 @@
 [
  {
+  "version": "1.83",
+  "date": "2026-12-18",
+  "title": {"ru": "Рецепты для общего стола", "en": "Recipes for your shared table"},
+  "items": {
+   "ru": ["В «Кто что несёт?» можно собрать своё меню с нуля или дополнить готовое. Организатор может добавить блюда из каталога, даже если гости уже получили ссылку.", "Выбери сразу несколько рецептов и укажи порции для каждого. Когда гость нажмёт «Беру», продукты для блюда появятся в его списке покупок."],
+   "en": ["Start a shared table from scratch or add to an existing menu. Hosts can add recipes from the catalog even after sharing the invitation.", "Pick several recipes at once and set the servings for each one. When a guest claims a dish, its ingredients appear on their shopping list."]
+  }
+ },
+ {
   "version": "1.82",
   "date": "2026-12-18",
   "title": {"ru": "«Кто что несёт?» для компаний от 1 до 40 человек", "en": "Shared tables for 1 to 40 people"},
