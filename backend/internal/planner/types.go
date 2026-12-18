@@ -283,9 +283,10 @@ type Params struct {
 	// вычитает одну типовую упаковку каждого.
 	Have []string `json:"have,omitempty"`
 	// BuyPantry включает базовые продукты в подбор и чек. Явные запасы Have вычитаются всегда.
-	BuyPantry   bool         `json:"buyPantry,omitempty"`
-	DinnerPrefs []DinnerPref `json:"dinnerPrefs,omitempty"`
-	variety     bool         // только для сравнения двух вариантов одной и той же заявки
+	BuyPantry   bool            `json:"buyPantry,omitempty"`
+	DinnerPrefs []DinnerPref    `json:"dinnerPrefs,omitempty"`
+	variety     bool            // только для сравнения двух вариантов одной и той же заявки
+	shared      map[string]bool // временное предпочтение при сборке из присланной недели
 	// Compact — «меньше разных продуктов»: неделя из повторяющихся продуктов, чтобы покупать меньше позиций
 	Compact bool `json:"compact,omitempty"`
 	// ExcludeRecipes — нелюбимые рецепты из личного кабинета; сервер подставляет сам, из квиза не приходит.

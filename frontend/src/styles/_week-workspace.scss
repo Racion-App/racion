@@ -29,7 +29,7 @@
   .wk-width { margin: auto; width: min(1160px, 92%); }
   main.wk-width { padding: 31px 0 60px; }
   .wk-head { background: var(--wk-card); border-bottom: 1px solid var(--wk-line); }
-  .wk-head .wk-width, .wk-lead, .wk-shophead, .wk-date, .wk-shopbar, .wk-head-tools,
+  .wk-head .wk-width, .wk-lead, .wk-views, .wk-shophead, .wk-date, .wk-shopbar, .wk-head-tools,
   .wk-brand, .wk-tools, .wk-head nav, .wk-filters { display: flex; align-items: center; gap: 10px; }
   .wk-head .wk-width, .wk-lead, .wk-shophead { justify-content: space-between; }
   .wk-head .wk-width { height: 75px; }
@@ -47,6 +47,12 @@
   .wk-outline, .wk-filters button { background: var(--wk-card); border: 1px solid var(--wk-line); }
   .wk-primary, .wk-filters [aria-pressed=true] { color: white; font-weight: 650; background: #0865dc; border-color: #0865dc; }
   .wk-primary { min-height: 48px; }
+  .wk-lead, .wk-views { flex-wrap: wrap; }
+  .wk-views > .btn {
+    min-height: 48px; border-radius: 15px; gap: 8px; white-space: normal; text-decoration: none;
+    @media print { display: none; }
+  }
+  .wk-views > .btn-soft { background: var(--wk-card); border-color: var(--wk-line); color: var(--wk-blue); }
   .wk-date { gap: 18px; }
   .wk-family { min-height: 40px; font-size: 14px; color: var(--wk-sub); gap: 6px; }
   .wk-modes {
@@ -165,6 +171,7 @@
   @media (hover: hover) {
     .wk-product-main:hover strong, button.wk-use:hover strong, .wk-action:hover, .wk-shopinfo:hover b, .wk-family:hover { color: var(--wk-blue); }
     .wk-primary:hover { background: #005aca; }
+    .wk-views > .btn-soft:hover { background: var(--wk-soft); border-color: var(--wk-blue); }
   }
   @media (max-width: 940px) {
     .wk-head-tools span { display: none; }
@@ -188,6 +195,9 @@
     .wk-lead { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); }
     .wk-date { justify-content: space-between; gap: 6px; }
     .wk-family { min-height: 35px; font-size: 13px; gap: 5px; }
+    .wk-views { gap: 8px; }
+    .wk-views > .btn { min-height: 45px; flex: 1 1 auto; }
+    .wk-modes { flex: 1 1 240px; }
     .wk-modes button { flex: 1; min-height: 37px; padding: 0 4px; gap: 6px; }
     .wk-tools { gap: 0 14px; button { font-size: 13px; } }
     .wk-shopbar, .wk-jump {

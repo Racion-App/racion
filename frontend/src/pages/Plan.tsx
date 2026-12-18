@@ -6,6 +6,7 @@ import { InstallNudge } from "../components/InstallSheet";
 import { OfferCard, useOffer } from "../components/OfferCard";
 import { TopBar } from "../components/TopBar";
 import { MenuPoster } from "../components/MenuPoster";
+import { sharedDishIds } from "../lib/sharedWeek";
 import { WeekWorkspace } from "../components/WeekWorkspace";
 import { RecipeSheet } from "../components/RecipeSheet";
 import { CartSheet } from "../components/CartSheet";
@@ -579,7 +580,7 @@ function PlanView({ id }: { id: string }) {
   }
 
   const dishCount = plan.days.reduce((n, d) => n + d.dishes.filter((x) => !x.leftover).length, 0);
-  const canPlanNextWeek = !plan.occasion && !plan.basket && bought.n > 0 && plan.days.length > 0;
+  const canPlanNextWeek = !shared && !plan.occasion && !plan.basket && bought.n > 0 && plan.days.length > 0;
   const region = plan.params.region || plan.priceSource.regionCode;
   const delivery = localGroceryDelivery(plan.country.code, region);
 
@@ -714,10 +715,23 @@ function PlanView({ id }: { id: string }) {
     </div>
   );
   const standardWeek = weeklyMeals && plan.days.length === 7;
+  // Получатель заполняет свою анкету. Идентификаторы блюд передаём только внутри вкладки.
+  const startOwnWeek = shared && !storeMode && (
+    <Link className="btn btn-primary receipt__start" to={`${lang === "ru" ? "" : "/" + lang}/?s=1&source=shared_plan`}
+      state={{ sharedDishes: sharedDishIds(plan) }}
+      onClick={() => track("plan_restart", { source: "shared_plan" })}>
+      <CalendarPlus size={18} aria-hidden /> {t("page.foot.plan")}
+    </Link>
+  );
+  const story = !storeMode && !shared && standardWeek &&
+    (lang === "ru" || lang === "en") && sharedDishIds(plan).length > 0 && (
+      <MenuPoster plan={plan} lang={lang} />
+    );
   if (standardWeek && !details) {
     return (
       <>
         <WeekWorkspace plan={plan} store={storeMode} onStore={setMode} shared={shared}
+          menuAction={startOwnWeek || story}
           purchase={purchase} boughtExtras={extras.filter(e => checked["extra:" + e.id]).length}
           extraCount={extras.length} additions={shoppingExtras} offlineStatus={offlineStatus}
           calorieAlert={far && <button type="button" className="wk-alert wk-over" onClick={() => { setView("all"); setDetails(true); window.scrollTo(0, 0); }}>
@@ -757,7 +771,7 @@ function PlanView({ id }: { id: string }) {
             </span>
           ) : (
             <span className="topbar__actions">
-              {!user && (
+              {!user && !shared && (
                 <Link to={`/login?plan=${id}`} className="btn btn-ghost btn-sm" onClick={() => track("plan_save_cta")}>
                   <UserRound size={16} aria-hidden /> {t("plan.save")}
                 </Link>
@@ -804,12 +818,7 @@ function PlanView({ id }: { id: string }) {
               </span>
             )}
           </div>
-          {shared && !storeMode && (
-            <Link className="btn btn-primary receipt__start" to={`${lang === "ru" ? "" : "/" + lang}/?s=1&source=shared_plan`}
-              onClick={() => track("plan_restart", { source: "shared_plan" })}>
-              <CalendarPlus size={18} aria-hidden /> {t("page.foot.plan")}
-            </Link>
-          )}
+          {startOwnWeek}
           {plan.occasion && (
             <Link className="btn btn-soft potluck-start" to={`/potluck/new?plan=${encodeURIComponent(plan.id)}`}>
               <Users size={18} aria-hidden /> {t("potluck.title")}
@@ -904,10 +913,7 @@ function PlanView({ id }: { id: string }) {
               <Users size={13} aria-hidden /> {t("plan.family")}: {plan.family.join(", ")}
             </p>
           )}
-          {!storeMode && !shared && !plan.occasion && !plan.basket && plan.days.length === 7 &&
-            (lang === "ru" || lang === "en") && plan.days.some(day => !day.skipped && day.dishes.some(d => !d.own)) && (
-              <MenuPoster plan={plan} lang={lang} />
-            )}
+          {story}
           <div className="receipt__source">
             {official ? (
               <>
@@ -928,7 +934,7 @@ function PlanView({ id }: { id: string }) {
             <Info size={18} aria-hidden />
             <span>
               {[...plan.warnings, ...plan.notes].join(" ")}
-              {hasLimits && (
+              {!shared && hasLimits && (
                 <button type="button" className="btn btn-soft btn-sm receipt__warn-btn" disabled={rebuilding} onClick={rebuildWithoutLimits}>
                   <Unlock size={15} aria-hidden /> {t("plan.limits.clear")}
                 </button>
@@ -1343,8 +1349,10 @@ function PlanView({ id }: { id: string }) {
                 const tools: { key: string; icon: ReactNode; label: string; title?: string; cls?: string; on: () => void }[] = [
                   { key: "print", icon: <Printer size={20} aria-hidden />, label: t("plan.print"), on: () => { track("plan_print"); window.print(); } },
                 ];
-                if (user) tools.push({ key: "invite", icon: <Users size={20} aria-hidden />, label: t("plan.family.invite"), on: invite });
-                if (user) tools.push({ key: "repeat", icon: <CopyPlus size={20} aria-hidden />, label: t("plan.repeat"), title: t("plan.repeat.title"), on: repeat });
+                if (user && !shared) {
+                  tools.push({ key: "invite", icon: <Users size={20} aria-hidden />, label: t("plan.family.invite"), on: invite });
+                  tools.push({ key: "repeat", icon: <CopyPlus size={20} aria-hidden />, label: t("plan.repeat"), title: t("plan.repeat.title"), on: repeat });
+                }
                 tools.push({ key: "share", icon: <Share2 size={20} aria-hidden />, label: t("plan.share"), on: share });
                 if (user && aiOn) tools.push({ key: "ai", icon: <Sparkles size={20} aria-hidden />, label: t("chat.title"), cls: "actionbar__ai", on: () => { setChatOpen(true); track("plan_chat_open"); } });
                 return (

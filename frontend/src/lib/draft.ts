@@ -16,6 +16,8 @@ export function isLentPreset(d: Partial<Params>): boolean {
 
 export function readDraft(): Partial<Params> {
   const d = readJSON<Partial<Params>>(DRAFT_KEY, {});
+  // В параметрах сохранённой недели сервер опускает пустой список приёмов.
+  if (Array.isArray(d.members)) d.members = d.members.map(member => ({ ...member, slots: member.slots ?? [] }));
   if (isLentPreset(d)) {
     const clean = { ...d, excludeTags: [], allergens: [], goal: "none", members: d.members?.map((m) => ({ ...m, goal: "none" })) };
     writeJSON(DRAFT_KEY, clean);

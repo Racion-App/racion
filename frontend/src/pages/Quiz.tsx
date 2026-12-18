@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { sharedWeekText } from "../i18n/sharedWeek";
+import { sharedRecipeIds } from "../lib/sharedWeek";
 import { AlertCircle, ArrowLeft, ArrowRight, CalendarDays, Check, ChefHat, ChevronRight, FolderOpen, ChevronDown, RefreshCw } from "lucide-react";
 import { QuizOverview, QuizModeSwitch } from "../components/QuizOverview";
 import { QuizHousehold, QuizGoals } from "../components/QuizHousehold";
@@ -113,6 +115,18 @@ export function Quiz() {
   const { user } = useAuth();
   const { t, tn, lang } = useT();
   const [sp, setSp] = useSearchParams();
+  const { state } = useLocation();
+  // Переживает обновление текущего шага. В URL, черновик и профиль блюда не попадают.
+  const sharedState = useMemo(() => {
+    if (sp.get("source") !== "shared_plan") return undefined;
+    const sharedDishes = sharedRecipeIds(state?.sharedDishes);
+    return sharedDishes.length ? { sharedDishes, useShared: state?.useShared !== false } : undefined;
+  }, [sp, state]);
+  const sharedDishes = sharedState?.sharedDishes ?? [];
+  const useShared = sharedState?.useShared ?? false;
+  const setUseShared = (checked: boolean) => setSp(sp, {
+    replace: true, preventScrollReset: true, state: { sharedDishes, useShared: checked },
+  });
   // При смене шага URL меняется. Сохраняем только известные точки входа.
   const [entry] = useState(() => {
     const source = sp.get("source");
@@ -294,7 +308,7 @@ export function Quiz() {
   const nextStart = nextWeekStart(lastPlan?.startDate);
   const quickButton = useRef<HTMLButtonElement>(null);
   const quickSeen = useRef(false);
-  const showQuickStart = home && !!lastPlan && !eventPreset && !p.collection && !budgetEntry;
+  const showQuickStart = home && !sharedDishes.length && !!lastPlan && !eventPreset && !p.collection && !budgetEntry;
   const testBudgetLink = lang === "ru" && home && !budgetEntry && !p.collection && !sp.has("event") && !sp.has("collection");
   const budgetSeen = useRef(false);
   useEffect(() => {
@@ -467,19 +481,19 @@ export function Quiz() {
     if (!sp.has("kid") && !sp.has("weeklyBudget") && !sp.has("collection")) return;
     const next = new URLSearchParams(sp);
     for (const key of ["kid", "weeklyBudget", "budgetCountry", "adults", "collection"]) next.delete(key);
-    setSp(next, { replace: true });
+    setSp(next, { replace: true, state: sharedState });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const go = (n: number) => {
     const next = new URLSearchParams(sp);
     next.set("s", String(n));
-    setSp(next);
+    setSp(next, { state: sharedState });
   };
   const changeMode = (nextPro: boolean) => {
     if (busy || nextPro === pro) return;
     try { localStorage.setItem(quizModeKey, nextPro ? "pro" : "steps"); } catch { /* только в этой вкладке */ }
     const next = new URLSearchParams(sp);
     next.delete("mode");
-    if (sp.has("mode")) setSp(next, { replace: true });
+    if (sp.has("mode")) setSp(next, { replace: true, state: sharedState });
     setEditing(0);
     setPro(nextPro);
     window.scrollTo({ top: 0 });
@@ -497,9 +511,9 @@ export function Quiz() {
     else {
       const next = new URLSearchParams(sp);
       next.set("s", "4");
-      setSp(next, { replace: true });
+      setSp(next, { replace: true, state: sharedState });
     }
-  }, [step, skipGoal, setSp, sp, pro]);
+  }, [step, skipGoal, setSp, sp, pro, sharedState]);
   const originalBudget = useRef<{ value: number; multiplier: number } | null>(null);
   const set = (patch: Partial<Params>) => {
     if (patch.budgetValue !== undefined && !patch.budgetMode) originalBudget.current = null;
@@ -607,7 +621,7 @@ export function Quiz() {
     }
     track("plan_submit", { ...entry, mode: pro ? "pro" : "steps", country: p.country, store: p.store, region: p.region, adults: p.adults, kids: p.kids.length, goal: p.goal, budgetMode: p.budgetMode, budgetValue: p.budgetValue });
     try {
-      const plan = await api.createPlan({ ...p, startDate: startDate ?? start });
+      const plan = await api.createPlan({ ...p, startDate: startDate ?? start }, useShared && sharedDishes.length ? sharedDishes : undefined);
       if (startDate) track("quick_rebuild_created", { account: !!user });
       rememberNames(plan);
       track("plan_created", { ...entry, mode: pro ? "pro" : "steps", id: plan.id, cost: plan.totals.cost, ...(kidEntry && { source: kidEntry.source, age: kidEntry.age }) });
@@ -625,7 +639,13 @@ export function Quiz() {
       .sort((a, b) => a.name.localeCompare(b.name, "ru"))
       .map(r => ({ value: r.code, label: r.name, sub: r.kind === "city" ? names.get(r.parent) : undefined }));
   }, [meta]);
-  const showIntro = !eventPreset && !p.collection && !(eventId && !occasions.length);
+  const showIntro = !sharedDishes.length && !eventPreset && !p.collection && !(eventId && !occasions.length);
+  const [sharedLabel, sharedHint] = sharedWeekText(lang);
+  const sharedChoice = sharedDishes.length > 0 && (
+    <div className="quiz-shared">
+      <Switch label={sharedLabel} sub={sharedHint} checked={useShared} onChange={setUseShared} />
+    </div>
+  );
   const landing = home && showIntro;
   const updateKid = (i: number, patch: Partial<Child>) => set({ kids: p.kids.map((k, j) => (j === i ? editChild(k, patch) : k)) });
   const addKid = () => set({ kids: [...p.kids, { id: kidId(), ageMonths: 60, ageAt: ymNow(), feeding: "shared", sharesMeals: false, formula: false, formulaBrand: "", formulaMl: 0 }] });
@@ -795,6 +815,7 @@ export function Quiz() {
                 checked={!!p.compact} onChange={v => set({ compact: v })} />}
             </div>
             {expired && <p className="quiz__note" role="status">{t("energy.expired")}</p>}
+            {!pro && sharedChoice}
             {!skipGoal && ru && <p className="quiz-budget-note">Цены примерные. Если покупка выйдет дороже, покажем разницу.</p>}
             {!pro && submitError && (
               <p ref={submitErrorRef} className="error-inline" role="alert">
@@ -818,6 +839,7 @@ export function Quiz() {
         {home && errorNote}
         {home && (
           <div className="quiz-intro">
+            {sharedChoice}
             {showQuickStart && lastPlan && (
               <div className="quickstart" aria-label={t("quick.title")}>
                 <Link className="quickstart__card" to={`/plan/${lastPlan.id}`} onClick={() => track("quick_open_plan", { account: !!user })}>

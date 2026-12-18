@@ -13,11 +13,14 @@ import (
 )
 
 func (s *Server) createPlan(w http.ResponseWriter, r *http.Request) {
-	var p planner.Params
+	var p struct {
+		planner.Params
+		SharedDishes []string `json:"sharedDishes"`
+	}
 	if !decode(w, r, 64<<10, &p) {
 		return
 	}
-	plan, err := s.svc.Plans.Create(r.Context(), p, langOf(r, p.Lang), currentUser(r))
+	plan, err := s.svc.Plans.Create(r.Context(), p.Params, langOf(r, p.Lang), currentUser(r), p.SharedDishes)
 	if err != nil {
 		s.fail(w, r, err)
 		return

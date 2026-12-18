@@ -7,8 +7,42 @@ const vite = await createServer({
   configFile: false, server: { middlewareMode: true, hmr: false, watch: null },
   optimizeDeps: { noDiscovery: true },
 });
-const { startInPro, firstIncomplete, budgetMultiplier } = await vite.ssrLoadModule("/src/lib/quizMode.ts")
-  .finally(() => vite.close());
+const [quiz, { sharedDishIds, sharedRecipeIds }, { readDraft }] = await Promise.all([
+  vite.ssrLoadModule("/src/lib/quizMode.ts"),
+  vite.ssrLoadModule("/src/lib/sharedWeek.ts"),
+  vite.ssrLoadModule("/src/lib/draft.ts"),
+]).finally(() => vite.close());
+const { startInPro, firstIncomplete, budgetMultiplier } = quiz;
+
+test("Из присланной недели передаются только идентификаторы общих блюд без повторов", () => {
+  const dish = (recipeId, extra) => ({ recipeId, slot: "lunch", ...extra });
+  const plan = { params: { budgetValue: 9100 }, days: [
+    { skipped: true, dishes: [dish("skipped")] },
+    { dishes: [dish("soup"), dish("soup"), dish("u_old"), dish("private", { own: true }),
+      dish("milk", { drinkMl: 100 }), dish("kid", { slot: "kid" }), dish("salad", { slot: "snack" })] },
+  ] };
+  assert.deepEqual(sharedDishIds(plan), ["soup", "salad"]);
+  assert.deepEqual(sharedDishIds({ ...plan, occasion: {} }), []);
+  assert.deepEqual(sharedDishIds({ ...plan, basket: true }), []);
+  assert.deepEqual(sharedRecipeIds([null, {}, "u_test", "test/a", "", "a".repeat(161), "ok-22", "ok-22"]), ["ok-22"]);
+  assert.equal(sharedRecipeIds(Array.from({ length: 60 }, (_, i) => "test" + i)).length, 28);
+});
+
+test("Если сохранённая неделя пропустила пустой список приёмов, анкета его восстанавливает", () => {
+  const prev = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  const data = { members: [{ goal: "healthy" }, { slots: ["dinner"] }], allergens: ["dairy"] };
+  try {
+    Object.defineProperty(globalThis, "localStorage", {
+      configurable: true, value: { getItem: () => JSON.stringify(data) },
+    });
+    const restored = readDraft();
+    assert.deepEqual(restored.members.map(m => m.slots), [[], ["dinner"]]);
+    assert.deepEqual(restored.allergens, ["dairy"]);
+  } finally {
+    if (prev) Object.defineProperty(globalThis, "localStorage", prev);
+    else delete globalThis.localStorage;
+  }
+});
 
 const meta = { goals: [{ id: "healthy" }, { id: "none" }] };
 const stores = [{ code: "local" }];

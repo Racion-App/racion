@@ -65,7 +65,8 @@ export const api = {
   changePotluck: (id: string, version: number, change: PotluckChange) =>
     request<PotluckBoard>(`/api/potlucks/${encodeURIComponent(id)}`, { method: "PUT", body: JSON.stringify({ ...change, version }) }),
   meta: (country?: string) => request<Meta>(`/api/meta${country ? `?country=${country}` : ""}`),
-  createPlan: (params: Params) => request<Plan>("/api/plans", { method: "POST", body: JSON.stringify(params) }),
+  createPlan: (params: Params, sharedDishes?: string[]) =>
+    request<Plan>("/api/plans", { method: "POST", body: JSON.stringify({ ...params, sharedDishes }) }),
   planChat: (id: string, message: string) => request<{ reply: string; applied: string[]; plan: Plan; model?: string }>(`/api/plans/${encodeURIComponent(id)}/chat`, { method: "POST", body: JSON.stringify({ message }) }),
   getPlan: (id: string, lang?: string) => request<Plan>(`/api/plans/${encodeURIComponent(id)}${lang ? `?lang=${encodeURIComponent(lang)}` : ""}`),
   swap: (id: string, day: number, slot: string) =>

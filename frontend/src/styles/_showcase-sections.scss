@@ -1,6 +1,6 @@
 // Recipe shelves, curated collections and smaller tools share the same type scale.
 .showcase {
-  .pages__title, .colhead__title, .feat__title, .taste h1, .occ__title, .pt-hero h1,
+  .pages__title, .colhead__title, .feat__title, .taste h1, .occ__title,
   .legal h1, .partnership h1, .status h1 {
     margin-top: 0; font-size: clamp(29px, 3.4vw, 40px); font-weight: 770;
     color: var(--sc-ink); line-height: 1.13; letter-spacing: -.042em; text-wrap: balance;

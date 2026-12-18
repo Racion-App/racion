@@ -413,6 +413,7 @@ type targets struct {
 	lastMeal     bool
 	variety      bool
 	picks        map[string]bool
+	shared       map[string]bool
 	batch        bool    // можно ли сегодня сварить обед на два дня
 	packWeight   float64 // насколько важна доплата за упаковки
 	cost         float64
@@ -542,6 +543,11 @@ func (c *Catalog) pick(pool []Recipe, day int, slot string, portions float64, pr
 		}
 		// неделя из коллекции: её рецепты идут первыми, остальное добирается по правилам
 		if slices.Contains(tg.coll, r.ID) {
+			s.score -= 2.5
+		}
+		// Такой же вес, как у подборки. Сохраняем пересчёт порций, заготовки
+		// и возможность заменить дорогое блюдо при оптимизации покупок.
+		if tg.shared[r.ID] && used[r.ID] == 0 {
 			s.score -= 2.5
 		}
 		// ответы после ужина: семья сказала сама, без анкет
@@ -1011,6 +1017,7 @@ func (c *Catalog) buildWeek(p Params, seed int64, swaps int, picks map[string]bo
 			}
 			tg.variety = p.variety
 			tg.picks = picks
+			tg.shared = p.shared
 			tg.wants = p.Wants
 			tg.favs = p.Favorites
 			tg.compact = p.Compact
