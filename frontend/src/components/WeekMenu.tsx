@@ -5,6 +5,7 @@ import {
 } from "lucide-react";
 import { intlLocale, useT } from "../i18n";
 import { minutes } from "../lib/format";
+import { weekPhoto, weekPhotos } from "../lib/weekPhotos";
 import { slotLabel, type Day, type Dish, type Plan } from "../lib/types";
 
 type Props = {
@@ -24,12 +25,10 @@ const icons: Partial<Record<string, typeof Coffee>> = {
 const mainSlots = ["breakfast", "lunch", "dinner"];
 const upperFirst = (text: string, locale: string) => text.charAt(0).toLocaleUpperCase(locale) + text.slice(1);
 
-function Photo({ dish, source, eager }: { dish: Dish; source?: string; eager: boolean }) {
+function Photo({ source, eager }: { source?: string; eager: boolean }) {
   const [failed, setFailed] = useState(false);
-  const local = source && /^\/(images\/recipes|media\/recipe)\/[\w.-]+$/.test(source);
-  const src = local ? source : !dish.own && /^[\w-]+$/.test(dish.recipeId) ? `/images/recipes/${dish.recipeId}.webp` : null;
-  if (!src || failed) return <CookingPot className="wm-fallback" size={36} aria-hidden />;
-  return <img src={src} alt="" width={768} height={512} loading={eager ? "eager" : "lazy"} decoding="async" onError={() => setFailed(true)} />;
+  if (!source || failed) return <CookingPot className="wm-fallback" size={36} aria-hidden />;
+  return <img src={source} alt="" width={768} height={512} loading={eager ? "eager" : "lazy"} decoding="async" onError={() => setFailed(true)} />;
 }
 
 function People({ plan, current, onPeople }: Pick<Props, "plan" | "onPeople"> & { current: Day }) {
@@ -77,7 +76,7 @@ function MealCard({ dish, source, day, index, compact, cooked, onRecipe, onActio
   return (
     <article className={`wm-card ${compact ? "wm-tile" : "wm-large"}${ready ? " wm-ready" : ""}`}>
       <div className="wm-photo">
-        <Photo key={source || dish.recipeId} dish={dish} source={source} eager={!compact || day === 0} />
+        <Photo key={source || dish.recipeId} source={source} eager={!compact || day === 0} />
         {!compact && <span className="wm-label"><Icon size={16} aria-hidden />{label}</span>}
         {compact && ready && <span className="wm-check" title={t("cook.done.short")}><Check size={16} aria-hidden /></span>}
         {dish.picked && !compact && <span className="wm-picked" title={t("taste.selected")}><Heart size={16} fill="currentColor" aria-hidden /></span>}
@@ -129,13 +128,7 @@ export function WeekMenu({ plan, day, week, onDay, onRecipe, onActions, onPeople
   const { lang, t } = useT();
   const locale = intlLocale(lang);
   const [filter, setFilter] = useState("");
-  const photos = useMemo(() => {
-    const map = new Map<string, string>();
-    for (const group of plan.shopping ?? []) for (const item of group.items) {
-      for (const use of item.uses ?? []) if (use.recipeId && use.image) map.set(use.recipeId, use.image);
-    }
-    return map;
-  }, [plan.shopping]);
+  const photos = useMemo(() => weekPhotos(plan.shopping), [plan.shopping]);
   const { days } = plan;
   if (!days.length) return null;
   const active = days[day] ? day : 0;
@@ -161,7 +154,7 @@ export function WeekMenu({ plan, day, week, onDay, onRecipe, onActions, onPeople
   const ready = entries.reduce((sum, e) => sum + e.ready, 0);
   const count = entries.reduce((sum, e) => sum + e.count, 0);
   const showDish = (i: number, entry: typeof entries[number]["dishes"][number]) => (
-    <MealCard key={entry.index} {...entry} day={i} compact={week} source={photos.get(entry.dish.recipeId)}
+    <MealCard key={entry.index} {...entry} day={i} compact={week} source={weekPhoto(entry.dish, photos)}
       onRecipe={onRecipe} onActions={onActions} />
   );
   const duration = (v: number) => v > 0 && <span className="wm-time"><Clock3 size={16} aria-hidden />{minutes(v)}</span>;

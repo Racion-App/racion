@@ -3,6 +3,7 @@ import { Link, Navigate, useLocation, useNavigate, useSearchParams } from "react
 import { Activity, ArrowLeft, ChevronRight, NotepadText, ReceiptText, Settings2, Utensils, CalendarDays, ChefHat, Eye, Heart, Link2, LogOut, MessageCircle, Plus, ShoppingBag, ThumbsDown, ThumbsUp, Trash2, Upload, Users } from "lucide-react";
 import { FamilyEditor } from "../components/FamilyEditor";
 import { grownKids, markKid } from "../lib/kids";
+import { weekCover } from "../lib/weekPhotos";
 import { SiteFooter } from "../components/SiteFooter";
 import { Showcase } from "../components/Showcase";
 import { OwnRecipeForm } from "../components/OwnRecipeForm";
@@ -136,9 +137,7 @@ export function Account() {
     let cancelled = false;
     api.getPlan(coverId, lang).then(plan => {
       if (cancelled) return;
-      const ids = plan.days.filter(d => !d.skipped).flatMap(d => d.dishes)
-        .filter(d => !d.own && d.recipeId).map(d => d.recipeId);
-      setPictures([...new Set(ids)].slice(0, 3));
+      setPictures(weekCover(plan));
     }).catch(() => undefined);
     return () => { cancelled = true; };
   }, [coverId, lang]);
@@ -249,7 +248,7 @@ export function Account() {
   const names = family && [...family.adults, ...family.kids].map(m => m.name).filter(Boolean).join(", ");
   const today = new Date();
   const log = tab === "home" ? totals(loadDay("racion.fitness.v1." + user.id + "." + dayKey(today), today).entries) : null;
-  const images = latest ? pictures : ["pasta_bolognese", "syrniki", "bowl_chicken_teriyaki"];
+  const images = latest ? pictures : ["pasta_bolognese", "syrniki", "bowl_chicken_teriyaki"].map(id => `/images/recipes/${id}.webp`);
   const headings = {
     settings: "sc.member.settings", plans: "account.plans.aria", family: "account.family",
     recipes: "account.recipes", purchases: "account.purchases",
@@ -287,8 +286,8 @@ export function Account() {
                 </Link>
               </div>
               <div className="sc-m-images" aria-hidden>
-                {images.length ? images.map(id =>
-                  <img key={id} src={"/images/recipes/" + id + ".webp"} alt="" />
+                {images.length ? images.map(src =>
+                  <img key={src} src={src} alt="" onError={() => setPictures(current => current.filter(url => url !== src))} />
                 ) : <CalendarDays size={70} />}
               </div>
             </section>}
