@@ -6,6 +6,7 @@ import { Showcase } from "../components/Showcase";
 import { SiteFooter } from "../components/SiteFooter";
 import { api, ApiError, type TasteCard, type TasteRoom } from "../lib/api";
 import { useAuth } from "../lib/auth";
+import { memoryFor } from "../lib/tasteMemory";
 import { track } from "../lib/analytics";
 import { readDraft } from "../lib/draft";
 import { rememberNames } from "../lib/names";
@@ -232,7 +233,7 @@ function Round({ pair, account, defaults }: { pair: string; account?: string; de
         window.scrollTo(0, 0);
         return;
       }
-      const plan = await api.tastePlan(params, choice, answers.filter(a => !a.yes).map(a => a.id), pair);
+      const plan = await api.tastePlan(params, choice, answers.filter(a => !a.yes).map(a => a.id), pair, memoryFor(params, account));
       if (!pair) {
         try { sessionStorage.removeItem(soloKey); } catch { /* хранилище отключено */ }
       }

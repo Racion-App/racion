@@ -9,9 +9,18 @@ const key = (id: string) => `racion.names.${id}`;
 export function rememberNames(plan: Plan) {
   const names = (plan.members ?? []).map((m) => m.name ?? "");
   if (names.some(Boolean)) writeJSON(key(plan.id), names);
+  const kids = (plan.params.kids ?? []).map(k => k.name ?? "");
+  if (kids.some(Boolean)) writeJSON(key(plan.id) + ".kids", kids);
 }
 
 export function withNames(plan: Plan): Plan {
+  const kids = plan.params.kids;
+  if (kids?.length && !kids.some(k => k.name)) {
+    const saved = readJSON<string[]>(key(plan.id) + ".kids", []);
+    if (saved.length === kids.length) {
+      plan = { ...plan, params: { ...plan.params, kids: kids.map((k, i) => ({ ...k, name: saved[i] })) } };
+    }
+  }
   const members = plan.members;
   if (!members?.length || members.some((m) => m.name)) return plan;
   const names = readJSON<string[]>(key(plan.id), []);

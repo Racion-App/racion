@@ -106,6 +106,7 @@ func New(d Deps) http.Handler {
 	}
 	mux.HandleFunc("GET /healthz", s.healthz)
 	mux.HandleFunc("POST /api/taste/deck", s.limited(s.lim.build, s.tasteDeck))
+	mux.HandleFunc("POST /api/taste/cuisines", s.limited(s.lim.write, s.tasteCuisines))
 	mux.HandleFunc("POST /api/taste/pairs", s.limited(s.lim.write, s.tasteInvite))
 	mux.HandleFunc("GET /api/taste/pairs/{id}", s.tasteRoom)
 	mux.HandleFunc("PUT /api/taste/pairs/{id}", s.limited(s.lim.write, s.tasteRoom))
@@ -124,6 +125,7 @@ func New(d Deps) http.Handler {
 	mux.HandleFunc("GET /api/plans/{id}", cors(s.getPlan))
 	mux.HandleFunc("GET /api/plans/{id}/regions", s.limited(s.lim.build, s.planRegionQuotes))
 	mux.HandleFunc("POST /api/plans/{id}/swap", s.limited(s.lim.build, s.swap))
+	mux.HandleFunc("POST /api/plans/{id}/swap-options", s.limited(s.lim.build, s.swapOptions))
 	mux.HandleFunc("POST /api/plans/{id}/side", s.limited(s.lim.build, s.swapSide))
 	mux.HandleFunc("POST /api/plans/{id}/chat", s.limited(s.lim.build, s.planChat))
 	mux.HandleFunc("POST /api/plans/{id}/skip", s.limited(s.lim.write, s.skipDay))

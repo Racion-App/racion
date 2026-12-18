@@ -32,6 +32,7 @@ import { lastWeekSummary, nextWeekStart } from "../lib/weeks";
 import type { Child, Member, Meta, OccasionView, Params, PlanSummary } from "../lib/types";
 import { storesForRegion } from "../lib/types";
 import { useAuth } from "../lib/auth";
+import { memoryFor } from "../lib/tasteMemory";
 import { intlLocale, langCountry, useT, type Lang } from "../i18n";
 import { feedingOptions, grownKid, grownKids, kidId, ymNow } from "../lib/kids";
 import { editAdult, editChild, presetKcal } from "../lib/familyEnergy";
@@ -621,7 +622,7 @@ export function Quiz() {
     }
     track("plan_submit", { ...entry, mode: pro ? "pro" : "steps", country: p.country, store: p.store, region: p.region, adults: p.adults, kids: p.kids.length, goal: p.goal, budgetMode: p.budgetMode, budgetValue: p.budgetValue });
     try {
-      const plan = await api.createPlan({ ...p, startDate: startDate ?? start }, useShared && sharedDishes.length ? sharedDishes : undefined);
+      const plan = await api.createPlan({ ...p, startDate: startDate ?? start }, useShared && sharedDishes.length ? sharedDishes : undefined, memoryFor(p, user?.id));
       if (startDate) track("quick_rebuild_created", { account: !!user });
       rememberNames(plan);
       track("plan_created", { ...entry, mode: pro ? "pro" : "steps", id: plan.id, cost: plan.totals.cost, ...(kidEntry && { source: kidEntry.source, age: kidEntry.age }) });

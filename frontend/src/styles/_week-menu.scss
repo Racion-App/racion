@@ -110,6 +110,26 @@
   .wm-footer { width: 100%; margin-top: auto; padding-top: 20px; }
   .wm-open { min-height: 39px; color: var(--wm-blue); font-weight: 650; gap: 8px; }
   .wm-ready .wm-open { color: var(--wm-green); }
+  .wm-large .wm-actions { padding: 0; width: 40px; flex: none; span { display: none; } }
+  .wm-footer .wm-swap {
+    position: relative; z-index: 2; background: var(--wm-soft); color: var(--wm-blue);
+    margin-left: auto; margin-right: 6px; min-height: 39px; min-width: 39px; padding: 0 11px;
+    font-size: 14px; font-weight: 600; flex: none;
+    &:hover { background: var(--wm-blue); color: var(--wm-card); }
+  }
+  .wm-large .wm-body { container-type: inline-size; }
+  @container (max-width: 279px) {
+    .wm-footer .wm-swap { font-size: 13px; padding: 0 8px; min-height: 36px; margin-right: 1px; }
+    .wm-footer .wm-swap svg { display: none; }
+    .wm-footer .wm-open { font-size: 13px; gap: 4px; }
+  }
+  @container (max-width: 221px) {
+    .wm-footer .wm-open svg { display: none; }
+  }
+  @container (max-width: 195px) {
+    .wm-footer .wm-swap { padding: 0; min-height: 36px; min-width: 36px; margin-right: 1px; span { display: none; } }
+    .wm-footer .wm-swap svg { display: block; }
+  }
   .wm-actions {
     background: light-dark(#f1f5fb, #243248); border-radius: 12px; font-size: 14px;
     font-weight: 575; min-height: 39px; padding: 0 13px;

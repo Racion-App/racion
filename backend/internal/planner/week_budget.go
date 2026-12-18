@@ -107,6 +107,7 @@ func (c *Catalog) saveOnPacks(plan *Plan, pools map[string][]Recipe, dinners din
 		portions := dayPortions(p, plan.SlotPortions, d, slot)
 		tg.variety = p.variety
 		tg.cuisines = mealCuisines(p, d, slot)
+		tg.taste = p.mealTaste(d, slot)
 		pool := dinners.candidates(pools[slot], d, slot)
 		s, ok := c.pick(prepPool(p.Prep, pool, d), d, slot, portions, pr, tg, used, mains, ct, rng)
 		if !ok {

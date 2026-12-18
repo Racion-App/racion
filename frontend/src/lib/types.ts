@@ -140,6 +140,14 @@ export const MOM_STATES = ["", "pregnant1", "pregnant2", "pregnant3", "nursing"]
 export type MemberView = { name: string; goal: string; goalLabel: string; kcal: number; factor: number; slots: string[] };
 export const APPETITES = ["small", "normal", "big"] as const;
 
+export type TasteSignal = { recipeId: string; member: number; cooked: number; replaced: number; favorite: boolean };
+export type SwapContext = { current: string; swaps: number; scheduleEdits: number; tasteMemory?: TasteSignal[]; supplies: string[] };
+export type SwapOption = {
+  dish: Dish; secondDish?: Dish; image: string; costDelta: number; kcalDelta: number;
+  dayKcal: number; perMember?: number[];
+  favorite: boolean; newProducts: number; paired: boolean;
+};
+
 export type Dish = {
   dinnerStyles?: string[];
   cuisines?: string[];
@@ -259,6 +267,7 @@ export type Plan = {
   priceSource: { name: string; period: string; weeklyDate: string; region: string; regionCode: string; coverage: number; store?: string; storeDate?: string; storeCoverage?: number };
   seed: number;
   swaps: number;
+  scheduleEdits?: number;
   generatedAt: string;
   warnings: string[];
   notes: string[];

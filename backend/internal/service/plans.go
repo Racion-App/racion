@@ -68,6 +68,7 @@ func (p *Plans) weekParams(ctx context.Context, params planner.Params, lang i18n
 }
 
 func (p *Plans) saveWeek(ctx context.Context, plan planner.Plan, ownerID *string) (planner.Plan, error) {
+	plan.Params.TasteMemory = nil
 	if plan.MissingRequiredDinner() {
 		return planner.Plan{}, domain.Invalid("dinner_unavailable")
 	}
@@ -130,14 +131,65 @@ func (p *Plans) Original(ctx context.Context, id string) (planner.Plan, i18n.Lan
 
 // Swap меняет блюдо в ячейке и сохраняет план. Чужой план по ссылке менять нельзя: только смотреть.
 func (p *Plans) Swap(ctx context.Context, id string, day int, slot string, lang i18n.Lang, viewer *domain.User) (planner.Plan, error) {
+	return p.ApplySwap(ctx, id, SwapRequest{Day: day, Slot: slot}, lang, viewer)
+}
+
+// Для подсказок и подтверждения проверяем права и применяем одинаковые ограничения.
+type SwapRequest struct {
+	Day           int                   `json:"day"`
+	Slot          string                `json:"slot"`
+	RecipeID      string                `json:"recipeId"`
+	Current       string                `json:"current"`
+	Swaps         *int                  `json:"swaps"`
+	ScheduleEdits *int                  `json:"scheduleEdits"`
+	TasteMemory   []planner.TasteSignal `json:"tasteMemory"`
+	Supplies      []string              `json:"supplies"`
+}
+
+func (p *Plans) prepareSwap(ctx context.Context, id string, req SwapRequest, lang i18n.Lang, viewer *domain.User) (planner.Plan, *planner.Catalog, error) {
+	if len(req.TasteMemory) > planner.MaxTasteSignals || len(req.Supplies) > 256 || len(req.RecipeID) > 128 || len(req.Slot) > 40 {
+		return planner.Plan{}, nil, domain.ErrBadInput
+	}
 	l, cat, err := p.load(ctx, id)
 	if err != nil {
-		return l.Plan, err
+		return planner.Plan{}, nil, err
 	}
 	if !p.canEdit(ctx, id, l.ownerID, viewer) {
-		return l.Plan, domain.ErrForbidden
+		return planner.Plan{}, nil, domain.ErrForbidden
 	}
 	plan := l.Plan
+	if req.Day < 0 || req.Day >= len(plan.Days) {
+		return planner.Plan{}, nil, domain.ErrBadInput
+	}
+	if (req.Swaps != nil && *req.Swaps != plan.Swaps) ||
+		(req.ScheduleEdits != nil && *req.ScheduleEdits != plan.ScheduleEdits) {
+		return planner.Plan{}, nil, domain.ErrConflict
+	}
+	if req.Current != "" {
+		found := false
+		for _, dish := range plan.Days[req.Day].Dishes {
+			if dish.Slot == req.Slot && dish.RecipeID == req.Current {
+				found = true
+				break
+			}
+		}
+		if !found {
+			return planner.Plan{}, nil, domain.ErrConflict
+		}
+	}
+	// Не показываем приглашённым список личных рецептов хозяина. Для пересчёта
+	// тех блюд, которые уже есть в неделе, сохраняем полный индекс RecipeByID.
+	if l.ownerID != nil && (viewer == nil || *l.ownerID != viewer.ID) {
+		copy := *cat
+		copy.Recipes = make([]planner.Recipe, 0, len(cat.Recipes))
+		for _, r := range cat.Recipes {
+			if !r.Own || (r.Public && r.Status == "approved") {
+				copy.Recipes = append(copy.Recipes, r)
+			}
+		}
+		cat = &copy
+	}
+	plan.Params.Favorites, plan.Params.Liked, plan.Params.Meh = nil, nil, nil
 	if viewer != nil {
 		plan.Params.ExcludeRecipes, _ = p.dislikes.List(ctx, viewer.ID)
 		plan.Params.Favorites = p.social.FavoriteIDs(ctx, viewer.ID)
@@ -145,11 +197,46 @@ func (p *Plans) Swap(ctx context.Context, id string, day int, slot string, lang 
 		plan.Params.Liked, plan.Params.Meh, banned = p.social.Taste(ctx, viewer.ID)
 		plan.Params.ExcludeRecipes = append(plan.Params.ExcludeRecipes, banned...)
 	}
-	plan = cat.Localize(plan, lang)
-	updated, err := cat.Swap(plan, day, slot)
-	if err != nil {
-		return plan, domain.Invalid(err.Error())
+	plan.Params.TasteMemory = req.TasteMemory
+	return cat.Localize(plan, lang), cat, nil
+}
+
+func (p *Plans) SwapOptions(ctx context.Context, id string, req SwapRequest, filter, query string, offset int, lang i18n.Lang, viewer *domain.User) (planner.SwapOptions, error) {
+	if offset < 0 || offset > 10000 || len([]rune(query)) > 80 {
+		return planner.SwapOptions{}, domain.ErrBadInput
 	}
+	plan, cat, err := p.prepareSwap(ctx, id, req, lang, viewer)
+	if err != nil {
+		return planner.SwapOptions{}, err
+	}
+	if plan.Occasion != nil || plan.Basket != nil {
+		return planner.SwapOptions{}, domain.ErrBadInput
+	}
+	result, err := cat.SwapOptions(plan, req.Day, req.Slot, filter, query, offset, req.Supplies...)
+	if err != nil {
+		return planner.SwapOptions{}, domain.Invalid(err.Error())
+	}
+	return result, nil
+}
+
+func (p *Plans) ApplySwap(ctx context.Context, id string, req SwapRequest, lang i18n.Lang, viewer *domain.User) (planner.Plan, error) {
+	plan, cat, err := p.prepareSwap(ctx, id, req, lang, viewer)
+	if err != nil {
+		return planner.Plan{}, err
+	}
+	var updated planner.Plan
+	if req.RecipeID == "" {
+		updated, err = cat.Swap(plan, req.Day, req.Slot)
+	} else {
+		if plan.Occasion != nil || plan.Basket != nil || req.Current == "" {
+			return planner.Plan{}, domain.ErrBadInput
+		}
+		updated, err = cat.SwapTo(plan, req.Day, req.Slot, req.RecipeID)
+	}
+	if err != nil {
+		return planner.Plan{}, domain.Invalid(err.Error())
+	}
+	updated.Params.TasteMemory = nil
 	if err := p.plans.Save(ctx, updated); err != nil {
 		return plan, err
 	}

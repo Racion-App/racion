@@ -2,6 +2,7 @@ import type { AdminError, AdminLog, AdminMetrika, AdminOverview, AdminRecipe, Ad
 import type { AdminPromotion, PartnershipRequest, RSYAGroup } from "./types";
 import { getLang, tStatic } from "../i18n";
 import { dinnerText } from "../i18n/dinner";
+import type { SwapContext, SwapOption, TasteSignal } from "./types";
 
 export class ApiError extends Error {
   status: number;
@@ -63,8 +64,10 @@ export const api = {
   tasteInvite: (deck: string[]) => request<{ id: string }>("/api/taste/pairs", { method: "POST", body: JSON.stringify({ deck }) }),
   tasteRoom: (id: string) => request<TasteRoom>(`/api/taste/pairs/${encodeURIComponent(id)}`),
   tasteVote: (id: string, likes: string[]) => request<TasteRoom>(`/api/taste/pairs/${encodeURIComponent(id)}`, { method: "PUT", body: JSON.stringify({ likes }) }),
-  tastePlan: (params: Params, likes: string[], passes: string[], pair: string) =>
-    request<Plan>("/api/taste/plan", { method: "POST", body: JSON.stringify({ params, likes, passes, pair }) }),
+  tastePlan: (params: Params, likes: string[], passes: string[], pair: string, tasteMemory?: TasteSignal[]) =>
+    request<Plan>("/api/taste/plan", { method: "POST", body: JSON.stringify({ params: { ...params, tasteMemory }, likes, passes, pair }) }),
+  tasteCuisines: (memory: TasteSignal[], member = 0) =>
+    request<string[] | null>("/api/taste/cuisines", { method: "POST", body: JSON.stringify({ memory, member }) }),
   myPotlucks: () => request<PotluckSummary[]>("/api/potlucks/mine", { cache: "no-store" }),
   previewPotluck: (source: string, signal?: AbortSignal) =>
     request<PotluckBoard>(`/api/potlucks/preview?${source}`, { signal }),
@@ -74,12 +77,16 @@ export const api = {
   changePotluck: (id: string, version: number, change: PotluckChange) =>
     request<PotluckBoard>(`/api/potlucks/${encodeURIComponent(id)}`, { method: "PUT", body: JSON.stringify({ ...change, version }) }),
   meta: (country?: string) => request<Meta>(`/api/meta${country ? `?country=${country}` : ""}`),
-  createPlan: (params: Params, sharedDishes?: string[]) =>
-    request<Plan>("/api/plans", { method: "POST", body: JSON.stringify({ ...params, sharedDishes }) }),
+  createPlan: (params: Params, sharedDishes?: string[], tasteMemory?: TasteSignal[]) =>
+    request<Plan>("/api/plans", { method: "POST", body: JSON.stringify({ ...params, sharedDishes, tasteMemory }) }),
   planChat: (id: string, message: string) => request<{ reply: string; applied: string[]; plan: Plan; model?: string }>(`/api/plans/${encodeURIComponent(id)}/chat`, { method: "POST", body: JSON.stringify({ message }) }),
   getPlan: (id: string, lang?: string) => request<Plan>(`/api/plans/${encodeURIComponent(id)}${lang ? `?lang=${encodeURIComponent(lang)}` : ""}`),
-  swap: (id: string, day: number, slot: string) =>
-    request<Plan>(`/api/plans/${encodeURIComponent(id)}/swap`, { method: "POST", body: JSON.stringify({ day, slot }) }),
+  swap: (id: string, day: number, slot: string, recipeId?: string, context?: SwapContext) =>
+    request<Plan>(`/api/plans/${encodeURIComponent(id)}/swap`, { method: "POST", body: JSON.stringify({ day, slot, recipeId, ...context }) }),
+  swapOptions: (id: string, day: number, slot: string, filter: string, query: string, offset: number, signal?: AbortSignal, context?: SwapContext) =>
+    request<{ items: SwapOption[]; total: number }>(`/api/plans/${encodeURIComponent(id)}/swap-options`, {
+      method: "POST", signal, body: JSON.stringify({ day, slot, filter, query, offset, ...context }),
+    }),
   swapSide: (id: string, day: number, slot: string) =>
     request<Plan>(`/api/plans/${encodeURIComponent(id)}/side`, { method: "POST", body: JSON.stringify({ day, slot }) }),
   skipDay: (id: string, day: number, skip: boolean) => request<Plan>(`/api/plans/${encodeURIComponent(id)}/skip`, { method: "POST", body: JSON.stringify({ day, skip }) }),
