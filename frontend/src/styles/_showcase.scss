@@ -130,7 +130,7 @@
     .tablebar { inset-block-end: var(--sc-dock); padding-bottom: 8px; min-height: 52px; }
     .pt-note, .consent, .update { bottom: calc(12px + var(--sc-dock)); }
     &:has(.tablebar:not([hidden])) .consent { bottom: calc(76px + var(--sc-dock)); }
-    &:has(input:not([type=checkbox],[type=radio]):focus, textarea:focus, [contenteditable=true]:focus) {
+    &:not(.quiz-site--flow):has(input:not([type=checkbox],[type=radio]):focus, textarea:focus, [contenteditable=true]:focus) {
       --sc-dock: 0px;
       .sc-tabs { display: none; }
     }

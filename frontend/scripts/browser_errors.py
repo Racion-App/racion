@@ -11,7 +11,8 @@ FRONT = Path(__file__).resolve().parents[1]
 DIST = FRONT / "dist"
 SITE = "https://racion.test"
 COUNTRY = dict(code="RU", label="Россия", currency="RUB", locale="ru-RU", symbol="₽", decimals=0)
-META = dict(countries=[COUNTRY], stores=[], goals=[], equipment=[], ingredients=[], regions=[],
+META = dict(countries=[COUNTRY], stores=[dict(code="test", country="RU", name="Тест")],
+            goals=[dict(id="none", label="Просто вкусно")], equipment=[], ingredients=[], regions=[],
             budgetPresets=[], allergens=[dict(id="nuts", label="Орехи")],
             excludePresets=[dict(id="meat", kind="tag", label="Мясо")],
             slots=[dict(id="breakfast", label="Завтрак"), dict(id="snack", label="Перекус")])
@@ -98,6 +99,9 @@ def translate(page):
 
 def quiz(browser):
     f = Fixture(browser)
+    # Начинаем с четвёртого шага, первые три уже заполнены.
+    f.page.add_init_script("""localStorage.setItem("racion.quiz.v4",
+        JSON.stringify({country: "RU", store: "test", adults: 1, goal: "none"}))""")
     page = f.visit("/?s=4")
     for label in ["Орехи", "Мясо", "Перекус"]:
         chip = page.get_by_role("button", name=label, exact=True)
@@ -115,9 +119,57 @@ def quiz(browser):
     f.close()
 
 
+def mobile_quiz(browser):
+    f = Fixture(browser)
+    f.context.add_cookies([dict(name="racion_analytics", value="0", url=SITE)])
+    f.page.set_viewport_size(dict(width=390, height=844))
+    page = f.visit("/?mode=steps&s=4")
+    progress = page.locator(".quiz__progress")
+    scroll = page.locator(".quiz__scroll")
+    bar = page.locator(".actionbar")
+    dock = page.locator(".sc-tabs")
+    expect(page.locator("[data-mode=pro]")).to_be_visible()
+    initial = bar.bounding_box()
+    for step in range(4, 8):
+        expect(progress).to_have_attribute("aria-valuenow", str(step))
+        assert scroll.evaluate("el => el.scrollTop") == 0
+        scroll.evaluate("el => el.scrollTop = el.scrollHeight")
+        assert page.evaluate("window.scrollY === 0 && document.documentElement.scrollHeight === innerHeight")
+        assert bar.bounding_box() == initial
+        assert abs(initial["y"] + initial["height"] - dock.bounding_box()["y"]) < 1
+        expect(page.locator(".route-loader")).to_have_count(0)
+        if step < 7:
+            page.locator(".actionbar .btn-primary").click()
+    page.locator("#budget").focus()
+    expect(dock).to_be_visible()
+    assert bar.bounding_box() == initial
+    page.set_viewport_size(dict(width=320, height=305))
+    expect(page.locator("#budget")).to_be_in_viewport(ratio=1)
+    assert page.locator("#budget").evaluate("el => el.getBoundingClientRect().bottom <= document.querySelector('.actionbar').getBoundingClientRect().top")
+    f.close()
+
+
+def navigation(browser):
+    f = Fixture(browser)
+    page = f.visit("/?s=4")
+    held = []
+    page.route("**/assets/Account-*.js", lambda route: held.append(route))
+    page.locator(".sc-head .sc-user").click()
+    loader = page.locator(".route-loader")
+    expect(loader).to_be_visible()
+    assert loader.evaluate("el => getComputedStyle(el).pointerEvents") == "none"
+    # Возврат на уже открытый экран не всегда вызывает новый рендер маршрута.
+    page.go_back()
+    expect(loader).to_have_count(0)
+    assert len(held) == 1
+    f.serve(held[0])
+    expect(page.locator(".quiz__progress")).to_have_attribute("aria-valuenow", "4")
+    f.close()
+
+
 def account(browser):
     f = Fixture(browser)
-    page = f.visit("/me")
+    page = f.visit("/me?tab=plans")
     expect(page.locator(".planrow")).to_have_count(2)
     expect(page.locator(".planrow__del")).to_have_count(1)
     for status in (500, 404):
@@ -177,7 +229,7 @@ def diagnostics(browser):
 if __name__ == "__main__":
     with sync_playwright() as pw:
         browser = pw.chromium.launch(channel=os.getenv("BROWSER_CHANNEL", "chrome"))
-        for check in [quiz, account, modules, diagnostics]:
+        for check in [quiz, mobile_quiz, navigation, account, modules, diagnostics]:
             check(browser)
             print(check.__name__, "ok")
         browser.close()

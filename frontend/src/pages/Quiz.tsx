@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { AlertCircle, ArrowLeft, ArrowRight, CalendarDays, Check, ChefHat, ChevronRight, FolderOpen, ChevronDown, RefreshCw } from "lucide-react";
 import { QuizOverview, QuizModeSwitch } from "../components/QuizOverview";
@@ -205,6 +205,34 @@ export function Quiz() {
   const [busy, setBusy] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
+  const submitErrorRef = useRef<HTMLParagraphElement>(null);
+  const siteRef = useRef<HTMLDivElement>(null);
+  const quizActive = !home || editing > 0;
+
+  // Мобильная клавиатура может уменьшать только visualViewport, оставляя 100dvh прежним.
+  useLayoutEffect(() => {
+    const site = siteRef.current;
+    const viewport = window.visualViewport;
+    if (!quizActive || !site || !viewport) return;
+    const resize = () => {
+      const covered = window.innerHeight - viewport.height - viewport.offsetTop;
+      if (viewport.scale === 1 && covered > 40) {
+        site.style.setProperty("--quiz-keyboard", Math.round(covered) + "px");
+      } else {
+        site.style.removeProperty("--quiz-keyboard");
+      }
+      const active = document.activeElement;
+      if (viewport.scale === 1 && active instanceof HTMLInputElement && active.closest(".quiz__scroll, .quiz-editor")) {
+        active.scrollIntoView({ block: "nearest", behavior: "instant" });
+      }
+    };
+    resize();
+    viewport.addEventListener("resize", resize);
+    return () => {
+      viewport.removeEventListener("resize", resize);
+      site.style.removeProperty("--quiz-keyboard");
+    };
+  }, [quizActive]);
 
   useEffect(() => {
     if (kidShown.current || kidParam === null || step !== 2) return;
@@ -217,7 +245,10 @@ export function Quiz() {
     // после эффекта смены шага: тот поднимает страницу наверх и отменил бы прокрутку к ребёнку
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     // карточку ищем заново: за это время шаг мог перерисоваться, и старый узел уже не на странице
-    window.setTimeout(() => document.querySelector(".kid--focus")?.scrollIntoView({ block: "center", behavior: reduce ? "auto" : "smooth" }), 300);
+    window.setTimeout(() => document.querySelector(".kid--focus")?.scrollIntoView({
+      block: window.matchMedia("(max-width: 860px)").matches ? "start" : "center",
+      behavior: reduce ? "auto" : "smooth",
+    }), 300);
   }, [step, p.kids, meta]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Справочники зависят от языка и страны (пресеты бюджета в валюте).
@@ -413,9 +444,22 @@ export function Quiz() {
     if (!step) return;
     track("quiz_step", { step, mode: pro ? "pro" : "steps", ...entry });
     goal(`quiz_step_${step}`);
-    titleRef.current?.focus({ preventScroll: true });
-    if (!pro) window.scrollTo({ top: 0 });
   }, [step, entry, pro]);
+
+  useLayoutEffect(() => {
+    if (!step) return;
+    titleRef.current?.focus({ preventScroll: true });
+    // На телефоне новый вопрос открывается в своём контейнере с нулевой прокруткой.
+    if (!pro && (home || !window.matchMedia("(max-width: 860px)").matches)) {
+      window.scrollTo({ top: 0, behavior: "instant" });
+    }
+  }, [step, home, pro]);
+
+  useLayoutEffect(() => {
+    if (submitError && window.matchMedia("(max-width: 860px)").matches) {
+      submitErrorRef.current?.scrollIntoView({ block: "nearest", behavior: "instant" });
+    }
+  }, [submitError]);
 
   // Одноразовые подсказки уже в черновике. При обновлении страницы они
   // не должны возвращать удалённого ребёнка и затирать новый бюджет.
@@ -753,7 +797,7 @@ export function Quiz() {
             {expired && <p className="quiz__note" role="status">{t("energy.expired")}</p>}
             {!skipGoal && ru && <p className="quiz-budget-note">Цены примерные. Если покупка выйдет дороже, покажем разницу.</p>}
             {!pro && submitError && (
-              <p className="error-inline" role="alert">
+              <p ref={submitErrorRef} className="error-inline" role="alert">
                 <AlertCircle size={18} aria-hidden /> {submitError}
               </p>
             )}
@@ -762,6 +806,7 @@ export function Quiz() {
     </>
   );
 
+  const errorNote = metaError && <p className="error-inline" role="alert"><AlertCircle size={18} aria-hidden /> {metaError}</p>;
   const form = <>
       <div className="quiz">
         <QuizModeSwitch pro={pro} change={changeMode} busy={busy} />
@@ -770,7 +815,7 @@ export function Quiz() {
             {Array.from({ length: STEPS }, (_, i) => <span key={i} className={i + 1 < step ? "is-done" : i + 1 === step ? "is-current" : ""} />)}
           </div>
         )}
-        {metaError && <p className="error-inline" role="alert"><AlertCircle size={18} aria-hidden /> {metaError}</p>}
+        {home && errorNote}
         {home && (
           <div className="quiz-intro">
             {showQuickStart && lastPlan && (
@@ -830,7 +875,12 @@ export function Quiz() {
               </Sheet>
             )}
           </>
-        ) : content}
+        ) : home ? content : (
+          <div className="quiz__scroll" key={step}>
+            {errorNote}
+            {content}
+          </div>
+        )}
       </div>
       <div className="actionbar actionbar--flow">
         <div className="actionbar__inner">
@@ -871,7 +921,7 @@ export function Quiz() {
   </>;
 
   return (
-    <div className="showcase quiz-site">
+    <div ref={siteRef} className={home ? "showcase quiz-site" : "showcase quiz-site quiz-site--flow"}>
       <div className={"shell quiz-shell" + (home ? " quiz-shell--home" : " quiz-shell--flow") + (pro ? " quiz-shell--pro" : "")}>
         <ShowcaseHeader planner />
         <InstallNudge />

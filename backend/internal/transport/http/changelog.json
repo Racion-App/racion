@@ -1,5 +1,14 @@
 [
  {
+  "version": "1.80",
+  "date": "2026-12-18",
+  "title": {"ru": "Анкета на весь экран телефона", "en": "A full-screen planner on your phone"},
+  "items": {
+   "ru": ["После выбора магазина кнопки «Назад» и «Дальше» остаются над нижним меню. Если все варианты ответа не помещаются на экране, прокручивается только вопрос.", "Когда новая страница открывается не сразу, вверху появляется синяя полоска. Если загрузка затянется, увидишь надпись «Загружаем…»."],
+   "en": ["After you choose a store, Back and Next stay above the bottom menu. If the options don’t fit on the screen, only the question scrolls.", "A blue bar appears at the top when a page takes a moment to open. On slower connections, you’ll also see “Loading…”."]
+  }
+ },
+ {
   "version": "1.79",
   "date": "2026-12-18",
   "title": {"ru": "Новый интерфейс Рациона", "en": "A new look for Racion"},

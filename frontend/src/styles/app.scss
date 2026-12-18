@@ -1039,6 +1039,36 @@ main.pages.is-loading {
   }
 }
 @keyframes spin { to { transform: rotate(360deg); } }
+
+// Переход не блокирует ввод. Полоса показывает ожидание без вымышленных процентов.
+.route-loader {
+  position: fixed; inset: 0 0 auto; z-index: 1100;
+  height: 3px; pointer-events: none; user-select: none;
+  background: var(--ds-blue-tint);
+  &::before {
+    content: ""; display: block; height: 100%; width: 33.3333%;
+    background: var(--ds-blue); border-radius: 2px;
+    animation: route-wait 1.15s ease-in-out infinite alternate;
+  }
+  > span {
+    display: flex; align-items: center; gap: 8px; width: fit-content;
+    margin: calc(66px + env(safe-area-inset-top)) auto 0; padding: 8px 14px;
+    font-size: 13px; font-weight: 600; line-height: 1.4;
+    color: var(--ds-label-primary); background: var(--ds-bg-elevated);
+    border: 1px solid var(--ds-separator); border-radius: 24px; box-shadow: var(--ds-shadow-md);
+    @media (max-width: 860px) { margin-top: calc(52px + env(safe-area-inset-top)); }
+    &::before {
+      content: ""; width: 14px; height: 14px; border-radius: 50%;
+      border: 2px solid var(--ds-blue); border-right-color: transparent;
+      animation: spin .8s linear infinite;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    &::before { width: 100%; animation: none; }
+    > span::before { display: none; }
+  }
+}
+@keyframes route-wait { to { transform: translateX(200%); } }
 @keyframes fade-in { to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { main.pages.is-loading .catmain::after { animation: fade-in var(--ds-dur-fast) 180ms forwards; border-top-color: var(--ds-fill-3); } }
 // Свой рецепт в кабинете: статистика опубликованного и явная кнопка «Опубликовать»

@@ -346,12 +346,13 @@
 .quiz-shell .bsheet:has(> .bsheet__body > .quiz-editor) {
   border-radius: 24px 24px 0 0;
   --editor-inset: 20px;
+  bottom: var(--quiz-keyboard, 0px);
   & > .bsheet__body { padding: 0; overflow: hidden; }
   & > .bsheet__close { background: var(--ds-fill-4); color: var(--ds-label-primary); box-shadow: none; top: 16px; right: 16px; }
   .quiz-editor {
     display: grid;
     grid-template-rows: auto minmax(0, 1fr) auto;
-    max-height: calc(92dvh - 20px);
+    max-height: calc(min(92dvh, 100dvh - var(--quiz-keyboard, 0px)) - 16px);
   }
   .quiz__step {
     animation: none;
@@ -375,7 +376,7 @@
     --editor-inset: 14px;
   }
 }
-@media(min-height: 520px) {
+@media (min-width: 861px) and (min-height: 520px) {
   body:not(:has(.consent, .quiz input:focus)) .quiz-shell--flow .home-planner > .actionbar--flow {
     position: sticky;
     bottom: var(--sc-dock, 0px);
