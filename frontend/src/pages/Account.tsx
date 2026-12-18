@@ -4,6 +4,7 @@ import { Activity, ArrowLeft, ChevronRight, NotepadText, ReceiptText, Settings2,
 import { FamilyEditor } from "../components/FamilyEditor";
 import { grownKids, markKid } from "../lib/kids";
 import { weekCover } from "../lib/weekPhotos";
+import { potluckText } from "../i18n/potluck";
 import { SiteFooter } from "../components/SiteFooter";
 import { Showcase } from "../components/Showcase";
 import { OwnRecipeForm } from "../components/OwnRecipeForm";
@@ -297,6 +298,7 @@ export function Account() {
             <nav className="sc-m-list" aria-label={t("account.tabs")}>
               {row("?tab=family", Users, "account.family", names || user.name || t("sc.member.shared"))}
               {row("?tab=plans", CalendarDays, "account.plans.aria", t("sc.member.plans"))}
+              {row(prefix + "/potluck/new", Users, "potluck.title", potluckText(lang).tables)}
               {row("?tab=purchases", ReceiptText, "account.purchases", t("sc.member.period"))}
               {row("?tab=recipes", NotepadText, "account.recipes", t("account.recipes.add"))}
             </nav>

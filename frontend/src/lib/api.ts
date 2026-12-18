@@ -44,6 +44,9 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 export type PotluckDish = { title: string; recipeId?: string; image?: string; servings?: number; name?: string; mine: boolean };
 export type PotluckItem = { id: string; name: string; unit: string; amount: number; pantry?: boolean };
 export type PotluckBoard = { id: string; version: number; title: string; guests: number; host: boolean; dishes: PotluckDish[]; shopping: PotluckItem[] };
+export type PotluckSummary = Pick<PotluckBoard, "id" | "title" | "guests" | "host"> & {
+  taken: number; total: number; mine: number; createdAt: string; image?: string;
+};
 export type PotluckChange = { action: "add" | "release" | "claim" | "remove"; index?: number; name?: string };
 
 export type TasteCard = { id: string; title: string; image: string; slot: string; timeMin: number; kcal: number; ingredients: string[] };
@@ -59,8 +62,11 @@ export const api = {
   tasteVote: (id: string, likes: string[]) => request<TasteRoom>(`/api/taste/pairs/${encodeURIComponent(id)}`, { method: "PUT", body: JSON.stringify({ likes }) }),
   tastePlan: (params: Params, likes: string[], passes: string[], pair: string) =>
     request<Plan>("/api/taste/plan", { method: "POST", body: JSON.stringify({ params, likes, passes, pair }) }),
-  previewPotluck: (source: string) => request<PotluckBoard>(`/api/potlucks/preview?${source}`),
-  createPotluck: (source: string) => request<PotluckBoard>(`/api/potlucks?${source}`, { method: "POST" }),
+  myPotlucks: () => request<PotluckSummary[]>("/api/potlucks/mine", { cache: "no-store" }),
+  previewPotluck: (source: string, signal?: AbortSignal) =>
+    request<PotluckBoard>(`/api/potlucks/preview?${source}`, { signal }),
+  createPotluck: (source: string, title?: string) =>
+    request<PotluckBoard>(`/api/potlucks?${source}`, { method: "POST", body: JSON.stringify({ title }) }),
   potluck: (id: string) => request<PotluckBoard>(`/api/potlucks/${encodeURIComponent(id)}`),
   changePotluck: (id: string, version: number, change: PotluckChange) =>
     request<PotluckBoard>(`/api/potlucks/${encodeURIComponent(id)}`, { method: "PUT", body: JSON.stringify({ ...change, version }) }),

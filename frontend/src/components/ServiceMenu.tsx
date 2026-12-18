@@ -1,12 +1,12 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Blocks, BookOpen, ChevronRight, Dumbbell, Globe, Heart, Sparkles, type LucideIcon } from "lucide-react";
+import { Blocks, BookOpen, ChevronRight, Dumbbell, Globe, Heart, Sparkles, Users, type LucideIcon } from "lucide-react";
 import { useT } from "../i18n";
 import { track } from "../lib/analytics";
 import { Sheet } from "./Sheet";
 import services from "./home-services.json";
 
-const icons: Record<string, LucideIcon> = { taste: Heart, fitness: Dumbbell, assistant: Sparkles, kitchen: BookOpen, "recipes/cuisine": Globe };
+const icons: Record<string, LucideIcon> = { taste: Heart, fitness: Dumbbell, assistant: Sparkles, kitchen: BookOpen, "recipes/cuisine": Globe, "potluck/new": Users };
 
 export function ServiceMenu({ inSheet = false }: { inSheet?: boolean }) {
   const { t, lang } = useT();

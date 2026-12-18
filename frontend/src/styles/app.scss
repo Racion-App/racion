@@ -178,10 +178,12 @@ a { text-underline-offset: 3px; }
   h2 { font-size: 21px; font-weight: 700; letter-spacing: -.025em; margin: 0 0 13px; }
   &__links { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   [data-service="taste"] { --accent: #ea3465; }
+  [data-service="potluck/new"] { --accent: #1268d7; }
   [data-service="fitness"] { --accent: #00986c; }
   [data-service="assistant"] { --accent: #7051e4; }
   [data-service="kitchen"] { --accent: #0876ec; }
-  a[data-service="recipes/cuisine"] {
+  [data-service="recipes/cuisine"] { --accent: #c15217; }
+  a[data-service="recipes/cuisine"]:first-child:nth-last-child(odd) {
     --accent: #c15217;
     grid-column: 1 / -1;
     grid-template-columns: 40px minmax(0, 1fr) 18px;

@@ -1,5 +1,14 @@
 [
  {
+  "version": "1.82",
+  "date": "2026-12-18",
+  "title": {"ru": "«Кто что несёт?» для компаний от 1 до 40 человек", "en": "Shared tables for 1 to 40 people"},
+  "items": {
+   "ru": ["Укажи число гостей и выбери меню. Перед созданием стола можно проверить блюда и порции. Если откроешь готовое меню, сохраним его порции.", "Дай встрече название, чтобы отличить семейный ужин от вечеринки с друзьями.", "В разделе «Мои столы» видны встречи, которые ты создал или где взял блюдо в этом браузере. На каждой карточке видно, сколько блюд уже разобрали."],
+   "en": ["Set the guest count and pick a menu. Review the dishes and servings before creating a table. Existing meal plans keep their original servings.", "Give each table a name so you can tell a family dinner from a party with friends.", "My tables shows events you created or claimed a dish for in this browser. Each card shows how many dishes people have taken."]
+  }
+ },
+ {
   "version": "1.81",
   "date": "2026-12-18",
   "title": {"ru": "Меню от друзей, цены в разных городах и итоги месяца", "en": "Shared menus, grocery prices by city and monthly recaps"},

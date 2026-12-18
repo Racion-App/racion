@@ -28,9 +28,17 @@ var feastVariants = []feastVariant{{"4", 4, false}, {"6", 6, false}, {"8", 8, fa
 var feastCache sync.Map
 
 func (s *Server) feastPlan(v feastVariant, pl pageLocale) (planner.Plan, bool) {
+	return s.feastPlanForGuests(v, pl, v.Guests)
+}
+
+// Кэш подборки рассчитан на стандартные порции каждого варианта.
+// Другой размер компании пересчитываем отдельно, не меняя подборку.
+func (s *Server) feastPlanForGuests(v feastVariant, pl pageLocale, guests int) (planner.Plan, bool) {
 	key := v.Key + "|" + string(pl.L) + "|" + pl.Country.Code
-	if c, ok := feastCache.Load(key); ok && time.Since(c.(menuCached).at) < time.Hour {
-		return c.(menuCached).plan, true
+	if guests == v.Guests {
+		if c, ok := feastCache.Load(key); ok && time.Since(c.(menuCached).at) < time.Hour {
+			return c.(menuCached).plan, true
+		}
 	}
 	o, ok := planner.OccasionByID("newyear")
 	if !ok {
@@ -38,11 +46,13 @@ func (s *Server) feastPlan(v feastVariant, pl pageLocale) (planner.Plan, bool) {
 	}
 	p := planner.Params{Lang: string(pl.L), Country: pl.Country.Code, Equipment: []string{"stove", "oven", "microwave"}, Thrifty: v.Thrifty}
 	p.NewYear = &planner.NewYearOptions{Style: v.Key, TableWine: true}
-	plan, err := s.catalog.BuildOccasionWithSeed(o, p, v.Guests, int64(v.Guests))
+	plan, err := s.catalog.BuildOccasionWithSeed(o, p, guests, int64(guests))
 	if err != nil || len(plan.Days) == 0 {
 		return planner.Plan{}, false
 	}
-	feastCache.Store(key, menuCached{plan, time.Now()})
+	if guests == v.Guests {
+		feastCache.Store(key, menuCached{plan, time.Now()})
+	}
 	return plan, true
 }
 

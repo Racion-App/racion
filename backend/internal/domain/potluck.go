@@ -1,6 +1,10 @@
 package domain
 
-import "racion/internal/planner"
+import (
+	"time"
+
+	"racion/internal/planner"
+)
 
 type Potluck struct {
 	ID      string `json:"-"`
@@ -13,4 +17,17 @@ type Potluck struct {
 type PotluckClaim struct {
 	Actor string
 	Name  string
+}
+
+// PotluckSummary описывает один стол для текущего участника без имён гостей и ключей доступа.
+type PotluckSummary struct {
+	ID        string    `json:"id"`
+	Title     string    `json:"title"`
+	Guests    int       `json:"guests"`
+	Host      bool      `json:"host"`
+	Taken     int       `json:"taken"`
+	Total     int       `json:"total"`
+	Mine      int       `json:"mine"`
+	CreatedAt time.Time `json:"createdAt"`
+	Image     string    `json:"image,omitempty"`
 }

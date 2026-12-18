@@ -1,6 +1,7 @@
 [
   { "route": "recipes/cuisine", "ruTitle": "Кухни мира", "ruHint": "Выбери несколько кухонь для себя или всей семьи" },
   { "route": "taste", "title": "taste.title", "hint": "taste.hook", "ruHint": "Выбор по фото, можно вдвоём" },
+  { "route": "potluck/new", "title": "potluck.title", "hint": "potluck.invite", "ruHint": "Распредели блюда между гостями" },
   { "route": "fitness", "title": "fit.name", "hint": "fit.hook", "ruHint": "Тренировки и дневник питания" },
   { "route": "assistant", "ruTitle": "Спросить ИИ", "ruHint": "Идеи из твоих продуктов" },
   { "route": "kitchen", "ruTitle": "Энциклопедия", "ruHint": "Время готовки, меры и замены" }

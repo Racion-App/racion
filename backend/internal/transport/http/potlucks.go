@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"net/http"
+	"strconv"
 	"strings"
 
 	"racion/internal/domain"
@@ -48,15 +49,27 @@ func (s *Server) potluckMenu(r *http.Request) (planner.PotluckMenu, error) {
 	if id := q.Get("plan"); id != "" {
 		return s.svc.Plans.PotluckMenu(r.Context(), id, lang)
 	}
+	variant := q.Get("variant")
+	if variant == "" {
+		variant = "6"
+	}
 	country, ok := countryValid(q.Get("country"))
 	if !ok {
 		country = planner.CountryOf(langCountry(lang))
 	}
 	for _, v := range feastVariants {
-		if q.Get("variant") != v.Key {
+		if variant != v.Key {
 			continue
 		}
-		plan, ok := s.feastPlan(v, pageLocale{L: lang, P: prefix(lang), Country: country})
+		guests := v.Guests
+		if values, present := q["guests"]; present {
+			n, err := strconv.Atoi(q.Get("guests"))
+			if len(values) != 1 || err != nil || n < 1 || n > 40 {
+				return planner.PotluckMenu{}, domain.ErrBadInput
+			}
+			guests = n
+		}
+		plan, ok := s.feastPlanForGuests(v, pageLocale{L: lang, P: prefix(lang), Country: country}, guests)
 		if !ok {
 			break
 		}
@@ -76,16 +89,23 @@ func (s *Server) startPotluck(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var actor string
+	var input struct {
+		Title string `json:"title"`
+	}
 	status := 200
 	if r.Method == http.MethodPost {
 		if !strings.HasPrefix(r.Header.Get("Content-Type"), "application/json") {
 			writeErr(w, 415, "json required")
 			return
 		}
+		// Старые страницы создают стол без тела запроса.
+		if r.ContentLength != 0 && !decode(w, r, 2048, &input) {
+			return
+		}
 		actor = potluckActor(w, r, true)
 		status = 201
 	}
-	board, err := s.svc.Potlucks.Start(r.Context(), menu, actor)
+	board, err := s.svc.Potlucks.StartNamed(r.Context(), menu, actor, input.Title)
 	if err != nil {
 		s.fail(w, r, err)
 		return

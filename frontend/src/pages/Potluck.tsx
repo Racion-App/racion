@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, useParams, useSearchParams } from "react-router-dom";
-import { ArrowLeft, ArrowRight, Check, ChevronDown, Copy, Link2, Plus, Share2, ShoppingBasket, Trash2, Users, Utensils, X } from "lucide-react";
+import { useParams, useSearchParams } from "react-router-dom";
+import { ArrowLeft, Check, ChevronDown, Copy, Link2, Plus, Share2, ShoppingBasket, Trash2, Users, Utensils, X } from "lucide-react";
+import { PotluckStart } from "../components/PotluckStart";
+import { potluckText } from "../i18n/potluck";
 import { SiteFooter } from "../components/SiteFooter";
 import { Showcase } from "../components/Showcase";
 import { useConfirm } from "../components/Confirm";
@@ -17,22 +19,19 @@ export function Potluck() {
   const { id = "" } = useParams();
   const [query] = useSearchParams();
   const { ready, lang } = useLang();
-  const plan = query.get("plan");
-  const source = new URLSearchParams(plan ? { plan } : { variant: query.get("variant") || "6", country: query.get("country") || "" }).toString();
   return <Showcase className="potluck">
-    {ready && <Board key={id + source + lang} id={id} source={source} plan={plan} />}
+    {ready && (id === "new" ? <PotluckStart key={lang + query.toString()} query={query} /> :
+      <Board key={id + lang} id={id} />)}
     <SiteFooter />
   </Showcase>;
 }
 
-function Board({ id, source, plan }: { id: string; source: string; plan: string | null }) {
+function Board({ id }: { id: string }) {
   const { t, lang } = useT();
   const confirm = useConfirm();
-  const preview = id === "new";
+  const copyText = potluckText(lang);
   const prefix = lang === "ru" ? "" : "/" + lang;
-  const path = (key: string) => prefix + "/potluck/" + encodeURIComponent(key);
-  const recentKey = "racion.potluck.last." + source;
-  const recent = preview ? readJSON<string>(recentKey, "") : "";
+  const back = prefix + "/potluck/new";
   const [board, setBoard] = useState<PotluckBoard>();
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
@@ -60,12 +59,12 @@ function Board({ id, source, plan }: { id: string; source: string; plan: string 
       if (pending) return;
       pending = true;
       try {
-        const next = await (preview ? api.previewPotluck(source) : api.potluck(id));
+        const next = await api.potluck(id);
         if (!alive) return;
         accept(next);
         if (!opened.current) {
           opened.current = true;
-          track(preview ? "potluck_preview" : "potluck_open", { host: next.host });
+          track("potluck_open", { host: next.host });
         }
       } catch (e) {
         if (!alive) return;
@@ -75,14 +74,14 @@ function Board({ id, source, plan }: { id: string; source: string; plan: string 
     }
     const visible = () => { if (!document.hidden) void refresh(); };
     void refresh();
-    const timer = preview ? undefined : window.setInterval(visible, 7000);
-    if (!preview) document.addEventListener("visibilitychange", visible);
+    const timer = window.setInterval(visible, 7000);
+    document.addEventListener("visibilitychange", visible);
     return () => {
       alive = false;
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", visible);
     };
-  }, [id, source, preview, retry, t, missing]);
+  }, [id, retry, t, missing]);
 
   useEffect(() => {
     if (!notice) return;
@@ -95,9 +94,7 @@ function Board({ id, source, plan }: { id: string; source: string; plan: string 
     else dialog.current?.close();
   }, [selection]);
 
-  const back = preview && plan ? prefix + "/plan/" + encodeURIComponent(plan) :
-    prefix + "/collection/new-year-table#fv-" + (new URLSearchParams(source).get("variant") || "6");
-  if (missing) return <main className="pt-page"><Link to={back}>{t("back")}</Link>
+  if (missing) return <main className="pt-page"><a href={back}>{copyText.tables}</a>
     <p role="alert" className="pt-alert">{t("potluck.missing")}</p>
   </main>;
   const problems = <>{offline && <div role="status" className="pt-alert">
@@ -106,7 +103,7 @@ function Board({ id, source, plan }: { id: string; source: string; plan: string 
   {error && !selection && <div role="alert" className="pt-alert">{error}
     <button aria-label={t("close")} className="btn btn-ghost btn-sm" onClick={() => setError("")}><X size={17} /></button>
   </div>}</>;
-  if (!board) return <main className="pt-page"><Link to={back}>{t("back")}</Link>
+  if (!board) return <main className="pt-page"><a href={back}>{copyText.tables}</a>
     {error || offline ? problems : <div className="boot" role="status" aria-busy="true"><span className="boot__spin" /></div>}
   </main>;
 
@@ -115,22 +112,7 @@ function Board({ id, source, plan }: { id: string; source: string; plan: string 
   const free = dishes.filter((dish) => !dish.name).length;
   const taken = dishes.length - free;
   const photos = dishes.filter(d => d.image).slice(0, 3);
-  const shareUrl = window.location.origin + path(id);
-
-  async function create() {
-    setBusy(true);
-    setError("");
-    try {
-      const result = await api.createPotluck(source);
-      writeJSON(recentKey, result.id);
-      track("potluck_created", { guests: result.guests, dishes: result.dishes.length });
-      // Загружаем отдельный документ, чтобы не переносить скрипты публичной страницы в приглашение.
-      window.location.replace(path(result.id));
-    } catch {
-      setOffline(true);
-      setBusy(false);
-    }
-  }
+  const shareUrl = window.location.origin + prefix + "/potluck/" + encodeURIComponent(id);
 
   async function change(action: PotluckChange, expected = version) {
     setBusy(true);
@@ -192,22 +174,15 @@ function Board({ id, source, plan }: { id: string; source: string; plan: string 
   }
 
   return <main className="pt-page">
-    <Link className="pt-back" to={preview ? back : prefix + "/"}><ArrowLeft size={16} />{t(preview ? "back" : "home")}</Link>
+    <a className="pt-back" href={back}><ArrowLeft size={16} />{copyText.tables}</a>
     <header className="pt-hero">
       <div className="pt-intro">
-        <div className="pt-kicker"><Users size={16} /> {board.title} <span>·</span> {t("potluck.guestCount")} {board.guests}</div>
+        <div className="pt-kicker"><Users size={16} /><span>{board.title}</span><span>· {t("potluck.guestCount")} {board.guests}</span></div>
         <h1>{t("potluck.title")}</h1>
-        <p>{t(preview ? "potluck.intro" : "potluck.invite")}</p>
+        <p>{t("potluck.invite")}</p>
         <div className="pt-actions">
-          {preview ? <>
-            {recent && <button type="button" className="btn btn-primary" onClick={() => window.location.assign(path(recent))}>{t("potluck.reopen")}</button>}
-            <button type="button" className={"btn " + (recent ? "btn-soft" : "btn-primary")} disabled={busy} onClick={create}>
-              {t(recent ? "potluck.another" : "potluck.create")} <ArrowRight size={18} />
-            </button>
-          </> : <>
             <button type="button" onClick={share} className="btn btn-primary"><Share2 size={17} />{t("potluck.share")}</button>
             <button type="button" onClick={() => copy(shareUrl)} className="btn btn-soft"><Link2 size={17} />{t("potluck.link")}</button>
-          </>}
         </div>
       </div>
       <div className="pt-plates" aria-hidden="true">
@@ -219,18 +194,17 @@ function Board({ id, source, plan }: { id: string; source: string; plan: string 
     {manual && <label className="pt-manual">{t("potluck.copyHint")}
       <textarea id="pt-copy" readOnly autoFocus onFocus={(e) => e.target.select()} value={manual} />
     </label>}
-    {!preview && <div className="pt-meter">
+    <div className="pt-meter">
       <div><strong>{t("potluck.progress")}</strong> {taken} / {dishes.length}</div>
       <progress value={taken} max={dishes.length} aria-label={t("potluck.progress")} />
       <a href="#my-list"><ShoppingBasket size={17} />{t("potluck.shopping")} ({shopping.length})<ChevronDown size={16}/></a>
-    </div>}
-    <div className={"pt-grid" + (preview ? " is-preview" : "")}>
+    </div>
+    <div className="pt-grid">
       <section className="pt-dishes">
-        {preview ? <h2>{t("potluck.preview")}</h2> :
-          <div className="pt-tabs">{(["all","free","mine"] as const).map((key,i) =>
+        <div className="pt-tabs">{(["all","free","mine"] as const).map((key,i) =>
             <button key={key} type="button" aria-pressed={key === filter} onClick={() => setFilter(key)}>
               {t("potluck." + key)} <span>{[dishes.length, free, mine.length][i]}</span>
-            </button>)}</div>}
+            </button>)}</div>
         {filter === "free" && free === 0 && <p className="pt-empty">{t("potluck.done")}</p>}
         {filter === "mine" && !mine.length && <p className="pt-empty">{t("potluck.empty")}</p>}
         <ul className="pt-rows">
@@ -245,25 +219,24 @@ function Board({ id, source, plan }: { id: string; source: string; plan: string 
                   {dish.mine ? t("potluck.yours") + " · " + dish.name : t("potluck.taken", {name: dish.name})}
                 </span>}
               </div>
-              {!preview && <div className="pt-controls">
+              <div className="pt-controls">
                 {!dish.name ? <button className="btn btn-soft btn-sm" disabled={busy} onClick={() => claim(index)}>{t("potluck.take")}</button> :
                   (dish.mine || host) && <button className="btn btn-ghost btn-sm" disabled={busy} onClick={() => undo(index)}>{t("potluck.release")}</button>}
                 {host && !dish.name && dishes.length > 1 && <button className="btn btn-ghost btn-sm pt-remove" disabled={busy} aria-label={t("delete") + " · " + dish.title} onClick={() => undo(index,true)}><Trash2 size={15} /></button>}
-              </div>}
+              </div>
             </li>;
           })}
         </ul>
-        {preview && <button className="btn btn-primary" type="button" onClick={create} disabled={busy}>{t(recent ? "potluck.another" : "potluck.create")} <ArrowRight size={18} /></button>}
         {host && <form className="pt-add" onSubmit={(e) => { e.preventDefault(); void change({ action:"add", name:extra.trim() }); }}>
           <label htmlFor="pt-extra">{t("potluck.custom")}</label>
           <div><input id="pt-extra" value={extra} maxLength={64} onChange={(e) => setExtra(e.target.value)} placeholder={t("potluck.sample")} />
             <button className="btn btn-soft" disabled={busy || !extra.trim() || dishes.length >= 60}><Plus size={16} />{t("add")}</button></div>
         </form>}
       </section>
-      {!preview && <aside id="my-list">
+      <aside id="my-list">
         <Purchases id={id} items={shopping} copy={copy} />
         <p className="pt-privacy">{t("potluck.privacy")}</p>
-      </aside>}
+      </aside>
     </div>
     <dialog ref={dialog} className="pt-dialog" aria-labelledby="pt-question" onCancel={() => {setSelection(null);setError("");}}>
       {selection && <form onSubmit={e => { e.preventDefault(); void change({ action:"claim",index:selection.index,name:name.trim() },selection.version); }}>
