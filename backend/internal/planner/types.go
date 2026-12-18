@@ -326,11 +326,12 @@ type Dish struct {
 	RecipeID     string    `json:"recipeId"`
 	Title        string    `json:"title"`
 	TimeMin      int       `json:"timeMin"`
-	Leftover     bool      `json:"leftover"`         // доедаем вчерашнее
-	Batch        bool      `json:"batch"`            // готовим сразу на два дня
-	Own          bool      `json:"own,omitempty"`    // рецепт пользователя
-	Course       string    `json:"course,omitempty"` // событие: курс (salads, mains…) вместо приёма пищи
-	Kcal         float64   `json:"kcal"`             // на порцию взрослого
+	Leftover     bool      `json:"leftover"`              // доедаем вчерашнее
+	Batch        bool      `json:"batch"`                 // готовим сразу на два дня
+	BatchPaused  bool      `json:"batchPaused,omitempty"` // пара временно разделена отметкой «не дома»
+	Own          bool      `json:"own,omitempty"`         // рецепт пользователя
+	Course       string    `json:"course,omitempty"`      // событие: курс (salads, mains…) вместо приёма пищи
+	Kcal         float64   `json:"kcal"`                  // на порцию взрослого
 	Protein      float64   `json:"protein"`
 	Fat          float64   `json:"fat"`
 	Carb         float64   `json:"carb"`
@@ -378,24 +379,40 @@ type Day struct {
 	Skipped   bool      `json:"skipped,omitempty"`   // «не дома»: блюда не считаются в покупках и итогах
 }
 
+// ShopUse показывает расход за одно приготовление. У недельных покупок
+// без расписания (например, смеси) нет дня и ссылки на рецепт.
+type ShopUse struct {
+	Title    string  `json:"title"`
+	Amount   float64 `json:"amount"`        // в единицах ShopItem, до округления и вычета домашних запасов
+	Day      *int    `json:"day,omitempty"` // индекс в Plan.Days, включая ноль
+	Slot     string  `json:"slot,omitempty"`
+	RecipeID string  `json:"recipeId,omitempty"`
+	Image    string  `json:"image,omitempty"`
+	Portions float64 `json:"portions,omitempty"` // порции рецепта на всех, включая заготовку
+	Batch    bool    `json:"batch,omitempty"`
+	Side     bool    `json:"side,omitempty"`
+	Kid      bool    `json:"kid,omitempty"`
+}
+
 type ShopItem struct {
-	IngredientID string   `json:"ingredientId"`
-	Name         string   `json:"name"`
-	Category     string   `json:"category"`
-	Unit         string   `json:"unit"`
-	Needed       float64  `json:"needed"` // сколько реально уйдёт в блюда
-	Buy          float64  `json:"buy"`    // сколько купить (с округлением)
-	Packs        int      `json:"packs"`  // упаковок (0 для весовых)
-	Pack         float64  `json:"pack"`
-	Loose        bool     `json:"loose"`
-	Pantry       bool     `json:"pantry"`
-	Cost         float64  `json:"cost"`
-	Rosstat      bool     `json:"rosstat"`          // цена из Росстата, а не ручная
-	Store        bool     `json:"store,omitempty"`  // цена из каталога самой сети (ВкусВилл), а не оценка
-	Home         float64  `json:"home,omitempty"`   // сколько уже есть дома (вычтено из Buy)
-	AtHome       bool     `json:"atHome,omitempty"` // дома хватает на всю неделю: покупать не нужно
-	Image        string   `json:"image,omitempty"`
-	UsedIn       []string `json:"usedIn"` // названия блюд
+	IngredientID string    `json:"ingredientId"`
+	Name         string    `json:"name"`
+	Category     string    `json:"category"`
+	Unit         string    `json:"unit"`
+	Needed       float64   `json:"needed"` // сколько реально уйдёт в блюда
+	Buy          float64   `json:"buy"`    // сколько купить (с округлением)
+	Packs        int       `json:"packs"`  // упаковок (0 для весовых)
+	Pack         float64   `json:"pack"`
+	Loose        bool      `json:"loose"`
+	Pantry       bool      `json:"pantry"`
+	Cost         float64   `json:"cost"`
+	Rosstat      bool      `json:"rosstat"`          // цена из Росстата, а не ручная
+	Store        bool      `json:"store,omitempty"`  // цена из каталога самой сети (ВкусВилл), а не оценка
+	Home         float64   `json:"home,omitempty"`   // сколько уже есть дома (вычтено из Buy)
+	AtHome       bool      `json:"atHome,omitempty"` // дома хватает на всю неделю: покупать не нужно
+	Image        string    `json:"image,omitempty"`
+	UsedIn       []string  `json:"usedIn"` // названия блюд
+	Uses         []ShopUse `json:"uses,omitempty"`
 }
 
 type ShopGroup struct {
@@ -442,6 +459,7 @@ type Plan struct {
 	Portions     float64             `json:"portions"`
 	SlotPortions map[string]float64  `json:"slotPortions,omitempty"` // порций на приём: кто ест дома
 	Members      []MemberView        `json:"members,omitempty"`
+	KidFactors   []float64           `json:"kidFactors,omitempty"` // по порядку Kids, ноль — EER не применён
 	Days         []Day               `json:"days"`
 	Shopping     []ShopGroup         `json:"shopping"`
 	Totals       Totals              `json:"totals"`

@@ -35,7 +35,7 @@
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/icons/icon-192.png">
 <link rel="preload" href="/fonts/InterVariable.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/assets/app.css?v=164">
+<link rel="stylesheet" href="/assets/app.css?v=179">
 {{if not .Base.NoTracking}}
 <!-- Yandex.Metrika counter -->
 <script>if(location.hostname==="racion.app"&&document.cookie.indexOf("racion_analytics=0")<0){function later(f){var on=0;function run(){if(on)return;on=1;(window.requestIdleCallback||function(g){setTimeout(g,1)})(f)}function arm(){setTimeout(run,5000);["pointerdown","keydown","scroll","touchstart"].forEach(function(n){window.addEventListener(n,run,{once:true,passive:true})})}if(document.readyState==="complete")arm();else window.addEventListener("load",arm)}later(function(){(function(m,e,t,r,i,k,a){m[i]=m[i]||function(){(m[i].a=m[i].a||[]).push(arguments)};m[i].l=1*new Date();for(var j=0;j<document.scripts.length;j++){if(document.scripts[j].src===r){return;}}k=e.createElement(t),a=e.getElementsByTagName(t)[0],k.async=1,k.src=r,a.parentNode.insertBefore(k,a)})(window,document,"script","https://mc.yandex.ru/metrika/tag.js?id=112818312","ym");ym(112818312,"init",{webvisor:true,clickmap:true,accurateTrackBounce:true,trackLinks:true});});}</script>
@@ -47,7 +47,7 @@
 <script>try{var t=localStorage.getItem("racion.theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
 {{if .Base.JSONLD}}<script type="application/ld+json">{{.Base.JSONLD}}</script>{{end}}
 </head>
-<body>
+<body class="showcase">
 {{if not .Base.NoTracking}}
 <!-- Google Tag Manager (noscript) -->
 <noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-KFMJN8PF" height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
@@ -56,13 +56,22 @@
 {{end}}
 <div id="root">
 <div class="shell shell--wide">
-<header class="topbar">
-  <a href="/" class="topbar__brand" aria-label="{{t .L "page.brand.home"}}">
+<header class="topbar sc-head">
+  <a href="{{if .P}}{{.P}}{{else}}/{{end}}" class="topbar__brand" aria-label="{{t .L "page.brand.home"}}">
     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M14 8H8"/><path d="M16 12H8"/><path d="M13 16H8"/></svg>
     {{t .L "page.brand"}}
   </a>
-  <nav class="topbar__right pages-nav">
-    <a href="{{.P}}/recipes" class="pages-nav__link{{if .NavRecipes}} is-current{{end}}">{{t .L "page.recipes"}}</a>
+  {{$section := showcaseNav .Base.Canonical .P}}
+  <nav class="sc-tabs" aria-label="{{t .L "foot.nav"}}">
+    <a href="{{.P}}/recipes"{{if eq $section "recipes"}} aria-current="location"{{end}}>{{template "sc-icon" "BookOpen"}}{{t .L "nav.recipes"}}</a>
+    <a href="{{.P}}/collections"{{if eq $section "collections"}} aria-current="location"{{end}}>{{template "sc-icon" "LayoutGrid"}}{{t .L "coll.public.title"}}</a>
+    <a href="{{if .P}}{{.P}}{{else}}/{{end}}">{{template "sc-icon" "CalendarDays"}}{{t .L "studio.week"}}</a>
+    <a href="{{.P}}/features"{{if eq $section "services"}} aria-current="location"{{end}}>{{template "sc-icon" "Blocks"}}{{t .L "nav.services"}}</a>
+    <a href="{{.P}}/me">{{template "sc-icon" "UserRound"}}{{t .L "account.profile"}}</a>
+  </nav>
+  <div class="topbar__right">
+    {{if eq .L "ru"}}<a class="sc-ask" href="/assistant" aria-label="Спросить ИИ">{{template "sc-icon" "Sparkles"}}<span>Спросить ИИ</span></a>{{end}}
+    <a href="{{.P}}/me?tab=recipes#favorites" class="theme-btn sc-heart" aria-label="{{t .L "studio.fav"}}" title="{{t .L "studio.fav"}}">{{template "sc-icon" "Heart"}}</a>
     {{if .Base.Alternates}}<button type="button" class="theme-btn theme-btn--lang" data-lang-btn aria-label="{{t .L "lang"}}" title="{{t .L "lang"}}">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 8 6 6"/><path d="m4 14 6-6 2-3"/><path d="M2 5h12"/><path d="M7 2h1"/><path d="m22 22-5-10-5 10"/><path d="M14 18h6"/></svg>
       <span class="fi fi-{{(langMeta .L).Flag}} theme-btn__flag" aria-hidden="true"></span>
@@ -70,15 +79,13 @@
     {{if .Country.Code}}<button type="button" class="theme-btn theme-btn--country" data-country-btn aria-label="{{t .L "catalog.prices"}}" title="{{t .L "catalog.prices"}}: {{t .L (print "country." .Country.Code)}} · {{.Country.Symbol}}">
       <span class="fi fi-{{.Country.Code | lower}} theme-btn__cflag" aria-hidden="true"></span><span class="theme-btn__cur num">{{.Country.Symbol}}</span>
     </button>{{end}}
-    <a href="/me" class="theme-btn{{if .Base.User}} is-user{{end}}" aria-label="{{t .L "page.account"}}" title="{{t .L "page.account"}}">
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/></svg>
-    </a>
     <button type="button" class="theme-btn" data-theme-btn="auto" aria-label="{{t .L "page.theme"}}" title="{{t .L "page.theme"}}" data-l-auto="{{t .L "page.theme.auto"}}" data-l-light="{{t .L "page.theme.light"}}" data-l-dark="{{t .L "page.theme.dark"}}" data-l-fmt="{{t .L "page.theme.label" "%1" "%2"}}">
       <svg class="i-auto" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h8"/><path d="M10 19v-3.96 3.15"/><path d="M7 19h5"/><rect width="6" height="10" x="16" y="12" rx="2"/></svg>
       <svg class="i-light" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
       <svg class="i-dark" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
     </button>
-  </nav>
+    <a href="{{.P}}/me" class="theme-btn sc-user{{if .Base.User}} is-user{{end}}" aria-label="{{t .L "account.profile"}}" title="{{t .L "account.profile"}}">{{template "sc-icon" "UserRound"}}</a>
+  </div>
 </header>
 <main class="pages">
 {{end}}
@@ -180,7 +187,7 @@
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
   </a>
 </div>
-<script src="/ssr.js?v=164" defer></script>
+<script src="/ssr.js?v=179" defer></script>
 <script src="/table.js?v=161" defer></script>
 {{if not .Base.NoTracking}}<script src="/consent.js" defer></script>{{end}}
 </body>
@@ -208,3 +215,5 @@
   <span data-table-label>{{.AddLabel}}</span>
 </button>
 {{end}}
+
+{{define "sc-icon"}}<svg width="20" height="20" aria-hidden="true"><use href="/icons/showcase.svg#{{.}}"/></svg>{{end}}

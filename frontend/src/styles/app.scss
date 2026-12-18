@@ -142,63 +142,17 @@ a { text-underline-offset: 3px; }
   &__hint { font-size: 15px; color: var(--ds-label-secondary); margin: -8px 0 0; }
   &__group { display: flex; flex-direction: column; gap: 10px; }
   &__label { font-size: 13px; font-weight: 600; color: var(--ds-label-secondary); margin: 6px 0 0; }
-  // Первый экран: что человек получит, раньше чем его о чём-то спросят. Пример недели посчитан
-  // планировщиком при стартовых ответах (service.Catalog.Sample), а не взят из головы.
-  &__promise { display: grid; gap: 8px; }
-  &__headline { display: flex; align-items: flex-start; gap: 8px; justify-content: space-between; }
-  &__lead { margin: 0; font-size: clamp(26px, 5vw, 32px); line-height: 1.12; font-weight: 720; letter-spacing: -0.03em; text-wrap: balance; }
   &__help {
     display: grid; place-items: center; flex: none; width: 44px; height: 44px; margin: -5px -8px 0 0;
     padding: 0; border: 0; border-radius: 50%; color: var(--ds-blue); background: transparent;
     &:hover { background: var(--ds-blue-tint); }
     &:focus-visible { outline: 2px solid var(--ds-blue); }
   }
-  &__trust, &__sample { margin: 0; line-height: 1.45; color: color-mix(in srgb, var(--ds-label-primary) 32%, var(--ds-label-secondary)); }
-  &__trust { font-size: 15px; text-wrap: pretty; }
-  &__sample {
-    font-size: 14px; padding: 10px 14px; margin-top: 4px; background: var(--ds-blue-tint); border-radius: var(--ds-radius-md);
-    .num { color: var(--ds-label-primary); font-weight: 650; }
-  }
-  &__example { display: block; }
-  &__fact { white-space: nowrap; }
-  &__promise + &__title { font-size: 21px; }
-  &__promise + &__title + &__group--tight { margin-top: -12px; }
-  #quiz-stores .tile__sub, &__promise ~ .quiz__group .quiz__label {
-    color: color-mix(in srgb, var(--ds-label-primary) 30%, var(--ds-label-secondary));
-  }
   @media (max-width: 600px) {
     &__progress { margin-bottom: 18px; }
-    &__lead { font-size: 26px; }
   }
   @media (max-height: 680px) and (max-width: 600px) {
-    &__sample { display: none; }
     &__progress { margin-bottom: 12px; }
-    &__trust { font-size: 14px; }
-  }
-}
-.service-button {
-  flex: none; position: relative; isolation: isolate; display: inline-flex; gap: 6px; align-items: center;
-  font: inherit; font-size: 14px; font-weight: 650; color: light-dark(#0759ba, #87c3ff);
-  border: 0; border-radius: 12px; background: transparent; padding: 0 11px; margin-right: 6px;
-  min-height: 44px; cursor: pointer; text-decoration: none;
-  &::before { content: ""; z-index: -1; position: absolute; inset: 5px 0; background: var(--ds-blue-tint); border-radius: 11px; }
-  &:hover::before, &[aria-expanded=true]::before { background: color-mix(in srgb, var(--ds-blue) 19%, transparent); }
-  &:focus-visible { outline: 2px solid var(--ds-blue); }
-}
-@media (max-width: 485px) {
-  .topbar.topbar--services {
-    gap: 4px;
-    .topbar__brand { flex: none; gap: 0; font-size: 0; }
-    .pages-nav { gap: 3px; }
-    .pages-nav__link { margin: 0; }
-    .service-button { margin-right: 4px; padding: 0 8px; }
-  }
-}
-@media (max-width: 370px) {
-  .topbar.topbar--services {
-    .service-button { font-size: 13px; padding-inline: 6px; }
-    .service-button svg { display: none; }
-    .pages-nav__link { font-size: 13px; }
   }
 }
 .menu-poster {
@@ -285,11 +239,6 @@ a { text-underline-offset: 3px; }
 .tiles {
   display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px;
   @media (max-width: 360px) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
-.btn.quiz__store-toggle { display: none; }
-@media (max-width: 600px) {
-  .tiles > .quiz__store-extra { display: none; }
-  .btn.quiz__store-toggle { display: inline-flex; min-height: 44px; margin-top: 8px; }
 }
 .tile {
   min-width: 0;
@@ -396,15 +345,6 @@ a { text-underline-offset: 3px; }
   &__inner { max-width: var(--r-sheet-max); margin: 0 auto; display: flex; gap: 8px; align-items: center; }
   .btn { min-height: 48px; flex: 1; font-size: 16px; }
   .btn-ghost { flex: 0 0 auto; width: 48px; padding: 0; }
-}
-
-// После выбора сети можно продолжить сразу. Под баннером cookies и при вводе региона
-// оставляем кнопку в потоке, чтобы не перекрывать поля и подсказки.
-@media (min-height: 480px) {
-  body:not(:has(.consent, #region-search:focus)) .actionbar--store {
-    position: sticky; bottom: calc(10px + var(--r-safe-bottom));
-  }
-  #quiz-stores button { scroll-margin-block-end: 78px; }
 }
 
 .error-inline {
@@ -1295,57 +1235,6 @@ body:has(.tablebar:not([hidden])) .sitefoot {
   }
 }
 
-// Список блюд на странице «Мой стол»: фото, название, цена и счётчик порций.
-// На телефоне счётчик уходит под название — в одну строку он не помещается и рвёт заголовок.
-.tablelist {
-  list-style: none; margin: 4px 0 20px; padding: 0;
-  border: 1px solid var(--ds-separator); border-radius: var(--ds-radius-lg);
-  background: var(--ds-bg-elevated); box-shadow: var(--ds-shadow-xs); overflow: hidden;
-  &__hint { margin: 2px 0 0; font-size: 13px; color: var(--ds-label-tertiary); }
-  &__row {
-    display: grid; grid-template-columns: 56px minmax(0, 1fr) auto 36px;
-    align-items: center; column-gap: 12px; row-gap: 8px; padding: 10px 12px;
-    & + & { border-block-start: 1px solid var(--ds-fill-4); }
-  }
-  &__img { width: 56px; height: 56px; border-radius: var(--ds-radius-md); object-fit: cover; display: block; }
-  &__img--empty { background: var(--ds-fill-3); }
-  &__body { display: grid; gap: 2px; min-width: 0; }
-  &__title {
-    font-size: 16px; font-weight: 600; line-height: 1.3; letter-spacing: -0.01em;
-    color: inherit; text-decoration: none;
-    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
-    &:hover { color: var(--ds-blue); opacity: 1; }
-  }
-  &__meta { font-size: 13px; font-weight: 600; color: var(--ds-green); }
-  // счётчик порций: кнопки 36px как у порций на рецепте, цифра между ними
-  &__portions { display: inline-flex; align-items: center; gap: 2px; }
-  &__step {
-    width: 36px; height: 36px; display: inline-flex; align-items: center; justify-content: center;
-    border: 0; border-radius: var(--ds-radius-md); background: var(--ds-fill-3);
-    color: var(--ds-label-primary); cursor: pointer;
-    transition: background var(--ds-dur-fast), color var(--ds-dur-fast), opacity var(--ds-dur-fast);
-    &:hover:not(:disabled) { background: var(--ds-fill-2); }
-    &:disabled { opacity: 0.35; cursor: default; }
-    &:focus-visible { outline: none; box-shadow: var(--ds-shadow-focus); }
-  }
-  &__n { min-width: 28px; text-align: center; font-size: 16px; font-weight: 600; }
-  &__del {
-    width: 36px; height: 36px; display: inline-flex; align-items: center; justify-content: center;
-    border: 0; border-radius: var(--ds-radius-md); background: transparent; color: var(--ds-label-tertiary); cursor: pointer;
-    transition: background var(--ds-dur-fast), color var(--ds-dur-fast);
-    &:hover { background: var(--ds-red-tint); color: var(--ds-red); }
-    &:focus-visible { outline: none; box-shadow: var(--ds-shadow-focus); }
-  }
-  &__clear { margin: 10px auto 0; display: inline-flex; align-items: center; gap: 6px; }
-}
-// ≤520px: счётчик переезжает под название, крестик держится справа от заголовка
-@media (max-width: 520px) {
-  .tablelist__row { grid-template-columns: 56px minmax(0, 1fr) 36px; }
-  .tablelist__portions { grid-column: 2; grid-row: 2; justify-self: start; }
-  .tablelist__del { grid-column: 3; grid-row: 1; align-self: start; }
-}
-.occ__go-sum { opacity: 0.85; }
-
 // Детское меню внутри дня: те же строки, подпись с иконкой, лёгкая подложка.
 .kidrows {
   margin: 6px -8px 0; padding: 6px 8px 2px; border-radius: var(--ds-radius-md); background: var(--ds-fill-4);
@@ -1451,6 +1340,11 @@ body:has(.tablebar:not([hidden])) .sitefoot {
   &:hover { background: var(--ds-blue-tint); color: var(--ds-blue); } &[hidden] { display: none; } }
 .ings__row { position: relative; &.is-swapped .ings__name { color: var(--ds-blue); } }
 .ing { position: relative; flex-wrap: wrap; &--swapped > span:first-child { color: var(--ds-blue); } .subs__pop { width: 100%; } .ings__swap { vertical-align: -4px; } }
+.bsheet .ing--from-list {
+  margin: 0 -8px; padding-inline: 8px; border-radius: 10px; font-weight: 600;
+  background: var(--ds-blue-tint); color: var(--ds-label-primary);
+  > span.num { color: var(--ds-blue); }
+}
 .subs__pop { grid-column: 1 / -1; display: grid; gap: 4px; margin: 6px 0 2px; padding: 8px; border-radius: var(--ds-radius-md); background: var(--ds-bg-elevated); border: 1px solid var(--ds-separator); box-shadow: var(--ds-shadow-md); }
 .subs__title { font-size: 12px; font-weight: 600; color: var(--ds-label-tertiary); text-transform: uppercase; letter-spacing: 0.04em; padding: 2px 6px; }
 .subs__opt { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 10px; padding: 8px 10px; border: 0; border-radius: 8px; background: transparent; text-align: left; font: inherit; font-size: 14px; cursor: pointer; color: var(--ds-label-primary);
@@ -3195,3 +3089,14 @@ button.fastcal__day { width: 100%; padding: 0; font: inherit; color: inherit; cu
 @import "quiz-household";
 @import "quiz-products";
 @import "quiz-cooking";
+@import "showcase";
+@import "showcase-sections";
+@import "showcase-recipes";
+@import "showcase-library";
+@import "showcase-member";
+@import "showcase-table";
+@import "home";
+@import "home-extras";
+@import "week-workspace";
+@import "week-menu";
+@import "week-people";

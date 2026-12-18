@@ -10,6 +10,10 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { ArrowRight, Blocks, BookOpen, CalendarDays, ChevronDown, Heart, Info, Languages, LayoutGrid,
+  LayoutList, ListOrdered, MonitorSmartphone, ReceiptText, Sparkles, UserRound } from "lucide-react";
 
 const dist = path.resolve("dist");
 const seo = JSON.parse(fs.readFileSync(path.resolve("home-seo.json"), "utf8"));
@@ -47,7 +51,8 @@ function toolInfo(lang, id) {
   return { href, title, description };
 }
 
-const SHELL_KEYS = ["brand", "brand.home", "nav.recipes", "nav.services", "quiz.promise", "quiz.sample", "dishes.one", "dishes.many", "items.many", "quiz.trust", "taste.title", "taste.hook", "fit.name", "fit.hook", "quiz.q1", "quiz.q1.hint", "quiz.q1.hint.RU", "quiz.country",
+const SHELL_KEYS = ["brand", "brand.home", "nav.recipes", "nav.services", "coll.public.title", "account.profile", "studio.week", "studio.fav",
+  "quiz.region", "quiz.stores.all", "next", "quiz.promise", "quiz.trust", "taste.title", "taste.hook", "fit.name", "fit.hook", "quiz.q1", "quiz.q1.hint", "quiz.q1.hint.RU", "quiz.country",
   "features.title", "features.home", "features.all", ...FEATURES.map((n) => `features.${n}.t`)];
 const shellFile = path.resolve("home-shell.json");
 const localesDir = path.resolve("../backend/locales");
@@ -70,11 +75,10 @@ function shellTexts() {
     const t = {};
     for (const k of [...SHELL_KEYS, ...toolKeys(lang)]) {
       const v = d[k] ?? en[k] ?? ru[k]; // как в приложении: язык → английский → русский
-      if (typeof v !== "string" || (v.includes("{") && k !== "quiz.sample")) throw new Error(`home-shell: ${lang} ${k}`);
+      if (typeof v !== "string" || v.includes("{")) throw new Error(`home-shell: ${lang} ${k}`);
       t[k] = v;
     }
     t.country = d._meta?.country ?? "US"; // страна по умолчанию для языка — с ней приложение просит справочник
-    t.plural = d._meta?.plural ?? "one-other";
     out[lang] = t;
   }
   fs.writeFileSync(shellFile, JSON.stringify(out, null, 1) + "\n");
@@ -105,7 +109,27 @@ function features(lang) {
   return `${holidays}<section class="feat feat--home" aria-labelledby="feat-home"><h2 class="feat__rtitle" id="feat-home">${esc(t["features.title"])}</h2><p class="feat__sub">${esc(t["features.home"])}</p><ol class="feat__rows">${rows}</ol><a class="feat__more" href="${p}/features">${esc(t["features.all"])} ${CHEVRON}</a></section>`;
 }
 
-const RECEIPT = '<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-receipt-text" aria-hidden="true"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"></path><path d="M14 8H8"></path><path d="M16 12H8"></path><path d="M13 16H8"></path></svg>';
+const icon = (Icon, size = 24) => renderToStaticMarkup(createElement(Icon, { size, "aria-hidden": true }));
+
+function header(t, p) {
+  const home = p || "/";
+  return `<header class="topbar sc-head">
+    <a class="topbar__brand" href="${home}" aria-label="${esc(t["brand.home"])}">${icon(ReceiptText, 22)}${esc(t.brand)}</a>
+    <nav class="sc-tabs">
+      <a href="${p}/recipes">${icon(BookOpen)}${esc(t["nav.recipes"])}</a>
+      <a href="${p}/collections">${icon(LayoutGrid)}${esc(t["coll.public.title"])}</a>
+      <a href="${home}" aria-current="page">${icon(CalendarDays)}${esc(t["studio.week"])}</a>
+      <a href="#services">${icon(Blocks)}${esc(t["nav.services"])}</a>
+      <a href="${p}/me">${icon(UserRound)}${esc(t["account.profile"])}</a>
+    </nav>
+    <div class="topbar__right">
+      ${p ? "" : `<a class="sc-ask" href="/assistant" aria-label="Спросить ИИ">${icon(Sparkles, 18)}<span>Спросить ИИ</span></a>`}
+      <a class="theme-btn sc-heart" href="${p}/me?tab=recipes#favorites" aria-label="${esc(t["studio.fav"])}">${icon(Heart, 20)}</a>
+      <span class="theme-btn">${icon(Languages, 18)}</span><span class="theme-btn">${icon(MonitorSmartphone, 18)}</span>
+      <a class="theme-btn sc-user" href="${p}/me" aria-label="${esc(t["account.profile"])}">${icon(UserRound, 18)}</a>
+    </div>
+  </header>`;
+}
 
 // первый шаг квиза теми же классами, что рисует Quiz.tsx; там, где нужен справочник, — те же заглушки
 function shell(lang) {
@@ -121,31 +145,51 @@ function shell(lang) {
   const navTitle = lang === "ru" ? "Сервисы Рациона" : t["nav.services"];
   const links = services.filter(s => s.title || lang === "ru").map(({ route, title, ruTitle, hint, ruHint }) =>
     `<a href="${p}/${route}" data-service="${route}"><span class="service-icon"><svg width="23" height="23" viewBox="0 0 24 24" fill="${route === "taste" ? "currentColor" : "none"}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[route]}"/></svg></span><b>${esc(title ? t[title] : ruTitle)}</b><small>${esc(lang === "ru" ? ruHint : t[hint])}</small><span class="service-arrow">${CHEVRON}</span></a>`).join("");
-  const menu = `<a href="#services" class="service-button"><svg width="17" height="17" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>${esc(t["nav.services"])}</a>`;
   const hint = t.country === "RU" ? t["quiz.q1.hint.RU"] : t["quiz.q1.hint"];
   const progress = Array.from({ length: 7 }, (_, i) => (i === 0 ? '<span class="is-current"></span>' : "<span></span>")).join("");
-  const tiles = Array.from({ length: 9 }, () => '<div class="skeleton" style="min-height:88px"></div>').join("");
-  // строка с примером недели приходит со справочником; до него — невидимая заготовка той же длины, как в Quiz.tsx
-  const dishes = t.plural === "east-slavic" ? t["dishes.one"] : t["dishes.many"]; // 21 по pluralKey: «21 блюдо», «21 dishes»
-  const sample = `<p class="quiz__sample" aria-hidden="true" style="visibility:hidden"><span class="quiz__example">${esc(t["quiz.sample"].replace("{store}", "Пятёрочка"))}</span> <span class="quiz__fact"><span class="num">21</span> ${esc(dishes)}</span> · <span class="quiz__fact num">≈ 6 888 ₽</span> · <span class="quiz__fact"><span class="num">65</span> ${esc(t["items.many"])}</span></p>`;
-  return `<div class="shell quiz-shell" id="homeshell">
-        <header class="topbar topbar--services"><a href="${p || "/"}" class="topbar__brand" aria-label="${esc(t["brand.home"])}">${RECEIPT}${esc(t.brand)}</a><div class="topbar__right pages-nav">${menu}<a href="${p}/recipes" class="pages-nav__link">${esc(t["nav.recipes"])}</a><span class="theme-btn"></span><span class="theme-btn"></span><span class="theme-btn"></span></div></header>
-        <main class="quiz"><div class="quiz-mode" aria-hidden="true"><button type="button" aria-pressed="true" disabled>${esc(quizModes[lang].steps)}</button><button type="button" disabled>${esc(quizModes[lang].pro)}</button></div><div class="quiz__progress">${progress}</div><section class="quiz__step"><div class="quiz__promise">
-          <div class="quiz__headline"><h1 class="quiz__lead" elementtiming="homeshell">${esc(t["quiz.promise"])}</h1><span class="quiz__help" aria-hidden="true"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4m0-4h.01"/></svg></span></div>
-          <p class="quiz__trust">${esc(t["quiz.trust"])}</p>${sample}</div>
-          <h2 class="quiz__title">${esc(t["quiz.q1"])}</h2><div class="quiz__group quiz__group--tight"><span class="quiz__label">${esc(t["quiz.country"])}</span><div class="skeleton" style="min-height:48px"></div></div><div class="tiles">${tiles}</div><p class="quiz__hint">${esc(hint)}</p></section></main>
-        <div class="actionbar actionbar--flow"><div class="skeleton" style="min-height:48px"></div></div>
+  const tiles = '<div class="skeleton"></div>'.repeat(6);
+  const field = label => `<div class="quiz__group"><span class="quiz__label">${esc(label)}</span><div class="apple-select__trigger skeleton"></div></div>`;
+  return `<div id="homeshell" class="showcase quiz-site">
+    <div class="shell quiz-shell quiz-shell--home">
+      ${header(t, p)}
+      <main class="home-stage">
+        <section class="home-preview">
+          <div class="home-hero">
+            <img class="home-hero__photo" src="/images/recipes/bowl_chicken_pesto_quinoa.webp" width="768" height="512" fetchpriority="high" alt="">
+            <span class="quiz__help" aria-hidden="true">${icon(Info, 21)}</span>
+            <div class="home-hero__body"><h1 id="home-title" elementtiming="homeshell">${esc(t["quiz.promise"])}</h1><p>${esc(t["quiz.trust"])}</p></div>
+          </div>
+          <div class="home-example skeleton" aria-hidden="true"></div>
+        </section>
+        <div class="home-planner" id="home-planner">
+          <div class="quiz">
+            <div class="quiz-mode" aria-hidden="true"><button type="button" aria-pressed="true" disabled>${icon(ListOrdered, 18)}${esc(quizModes[lang].steps)}</button><button type="button" disabled>${icon(LayoutList, 18)}${esc(quizModes[lang].pro)}</button></div>
+            <div class="quiz__progress">${progress}</div>
+            <section class="quiz__step home-store">
+              <h2 class="quiz__title">${esc(t["quiz.q1"])}</h2>
+              <div class="home-location">${field(t["quiz.country"])}${t.country === "RU" ? field(t["quiz.region"]) : ""}</div>
+              <div class="tiles" id="quiz-stores">${tiles}</div>
+              <button class="btn quiz__store-toggle" disabled>${esc(t["quiz.stores.all"])}${icon(ChevronDown, 16)}</button>
+              <p class="quiz__hint">${esc(hint)}</p>
+            </section>
+          </div>
+          <div class="actionbar actionbar--flow"><div class="actionbar__inner"><button class="btn btn-primary" disabled>${esc(t.next)} ${icon(ArrowRight, 18)}</button></div></div>
+        </div>
+      </main>
+      <div class="home-extras">
         <nav id="services" class="quiz-discover" aria-label="${esc(navTitle)}"><h2>${esc(navTitle)}</h2><div class="quiz-discover__links">${links}</div></nav>
         ${features(lang)}
       </div>
-      <script>${GUARD}</script>`;
+    </div>
+  </div>
+  <script>${GUARD}</script>`;
 }
 
 // Страж: первый шаг остаётся, только если React нарисует то же самое. Иначе его место займёт крутилка:
 // другой язык (выбран раньше или у телефона), анкета не с первого шага, событие или подборка в адресе,
 // не главная (service worker отдаёт эту же страницу и для недели, когда нет сети).
 // Скрипт один на все языки — его хеш стоит в CSP (frontend/nginx.conf), сборка это проверяет.
-const GUARD = '(function(){try{var d=document,s=d.getElementById("homeshell");if(!s)return;var L="ru en de es fr it pt pl uk tr kk nl cs zh ja".split(" "),q=new URLSearchParams(location.search),g=location.pathname.split("/"),pre=L.indexOf(g[1])>=0,home=location.pathname==="/"||(pre&&g.length<=3&&!g[2]),l=pre?g[1]:(q.get("lang")||(localStorage.getItem("racion.lang")||"").replace(/"/g,"")||(d.cookie.match(/(?:^|; )racion_lang=(\\w+)/)||[])[1]);if(!l){var n=navigator.languages||[navigator.language];for(var i=0;i<n.length&&!l;i++){var c=(n[i]||"").slice(0,2).toLowerCase();if(L.indexOf(c)>=0)l=c}}if(!home||q.get("mode")==="pro"||(!q.has("mode")&&localStorage.getItem("racion.quiz.mode")==="pro")||(l&&l!==d.documentElement.lang)||Number(q.get("s"))>1||q.has("event")||q.has("collection"))s.remove()}catch(e){}})()';
+const GUARD = '(function(){try{var d=document,s=d.getElementById("homeshell");if(!s)return;var L="ru en de es fr it pt pl uk tr kk nl cs zh ja".split(" "),q=new URLSearchParams(location.search),g=location.pathname.split("/"),pre=L.indexOf(g[1])>=0,home=location.pathname==="/"||(pre&&g.length<=3&&!g[2]),l=pre?g[1]:(q.get("lang")||(localStorage.getItem("racion.lang")||"").replace(/"/g,"")||(d.cookie.match(/(?:^|; )racion_lang=(\\w+)/)||[])[1]);if(!l){var n=navigator.languages||[navigator.language];for(var i=0;i<n.length&&!l;i++){var c=(n[i]||"").slice(0,2).toLowerCase();if(L.indexOf(c)>=0)l=c}}if(!home||q.get("mode")==="pro"||(!q.has("mode")&&localStorage.getItem("racion.quiz.mode")==="pro")||(l&&l!==d.documentElement.lang)||Number(q.get("s"))>1||q.has("event")||q.has("collection")||(!q.has("weeklyBudget")&&JSON.parse(localStorage.getItem("racion.quiz.v4")||"{}").collection))s.remove()}catch(e){}})()';
 
 const guardHash = "sha256-" + crypto.createHash("sha256").update(GUARD, "utf8").digest("base64");
 if (!fs.readFileSync(path.resolve("nginx.conf"), "utf8").includes(`'${guardHash}'`)) {

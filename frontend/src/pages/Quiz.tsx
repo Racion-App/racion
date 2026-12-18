@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { AlertCircle, ArrowLeft, ArrowRight, CalendarDays, Check, ChefHat, ChevronRight, FolderOpen, MapPin, RefreshCw, Search, X } from "lucide-react";
+import { AlertCircle, ArrowLeft, ArrowRight, CalendarDays, Check, ChefHat, ChevronRight, FolderOpen, ChevronDown, RefreshCw } from "lucide-react";
 import { QuizOverview, QuizModeSwitch } from "../components/QuizOverview";
 import { QuizHousehold, QuizGoals } from "../components/QuizHousehold";
 import { QuizAllergies, QuizProducts } from "../components/QuizProducts";
@@ -8,18 +8,18 @@ import { QuizCooking, cookingTitle } from "../components/QuizCooking";
 import { Sheet } from "../components/Sheet";
 import { budgetLimit, budgetMultiplier, firstIncomplete, quizModeKey, quizText, startInPro, stepReady } from "../lib/quizMode";
 import { Link } from "react-router-dom";
-import { ServiceButton, ServiceMenu } from "../components/ServiceMenu";
+import { ServiceMenu } from "../components/ServiceMenu";
 import { OccasionIcon } from "./Occasion";
 import { SiteFooter } from "../components/SiteFooter";
 import { SocialChannels } from "../components/SocialChannels";
 import { InstallNudge } from "../components/InstallSheet";
-import { TopBar } from "../components/TopBar";
+import { ShowcaseHeader } from "../components/Showcase";
 import { Select } from "../components/Select";
-import { StoreMark, WITH_LOGO } from "../components/StoreMark";
+import { StoreMark } from "../components/StoreMark";
 import { dinnerText } from "../i18n/dinner";
 import { cleanDinnerPrefs, cuisineEntry, dinnerGuests, familyDinnerPrefs, removeDinnerGuest } from "../lib/dinner";
 import { ReceiptLoader } from "../components/ReceiptLoader";
-import { Welcome } from "../components/Welcome";
+import { HomePreview } from "../components/HomePreview";
 import { api } from "../lib/api";
 import { track, goal } from "../lib/analytics";
 import { writeJSON } from "../lib/storage";
@@ -31,7 +31,8 @@ import type { Child, Member, Meta, OccasionView, Params, PlanSummary } from "../
 import { storesForRegion } from "../lib/types";
 import { useAuth } from "../lib/auth";
 import { intlLocale, langCountry, useT, type Lang } from "../i18n";
-import { feedingOptions, grownKids, kidId, ymNow } from "../lib/kids";
+import { feedingOptions, grownKid, grownKids, kidId, ymNow } from "../lib/kids";
+import { editAdult, editChild, presetKcal } from "../lib/familyEnergy";
 import { HomeFeatures } from "../components/HomeFeatures";
 
 const KEY = "racion.quiz.v4";
@@ -67,7 +68,7 @@ const EMPTY_MEMBER: Member = { name: "", goal: "", appetite: "normal", slots: []
 
 // Ручной ориентир относится только к видимому полю в анкете одного взрослого.
 function personalTarget(members: Member[], target: number) {
-  return members.length === 1 && members[0].goal && members[0].goal !== "none" ? target : 0;
+  return members.length === 1 && !members[0].kcalTarget && members[0].goal && members[0].goal !== "none" ? target : 0;
 }
 
 function readBudgetEntry(sp: URLSearchParams) {
@@ -83,27 +84,30 @@ function budgetMembers(members: Member[], count: number) {
 }
 
 // Ближайшие понедельники: с какой недели планируем.
-function nextMondays(n: number, lang: Lang, thisWeek: string, nextWeek: string): { iso: string; label: string }[] {
-  const out: { iso: string; label: string }[] = [];
+function nextMondays(n: number, lang: Lang, thisWeek: string, nextWeek: string) {
+  const out: { iso: string; label: string; sub?: string }[] = [];
   const d = new Date();
   d.setHours(0, 0, 0, 0);
   const wd = d.getDay();
   const delta = wd === 1 ? 0 : (8 - wd) % 7;
   d.setDate(d.getDate() + delta);
-  const f = (x: Date) => x.toLocaleDateString(intlLocale(lang), { day: "numeric", month: "short" }).replace(/\.$/, "").replace(".", "");
+  const format = new Intl.DateTimeFormat(intlLocale(lang), { day: "numeric", month: "long" });
   for (let i = 0; i < n; i++) {
     const a = new Date(d);
     a.setDate(d.getDate() + i * 7);
     const b = new Date(a);
     b.setDate(a.getDate() + 6);
     const iso = `${a.getFullYear()}-${String(a.getMonth() + 1).padStart(2, "0")}-${String(a.getDate()).padStart(2, "0")}`;
-    const tail = i === 0 ? ` ${delta === 0 ? thisWeek : nextWeek}` : "";
-    out.push({ iso, label: `${f(a)} – ${f(b)}${tail}` });
+    const sub = i === 0 ? (delta === 0 ? thisWeek : nextWeek) : undefined;
+    out.push({ iso, label: format.formatRange?.(a, b) ?? weekRange(iso, lang), sub });
   }
   return out;
 }
 
-// Сумма в валюте страны для подсказок и поля бюджета.
+// Значения на одного взрослого в день. В других странах используем
+// подсказки из справочника в валюте выбранной страны.
+const rubleBudgets = [400, 700, 1000, 1400];
+
 export function Quiz() {
   const nav = useNavigate();
   const { user } = useAuth();
@@ -117,7 +121,7 @@ export function Quiz() {
   const [kidEntry] = useState(() => {
     const source = sp.get("source");
     const age = Number(sp.get("kid"));
-    return sp.has("kid") && Number.isInteger(age) && age >= 0 && age <= 204 && (source === "kid_menu" || source === "kid_collection")
+    return sp.has("kid") && Number.isInteger(age) && age >= 0 && age < 216 && (source === "kid_menu" || source === "kid_collection")
       ? { source, age }
       : null;
   });
@@ -156,27 +160,21 @@ export function Quiz() {
 
   const [meta, setMeta] = useState<Meta | null>(null);
   const [metaError, setMetaError] = useState<string | null>(null);
-  const [storePickerVariant] = useState(() => {
-    try {
-      const key = "racion.store-picker.variant";
-      const saved = localStorage.getItem(key);
-      if (saved === "full" || saved === "short") return saved;
-      const variant = Math.random() < 0.5 ? "full" : "short";
-      localStorage.setItem(key, variant);
-      return variant;
-    } catch { return "full"; }
-  });
+  const storePickerVariant = "showcase";
   const [storePickerExpanded, setStorePickerExpanded] = useState(false);
   const storePickerExposure = useRef(false);
   const [p, setP] = useState<Params>(() => {
     const stored = readDraft();
     const init = { ...DEFAULTS, country: langCountry(lang), ...stored };
+    if (!stored.budgetMode && !stored.budgetValue) init.budgetMode = "week";
     if (!stored.members || stored.members.length === 0) {
       // ответы старого квиза или из аккаунта: N одинаковых взрослых с общей целью
       // взрослых может не быть, если есть дети: «меню только для ребёнка»
       init.members = Array.from({ length: Math.max(init.kids?.length ? 0 : 1, init.adults) }, () => ({ ...EMPTY_MEMBER, goal: init.goal }));
     }
     init.kids = grownKids(init.kids);
+    const collection = sp.get("collection");
+    if (collection) init.collection = collection;
     if (budgetEntry) {
       if (init.country !== budgetEntry.country) { init.store = ""; init.region = ""; }
       init.country = budgetEntry.country;
@@ -188,7 +186,7 @@ export function Quiz() {
     }
     // со страницы «Меню ребёнка в N лет»: /?s=2&kid=18 — добавляем ребёнка этого возраста с отдельным меню
     const kidAge = Number(sp.get("kid"));
-    if (sp.has("kid") && Number.isInteger(kidAge) && kidAge >= 0 && kidAge <= 204 && !init.kids.some((k) => k.ageMonths === kidAge)) {
+    if (sp.has("kid") && Number.isInteger(kidAge) && kidAge >= 0 && kidAge < 216 && !init.kids.some((k) => k.ageMonths === kidAge)) {
       const opts = feedingOptions(kidAge);
       init.kids = [...init.kids, { ageMonths: kidAge, ageAt: ymNow(), feeding: opts.includes("separate") ? "separate" : opts[0], sharesMeals: false, formula: false, formulaBrand: "", formulaMl: 0 }];
     }
@@ -206,7 +204,6 @@ export function Quiz() {
   const kidShown = useRef(false);
   const [busy, setBusy] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
-  const [regionQuery, setRegionQuery] = useState("");
   const titleRef = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
@@ -225,7 +222,11 @@ export function Quiz() {
 
   // Справочники зависят от языка и страны (пресеты бюджета в валюте).
   useEffect(() => {
-    api.meta(p.country).then(setMeta).catch((e: Error) => setMetaError(e.message));
+    let current = true;
+    setMetaError(null);
+    api.meta(p.country).then(result => { if (current) setMeta(result); })
+      .catch((e: Error) => { if (current) setMetaError(e.message); });
+    return () => { current = false; };
   }, [lang, p.country]);
 
   // Состав семьи из кабинета подставляется при входе, если он задан; на неделю его можно поправить.
@@ -303,10 +304,6 @@ export function Quiz() {
       document.removeEventListener("visibilitychange", check);
     };
   }, [showQuickStart, recordQuickView]);
-  useEffect(() => {
-    const cid = sp.get("collection");
-    if (cid) setP((prev) => ({ ...prev, collection: cid }));
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!p.collection) return;
     const find = (cs: { id: string; name: string }[]) => cs.find((c) => c.id === p.collection)?.name;
@@ -468,14 +465,14 @@ export function Quiz() {
 
   const country = useMemo(() => meta?.countries.find((c) => c.code === p.country), [meta, p.country]);
   const stores = useMemo(() => storesForRegion(meta?.stores ?? [], p.country, p.region), [meta, p.country, p.region]);
-  const hasStorePickerTest = step === 1 && stores.length > 6;
-  const compactStores = hasStorePickerTest && storePickerVariant === "short" && !storePickerExpanded;
+  const hasMoreStores = step === 1 && stores.length > 6;
+  const compactStores = hasMoreStores && !storePickerExpanded;
   const selectedOutsideFirstSix = stores.findIndex((s) => s.code === p.store) >= 6;
   useEffect(() => {
-    if (!hasStorePickerTest || storePickerExposure.current || !window.matchMedia("(max-width: 600px)").matches) return;
+    if (!hasMoreStores || storePickerExposure.current || !window.matchMedia("(max-width: 600px)").matches) return;
     storePickerExposure.current = true;
     track("quiz_store_picker_view", { variant: storePickerVariant });
-  }, [hasStorePickerTest, storePickerVariant]);
+  }, [hasMoreStores, storePickerVariant]);
   useEffect(() => {
     if (meta && p.store && !stores.some((s) => s.code === p.store)) {
       setP((prev) => prev.store === p.store ? { ...prev, store: "" } : prev);
@@ -487,14 +484,14 @@ export function Quiz() {
     ...(removed !== undefined && { dinnerPrefs: removeDinnerGuest(p, "adult", removed) }),
   });
   const updateMember = (i: number, patch: Partial<Member>) => {
-    const members = p.members.map((m, j) => (j === i ? { ...m, ...patch } : m));
+    const members = p.members.map((m, j) => (j === i ? editAdult(m, patch) : m));
     if (patch.mom !== undefined && patch.mom !== p.members[i].mom && members.length === 1) {
-      set({ members, kcalTarget: 0 });
+      set({ members, goal: members[0].goal, kcalTarget: 0 });
     } else setMembers(members);
   };
   const setMemberGoal = (i: number, goal: string) => {
     if (p.members.length === 1 && p.members[i].goal !== goal) {
-      set({ members: [{ ...p.members[i], goal }], goal, kcalTarget: 0 });
+      set({ members: [editAdult(p.members[i], { goal })], goal, kcalTarget: 0 });
     } else updateMember(i, { goal });
   };
   const toggleMemberSlot = (i: number, slot: string) => {
@@ -512,6 +509,7 @@ export function Quiz() {
     } catch {
       // приватный режим
     }
+    setStorePickerExpanded(false);
     set({ country: code, store: "", region: "", budgetValue: 0 });
     track("quiz_country", { country: code });
   };
@@ -524,19 +522,32 @@ export function Quiz() {
   const required = firstIncomplete(p, stores, meta, missingMeal);
   const weeks = nextMondays(4, lang, t("quiz.week.this"), t("quiz.week.next"));
   const selectedWeek = weeks.find(w => w.iso === p.startDate) ?? weeks[0];
-  const week = selectedWeek.label.replace(/\s*\([^)]*\)$/, "");
+  const week = selectedWeek.label;
   const start = selectedWeek === weeks[0] ? undefined : selectedWeek.iso;
-  const multiplier = budgetMultiplier(p);
+  const weekStart = new Date(selectedWeek.iso + "T12:00:00");
+  const weekKids = p.kids.map(k => k.eer ? grownKid(k, weekStart) : k);
+  const expired = p.kids.some((k, i) => k.eer && !weekKids[i].eer);
+  const multiplier = budgetMultiplier({ ...p, kids: weekKids });
   const weekly = p.budgetMode === "week";
   const converted = weekly ? p.budgetValue / multiplier : p.budgetValue * multiplier;
   const invalidBudget = p.budgetValue < 0 || p.budgetValue > budgetLimit;
-  const budgetMax = Math.max(1, ...(meta?.budgetPresets ?? []).map(b => b.perDay)) * (weekly ? multiplier : 1);
+  const rubles = p.country === "RU";
+  const perDay = rubles ? rubleBudgets : (country?.presets ?? meta?.budgetPresets ?? []).map(b => b.perDay);
+  const precision = 10 ** (country?.decimals ?? 0);
+  const scaleBudget = (value: number) => weekly ? Math.round(value * multiplier * precision) / precision : value;
+  const presets = step === 7 ? perDay.map(scaleBudget).map(value => ({ value, label: money(value, country, lang) })) : [];
+  const budgetPlaceholder = country?.default ? String(scaleBudget(country.default)) : "";
+  const budgetLabel = t(weekly ? "quiz.budget.aria.week" : "quiz.budget.aria.day");
+  const budgetMax = Math.min(budgetLimit, Math.ceil(Math.max(1, ...presets.map(b => b.value), rubles ? scaleBudget(2000) : 0, p.budgetValue)));
+  const sliderValue = Math.min(budgetMax, Math.max(0, p.budgetValue));
+  const sliderStep = rubles ? (weekly ? 100 : 10) : country?.decimals ? 0.5 : 1;
+  const budgetText = String(p.budgetValue || budgetPlaceholder);
+  const ru = lang === "ru";
   function changePeriod(mode: Params["budgetMode"]) {
     if (p.budgetMode === mode) return;
-    const places = 10 ** (country?.decimals ?? 0);
     // Если сумму не меняли, обратное переключение не теряет рубли при округлении.
     const value = originalBudget.current?.multiplier === multiplier
-      ? originalBudget.current.value : Math.round(converted * places) / places;
+      ? originalBudget.current.value : Math.round(converted * precision) / precision;
     originalBudget.current = { value: p.budgetValue, multiplier };
     set({ budgetMode: mode, budgetValue: value });
   }
@@ -564,81 +575,40 @@ export function Quiz() {
     }
   };
 
-  const regionMatches = useMemo(() => {
-    if (!meta) return [];
-    const q = regionQuery.trim().toLowerCase();
-    if (q.length < 2) return [];
-    const hits = meta.regions.filter((r) => r.name.toLowerCase().includes(q));
-    // сначала совпадения с начала названия, потом остальные; регионы раньше городов
-    hits.sort((a, b) => {
-      const sa = a.name.toLowerCase().startsWith(q) ? 0 : 1;
-      const sb = b.name.toLowerCase().startsWith(q) ? 0 : 1;
-      if (sa !== sb) return sa - sb;
-      if (a.kind !== b.kind) return a.kind === "region" ? -1 : 1;
-      return a.name.localeCompare(b.name, "ru");
-    });
-    return hits.slice(0, 7);
-  }, [meta, regionQuery]);
-
-  const regionName = (code: string) => meta?.regions.find((r) => r.code === code)?.name ?? "";
-  // Те же коэффициенты, что у Member.kcalOf. При ручном вводе цель уже итоговая.
-  const presetKcal = (m: Member, base: number) => {
-    const extra: Record<string, number> = { pregnant2: 250, pregnant3: 350, nursing: 500 };
-    return Math.round(base * ({ small: 0.85, normal: 1, big: 1.2 }[m.appetite] ?? 1) + (extra[m.mom ?? ""] ?? 0));
-  };
-  const showIntro = !eventPreset && !p.collection;
-  const updateKid = (i: number, patch: Partial<Child>) => set({ kids: p.kids.map((k, j) => (j === i ? { ...k, ...patch } : k)) });
+  const regions = useMemo(() => {
+    const names = new Map(meta?.regions.map(r => [r.code, r.name]));
+    return (meta?.regions ?? []).filter(r => r.kind !== "rf")
+      .sort((a, b) => a.name.localeCompare(b.name, "ru"))
+      .map(r => ({ value: r.code, label: r.name, sub: r.kind === "city" ? names.get(r.parent) : undefined }));
+  }, [meta]);
+  const showIntro = !eventPreset && !p.collection && !(eventId && !occasions.length);
+  const landing = home && showIntro;
+  const updateKid = (i: number, patch: Partial<Child>) => set({ kids: p.kids.map((k, j) => (j === i ? editChild(k, patch) : k)) });
   const addKid = () => set({ kids: [...p.kids, { id: kidId(), ageMonths: 60, ageAt: ymNow(), feeding: "shared", sharesMeals: false, formula: false, formulaBrand: "", formulaMl: 0 }] });
 
   const household = { p, meta, set, focusKid, setMembers, updateMember, toggleMemberSlot, setMemberGoal, updateKid, addKid, presetKcal, Switch };
-  const titles = ["", t("quiz.q1"), t("quiz.q2"), t("quiz.q3"), t("quiz.q4"), t("cook.products"), cookingTitle(lang), t(skipGoal ? "quiz.q7.kids" : "quiz.q7")];
-  const contextCards = (
-    <>
-            {showQuickStart && lastPlan && (
-              <div className="quickstart" aria-label={t("quick.title")}>
-                <Link className="quickstart__card" to={`/plan/${lastPlan.id}`} onClick={() => track("quick_open_plan", { account: !!user })}>
-                  <span className="quickstart__icon"><CalendarDays size={20} aria-hidden /></span>
-                  <span><b>{t("quick.open")}</b><small>{lastPlan.title || t("plan.title", { range: weekRange(lastPlan.startDate, lang) })} · {lastPlan.items} {tn("items", lastPlan.items)}{lastPlan.checked > 0 ? ` · ${t("quick.bought", { n: lastPlan.checked })}` : ""}</small></span>
-                </Link>
-                <button ref={quickButton} type="button" className="quickstart__card" disabled={busy || !meta || !p.store} onClick={() => {
-                  if (!required) void submit(nextStart);
-                  else if (pro) setEditing(required);
-                  else go(required);
-                }}>
-                  <span className="quickstart__icon"><RefreshCw size={20} aria-hidden /></span>
-                  <span><b>{t("quick.next")}</b><small>{required ? titles[required] : t("quick.next.sub", { range: weekRange(nextStart, lang), store: stores.find((s) => s.code === p.store)?.name ?? p.store })}</small></span>
-                </button>
-                {!pro && submitError && <p className="error-inline" role="alert"><AlertCircle size={18} aria-hidden /> {submitError}</p>}
-              </div>
-            )}
-            {eventPreset && (
-              <p className="quiz__preset">
-                <OccasionIcon name={eventPreset.icon} size={15} /> {eventPreset.title}: {eventPreset.lead}
-              </p>
-            )}
-            {p.collection && collName && (
-              <p className="quiz__preset">
-                <FolderOpen size={15} aria-hidden /> {t("quiz.collection", { name: collName })} — {t("quiz.collection.hint")}
-                <button type="button" className="btn btn-link btn-sm" onClick={() => set({ collection: undefined })}>{t("cancel")}</button>
-              </p>
-            )}
-    </>
-  );
-
-  const Heading = pro || (step === 1 && showIntro) ? "h2" : "h1";
+  const budgetTitle = skipGoal ? t("quiz.q7.kids") : ru ? "Сколько потратим?" : t("quiz.q7");
+  const titles = ["", t("quiz.q1"), t("quiz.q2"), t("quiz.q3"), t("quiz.q4"), t("cook.products"), cookingTitle(lang), budgetTitle];
+  const Heading = pro || landing ? "h2" : "h1";
   const title = <Heading className="quiz__title" ref={titleRef} tabIndex={-1}>{titles[step]}</Heading>;
   const question = pro ? null : title;
   const content = (
     <>
         {step === 1 && (
-          <section className={stepClass} key="s1">
+          <section className={stepClass + " home-store"} key="s1">
             {question}
-            {!pro && contextCards}
-            <div className="quiz__group quiz__group--tight">
-              <label className="quiz__label" htmlFor="country">
-                {t("quiz.country")}
-              </label>
-              <Select id="country" value={p.country} onChange={setCountry} searchable options={(meta?.countries ?? []).map((c) => ({ value: c.code, label: `${c.label} · ${c.symbol}` }))} />
+            <div className="home-location">
+              <div className="quiz__group">
+                <label className="quiz__label" htmlFor="country">{t("quiz.country")}</label>
+                <Select id="country" aria-label={t("quiz.country")} value={p.country} placeholder={meta ? copy.choose : ""} onChange={setCountry} searchable
+                  options={(meta?.countries ?? []).map(c => ({ value: c.code, label: `${c.label} · ${c.symbol}` }))} />
+              </div>
+              {(country?.hasRegions ?? (p.country === "RU")) && <div className="quiz__group">
+                <label className="quiz__label" htmlFor="region-search">{t("quiz.region")}</label>
+                <Select id="region-search" aria-label={t("quiz.region")} value={p.region === "643" ? "" : p.region}
+                  searchable options={[{ value: "", label: t("quiz.region.all") }, ...regions]}
+                  onChange={region => { regionChosen(); setStorePickerExpanded(false); set({ region }); }} />
+              </div>}
             </div>
             <div id="quiz-stores" className="tiles" role="radiogroup" aria-label={t("quiz.store")}>
               {meta
@@ -646,7 +616,8 @@ export function Quiz() {
                     <button key={s.code} type="button" role="radio" aria-checked={p.store === s.code}
                       className={"tile" + (p.store === s.code ? " is-on" : "") + (compactStores && index >= (selectedOutsideFirstSix ? 5 : 6) && p.store !== s.code ? " quiz__store-extra" : "")}
                       onClick={() => set({ store: s.code })}>
-                      <span className={"tile__logo" + (WITH_LOGO.has(s.code) ? " tile__logo--plate" : "")}>
+                      {p.store === s.code && <span className="home-store__check"><Check size={12} strokeWidth={3} aria-hidden /></span>}
+                      <span className="tile__logo">
                         <StoreMark code={s.code} name={s.name} />
                       </span>
                       <span>
@@ -655,61 +626,18 @@ export function Quiz() {
                       </span>
                     </button>
                   ))
-                : Array.from({ length: 9 }, (_, i) => <div key={i} className="skeleton" style={{ minHeight: 88 }} />)}
+                : Array.from({ length: 6 }, (_, i) => <div key={i} className="skeleton" />)}
             </div>
-            {hasStorePickerTest && storePickerVariant === "short" && (
-              <button type="button" className="btn btn-soft quiz__store-toggle" aria-controls="quiz-stores"
+            {(hasMoreStores || !meta) && (
+              <button type="button" className="btn quiz__store-toggle" disabled={!meta} aria-controls="quiz-stores"
                 aria-expanded={storePickerExpanded} onClick={() => {
                   if (!storePickerExpanded) track("quiz_store_picker_expand");
                   setStorePickerExpanded(!storePickerExpanded);
                 }}>
-                {t(storePickerExpanded ? "quiz.stores.fewer" : "quiz.stores.all")}
+                {t(storePickerExpanded ? "quiz.stores.fewer" : "quiz.stores.all")} <ChevronDown size={16} aria-hidden />
               </button>
             )}
-            {country?.hasRegions && (
-            <div className="quiz__group">
-              <label className="quiz__label" htmlFor="region-search">
-                {t("quiz.region")}
-              </label>
-              {p.region ? (
-                <div className="chips">
-                  <button type="button" className="chip chip--remove" onClick={() => { regionChosen(); set({ region: "" }); }} aria-label={t("quiz.region.reset", { name: regionName(p.region) })}>
-                    <MapPin size={14} aria-hidden /> {regionName(p.region) || t("quiz.region.all")}
-                    <X size={14} aria-hidden />
-                  </button>
-                </div>
-              ) : (
-                <>
-                  <div className="search">
-                    <Search size={18} aria-hidden />
-                    <input id="region-search" className="form-control" placeholder={t("quiz.region.placeholder")} value={regionQuery} onChange={(e) => setRegionQuery(e.target.value)} autoComplete="off" />
-                  </div>
-                  {regionMatches.length > 0 && (
-                    <div className="suggest" role="listbox" aria-label={t("quiz.region.list")}>
-                      {regionMatches.map((r) => (
-                        <button
-                          key={r.code}
-                          type="button"
-                          role="option"
-                          aria-selected={false}
-                          onClick={() => {
-                            regionChosen();
-                            set({ region: r.code });
-                            setRegionQuery("");
-                          }}
-                        >
-                          {r.name}
-                          {r.kind === "city" && <span className="suggest__sub"> · {regionName(r.parent)}</span>}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                  <p className="quiz__hint">{t("quiz.region.hint")}</p>
-                </>
-              )}
-            </div>
-            )}
-            <p className="quiz__hint">{p.country === "RU" ? t("quiz.q1.hint.RU") : t("quiz.q1.hint")}</p>
+            {(!meta || country) && <p className="quiz__hint">{p.country === "RU" ? t("quiz.q1.hint.RU") : t("quiz.q1.hint")}</p>}
           </section>
         )}
 
@@ -751,72 +679,79 @@ export function Quiz() {
         )}
 
         {step === 7 && (
-          <section className={stepClass} key="s7">
+          <section className={stepClass + " quiz-budget"} key="s7">
             {question}
-            <p className="quiz__hint">{skipGoal ? t("quiz.q7.kids.hint") : copy.budgetHint}</p>
-            {!skipGoal && (
-            <>
-            <div className="segmented" role="radiogroup" aria-label={t("quiz.budget.mode")}>
-              <button type="button" role="radio" aria-checked={p.budgetMode === "perPersonDay"} onClick={() => changePeriod("perPersonDay")}>
-                {t("quiz.budget.perDay")}
-              </button>
-              <button type="button" role="radio" aria-checked={p.budgetMode === "week"} onClick={() => changePeriod("week")}>
-                {t("quiz.budget.week")}
-              </button>
-            </div>
-            <div className="money">
-              <input
-                id="budget"
-                className="form-control money__input num"
-                type="number"
-                inputMode={country?.decimals ? "decimal" : "numeric"}
-                max={budgetLimit}
-                aria-invalid={invalidBudget}
-                min={0}
-                step={country && country.decimals > 0 ? 0.5 : 1}
-                placeholder={country ? String(weekly ? Math.round((country.default ?? 0) * multiplier) : (country.default ?? 0)) : ""}
-                value={p.budgetValue || ""}
-                onChange={(e) => set({ budgetValue: Number(e.target.value) || 0 })}
-                aria-label={p.budgetMode === "week" ? t("quiz.budget.aria.week") : t("quiz.budget.aria.day")}
-              />
-              <span className="money__unit">
-                {country?.symbol ?? "₽"} {p.budgetMode === "week" ? t("quiz.budget.unit.week") : t("quiz.budget.unit.day")}
-              </span>
-            </div>
-            {invalidBudget && <p className="error-inline" role="alert">{copy.range} · {country?.decimals ? 0.01 : 1} – {money(budgetLimit, country, lang)}</p>}
-            <div className="quiz-budget-scale">
-              {p.budgetValue > 0 && <span aria-live="polite">
-                {weekly ? t("totals.budget.day", { v: approx(converted, country, lang) }) : approx(converted, country, lang) + " " + t("totals.budget.week")}
-              </span>}
-              <input type="range" min={0} step={country?.decimals ? 0.5 : 1} max={Math.min(budgetLimit, Math.ceil(Math.max(budgetMax, p.budgetValue)))}
-                value={p.budgetValue} onChange={(e) => set({ budgetValue: Number(e.target.value) })}
-                aria-label={t("quiz.budget.mode")} aria-valuetext={money(p.budgetValue, country, lang)} />
-            </div>
-            <div className="chips quiz-budget-buttons" aria-label={t("quiz.budget.presets")}>
-              {meta?.budgetPresets.map((b) => {
-                // недельная подсказка округляется до «круглой» суммы в валюте
-                const roundTo = country && country.decimals > 0 ? 5 : b.perDay >= 1000 ? 1000 : 100;
-                const value = p.budgetMode === "week" ? Math.max(roundTo, Math.round((b.perDay * multiplier) / roundTo) * roundTo) : b.perDay;
-                return (
-                  <button key={b.id} type="button" className="chip" aria-pressed={p.budgetValue === value} onClick={() => set({ budgetValue: value })}>
-                    {b.label} · <span className="num">{money(value, country, lang)}</span>
+            <p className="quiz__hint">{skipGoal ? t("quiz.q7.kids.hint") :
+              ru ? "Укажи сумму на продукты с учётом целых упаковок." : copy.budgetHint}</p>
+            {!skipGoal && <>
+              <div className="segmented" role="radiogroup" aria-label={t("quiz.budget.mode")}
+                onKeyDown={e => {
+                  if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End"].includes(e.key)) return;
+                  e.preventDefault();
+                  const toWeek = e.key === "Home" || (e.key !== "End" && !weekly);
+                  changePeriod(toWeek ? "week" : "perPersonDay");
+                  e.currentTarget.querySelector<HTMLButtonElement>(toWeek ? "#budget-week" : "#budget-day")?.focus();
+                }}>
+                <button id="budget-week" type="button" role="radio" aria-checked={weekly} tabIndex={weekly ? 0 : -1}
+                  onClick={() => changePeriod("week")}>{t("quiz.budget.week")}</button>
+                <button id="budget-day" type="button" role="radio" aria-checked={!weekly} tabIndex={weekly ? -1 : 0}
+                  onClick={() => changePeriod("perPersonDay")}>{ru ? "На одного в день" : t("quiz.budget.perDay")}</button>
+              </div>
+              <label className="money" htmlFor="budget">
+                <input
+                  id="budget"
+                  className="money__input ym-disable-keys"
+                  type="number"
+                  inputMode={country?.decimals ? "decimal" : "numeric"}
+                  max={budgetLimit}
+                  aria-invalid={invalidBudget}
+                  aria-describedby={invalidBudget ? "budget-error" : "budget-converted"}
+                  min={0}
+                  step={1 / precision}
+                  placeholder={budgetPlaceholder}
+                  value={p.budgetValue || ""}
+                  style={{ width: Math.max(1, budgetText.length) + 0.25 + "ch" }}
+                  onChange={e => set({ budgetValue: Number(e.target.value) || 0 })}
+                  aria-label={budgetLabel}
+                />
+                <span className="money__unit" aria-hidden>
+                  {country?.symbol ?? "₽"} {ru ? (weekly ? "/ нед." : "/ день") : t(weekly ? "quiz.budget.unit.week" : "quiz.budget.unit.day")}
+                </span>
+              </label>
+              <div className="quiz-budget-scale">
+                {invalidBudget ?
+                  <span id="budget-error" className="error-inline" role="alert">{copy.range} · {1 / precision} – {money(budgetLimit, country, lang)}</span> :
+                  <span id="budget-converted" aria-live="polite">
+                    {p.budgetValue > 0
+                      ? weekly ? t("totals.budget.day", { v: approx(converted, country, lang) }) : approx(converted, country, lang) + " " + t("totals.budget.week")
+                      : ru ? "Введи сумму или выбери вариант ниже" : t("quiz.budget.presets")}
+                  </span>}
+                <input type="range" min={0} step={sliderValue % sliderStep ? 1 / precision : sliderStep}
+                  max={budgetMax} value={sliderValue} onChange={e => set({ budgetValue: Number(e.target.value) })}
+                  style={{ "--budget-position": (sliderValue / budgetMax * 100) + "%" } as CSSProperties}
+                  aria-label={budgetLabel} aria-valuetext={money(sliderValue, country, lang)} />
+              </div>
+              <div className={"quiz-budget-buttons" + (presets.some(b => b.label.length > 8) ? " quiz-budget-buttons--long" : "")}
+                role="group" aria-label={t("quiz.budget.presets")}>
+                {presets.map(({ value, label }) => (
+                  <button key={value} type="button" aria-pressed={p.budgetValue === value}
+                    onClick={() => set({ budgetValue: value })}>
+                    {label}
                   </button>
-                );
-              })}
+                ))}
+              </div>
+            </>}
+            <div className="quiz-budget-card">
+              <div className="quiz-budget-week">
+                <label htmlFor="start"><CalendarDays size={19} aria-hidden />{t("coll.week.short")}</label>
+                <Select id="start" aria-label={t("quiz.week")} value={start ?? ""} onChange={v => set({ startDate: v || undefined })}
+                  options={weeks.map((m, i) => ({ value: i === 0 ? "" : m.iso, label: m.label, sub: m.sub }))} />
+              </div>
+              {!skipGoal && <Switch label={t("quiz.compact")} sub={ru ? "Повторять продукты в разных блюдах" : t("quiz.compact.sub")}
+                checked={!!p.compact} onChange={v => set({ compact: v })} />}
             </div>
-            <div className="quiz__group">
-              <Switch label={t("quiz.compact")} sub={t("quiz.compact.sub")} checked={!!p.compact} onChange={(v) => set({ compact: v })} />
-            </div>
-            </>
-            )}
-            <div className="quiz__group">
-              {!skipGoal && (
-                <label className="quiz__label" htmlFor="start">
-                  {t("quiz.week")}
-                </label>
-              )}
-              <Select id="start" aria-label={t("quiz.week")} value={start ?? ""} onChange={(v) => set({ startDate: v || undefined })} options={weeks.map((m, i) => ({ value: i === 0 ? "" : m.iso, label: m.label }))} />
-            </div>
+            {expired && <p className="quiz__note" role="status">{t("energy.expired")}</p>}
+            {!skipGoal && ru && <p className="quiz-budget-note">Цены примерные. Если покупка выйдет дороже, покажем разницу.</p>}
             {!pro && submitError && (
               <p className="error-inline" role="alert">
                 <AlertCircle size={18} aria-hidden /> {submitError}
@@ -827,11 +762,8 @@ export function Quiz() {
     </>
   );
 
-  return (
-    <div className={"shell quiz-shell" + (pro ? " quiz-shell--pro" : step > 1 ? " quiz-shell--flow" : "")}>
-      <TopBar services={home && showIntro && <ServiceButton />} />
-      <InstallNudge />
-      <main className="quiz">
+  const form = <>
+      <div className="quiz">
         <QuizModeSwitch pro={pro} change={changeMode} busy={busy} />
         {!pro && (
           <div className="quiz__progress" role="progressbar" aria-valuemin={1} aria-valuemax={STEPS} aria-valuenow={step} aria-label={t("quiz.step", { n: step, total: STEPS })}>
@@ -841,31 +773,35 @@ export function Quiz() {
         {metaError && <p className="error-inline" role="alert"><AlertCircle size={18} aria-hidden /> {metaError}</p>}
         {home && (
           <div className="quiz-intro">
-            {showIntro && !pro && (
-              <div className="quiz__promise">
-                <div className="quiz__headline">
-                  <h1 className="quiz__lead">{t("quiz.promise")}</h1>
-                  <Welcome />
-                </div>
-                <p className="quiz__trust">{t("quiz.trust")}</p>
-                {meta?.sample && meta.sample.country === p.country ? (
-                  <p className="quiz__sample">
-                    <span className="quiz__example">{t("quiz.sample", { store: meta.sample.store })}</span>{" "}
-                    <span className="quiz__fact"><span className="num">{meta.sample.dishes}</span> {tn("dishes", meta.sample.dishes)}</span> ·{" "}
-                    <span className="quiz__fact num">{approx(meta.sample.cost, country, lang)}</span> ·{" "}
-                    <span className="quiz__fact"><span className="num">{meta.sample.items}</span> {tn("items", meta.sample.items)}</span>
-                  </p>
-                ) : (
-                  !meta && (
-                    // пока справочник не пришёл — та же строка невидимкой: пример недели иначе раздвигал бы весь шаг
-                    <p className="quiz__sample" aria-hidden="true" style={{ visibility: "hidden" }}>
-                      <span className="quiz__example">{t("quiz.sample", { store: "Пятёрочка" })}</span> <span className="quiz__fact"><span className="num">21</span> {tn("dishes", 21)}</span> · <span className="quiz__fact num">≈ 6 888 ₽</span> · <span className="quiz__fact"><span className="num">65</span> {tn("items", 65)}</span>
-                    </p>
-                  )
-                )}
-                {budgetEntry && <p>{t("growth.budget.week")} · {p.budgetValue.toLocaleString(lang)} {country?.symbol}</p>}
+            {showQuickStart && lastPlan && (
+              <div className="quickstart" aria-label={t("quick.title")}>
+                <Link className="quickstart__card" to={`/plan/${lastPlan.id}`} onClick={() => track("quick_open_plan", { account: !!user })}>
+                  <span className="quickstart__icon"><CalendarDays size={20} aria-hidden /></span>
+                  <span><b>{t("quick.open")}</b><small>{lastPlan.title || t("plan.title", { range: weekRange(lastPlan.startDate, lang) })} · {lastPlan.items} {tn("items", lastPlan.items)}{lastPlan.checked > 0 ? ` · ${t("quick.bought", { n: lastPlan.checked })}` : ""}</small></span>
+                </Link>
+                <button ref={quickButton} type="button" className="quickstart__card" disabled={busy || !meta || !p.store} onClick={() => {
+                  if (!required) void submit(nextStart);
+                  else if (pro) setEditing(required);
+                  else go(required);
+                }}>
+                  <span className="quickstart__icon"><RefreshCw size={20} aria-hidden /></span>
+                  <span><b>{t("quick.next")}</b><small>{required ? titles[required] : t("quick.next.sub", { range: weekRange(nextStart, lang), store: stores.find((s) => s.code === p.store)?.name ?? p.store })}</small></span>
+                </button>
+                {!pro && submitError && <p className="error-inline" role="alert"><AlertCircle size={18} aria-hidden /> {submitError}</p>}
               </div>
             )}
+            {eventPreset && (
+              <p className="quiz__preset">
+                <OccasionIcon name={eventPreset.icon} size={15} /> {eventPreset.title}: {eventPreset.lead}
+              </p>
+            )}
+            {p.collection && collName && (
+              <p className="quiz__preset">
+                <FolderOpen size={15} aria-hidden /> {t("quiz.collection", { name: collName })} — {t("quiz.collection.hint")}
+                <button type="button" className="btn btn-link btn-sm" onClick={() => set({ collection: undefined })}>{t("cancel")}</button>
+              </p>
+            )}
+            {budgetEntry && <p className="quiz__preset">{t("growth.budget.week")} · {p.budgetValue.toLocaleString(lang)} {country?.symbol}</p>}
             {fromCuisine.length > 0 && dinnerGuests(p).length > 0 && (
               <div className="dinner-entry" role="status">
                 <span>{dinner.title} · <strong>{fromCuisine.map(c => dinner.styles[c.style]).join(", ")}</strong></span>
@@ -879,7 +815,8 @@ export function Quiz() {
         )}
         {pro ? (
           <>
-            <QuizOverview p={p} meta={meta} country={country} stores={stores} week={week} busy={busy} missingMeal={missingMeal} open={setEditing} />
+            <QuizOverview secondaryHeading={landing} p={p} meta={meta} country={country} stores={stores} week={week} busy={busy} missingMeal={missingMeal} open={setEditing} />
+            {expired && !editing && <p className="quiz__note" role="status">{t("energy.expired")}</p>}
             {submitError && <p className="error-inline" role="alert"><AlertCircle size={18} aria-hidden />{submitError}</p>}
             {editing > 0 && (
               <Sheet open onClose={() => setEditing(0)} title={titles[step]} closeLabel={t("close")}>
@@ -894,9 +831,8 @@ export function Quiz() {
             )}
           </>
         ) : content}
-      </main>
-
-      <div className={"actionbar actionbar--flow" + (!pro && step === 1 && canNext ? " actionbar--store" : "")}>
+      </div>
+      <div className="actionbar actionbar--flow">
         <div className="actionbar__inner">
           {!pro && step > 1 && (
             <button type="button" className="btn btn-ghost" onClick={() => go(prevStep)} aria-label={t("back")}>
@@ -932,34 +868,45 @@ export function Quiz() {
           )}
         </div>
       </div>
-      {pro && <div className="quiz-return">{contextCards}</div>}
-      {home && showIntro && (
-        <>
-          <ServiceMenu />
-          {testBudgetLink && budgetVariant === "link" && (
-            <a className="quiz-budget-link" href="/collection/budget-week" onClick={() => track("budget_home_click")}>
-              <CalendarDays size={18} aria-hidden />{t("growth.budget.action")}<ChevronRight size={16} aria-hidden />
-            </a>
+  </>;
+
+  return (
+    <div className="showcase quiz-site">
+      <div className={"shell quiz-shell" + (home ? " quiz-shell--home" : " quiz-shell--flow") + (pro ? " quiz-shell--pro" : "")}>
+        <ShowcaseHeader planner />
+        <InstallNudge />
+        <main className={landing ? "home-stage" : "quiz-focus"}>
+          {landing && <HomePreview sample={meta?.sample} country={country} loading={!meta && !metaError} />}
+          <div id="home-planner" className="home-planner">{form}</div>
+        </main>
+        {home && <div className="home-extras">
+          {showIntro && (
+            <>
+              <ServiceMenu />
+              {testBudgetLink && budgetVariant === "link" && (
+                <a className="quiz-budget-link" href="/collection/budget-week" onClick={() => track("budget_home_click")}>
+                  <CalendarDays size={18} aria-hidden />{t("growth.budget.action")}<ChevronRight size={16} aria-hidden />
+                </a>
+              )}
+            </>
           )}
-        </>
-      )}
-      {home && !eventPreset && <SocialChannels placement="home" />}
-      {/* Праздничный стол — отдельный сценарий, а не вопрос анкеты: стоит под «Дальше», чипы ведут
-          на другую страницу и помечены стрелкой, чтобы не читаться как варианты ответа. */}
-      {home && occasions.length > 0 && !eventPreset && (
-        <section className="quiz__alt" aria-label={t("occ.pick")}>
-          <h2 className="quiz__alt-title">{t("occ.pick")}</h2>
-          <div className="chips">
-            {occasions.filter((o) => !o.countries?.length || o.countries.includes(p.country)).map((o) => (
-              <Link key={o.id} to={`/event/${o.id}`} className={"chip chip--sm chip--go" + (o.season ? " chip--season" : "")} onClick={() => track("occasion_open", { id: o.id })}>
-                <OccasionIcon name={o.icon} size={14} /> {o.title} <ChevronRight size={14} aria-hidden className="chip__go" />
-              </Link>
-            ))}
-          </div>
-        </section>
-      )}
-      {home && !eventPreset && <HomeFeatures country={country} />}
-      <SiteFooter showSocialChannels={!home || !!eventPreset} />
+          {occasions.length > 0 && !eventPreset && (
+            <section className="quiz__alt" aria-label={t("occ.pick")}>
+              <h2 className="quiz__alt-title">{t("occ.pick")}</h2>
+              <div className="chips">
+                {occasions.filter((o) => !o.countries?.length || o.countries.includes(p.country)).map((o) => (
+                  <Link key={o.id} to={`/event/${o.id}`} className={"chip chip--sm chip--go" + (o.season ? " chip--season" : "")} onClick={() => track("occasion_open", { id: o.id })}>
+                    <OccasionIcon name={o.icon} size={14} /> {o.title} <ChevronRight size={14} aria-hidden className="chip__go" />
+                  </Link>
+                ))}
+              </div>
+            </section>
+          )}
+          {!eventPreset && <HomeFeatures country={country} />}
+          {!eventPreset && <SocialChannels placement="home" />}
+        </div>}
+        <SiteFooter showSocialChannels={!home || !!eventPreset} />
+      </div>
     </div>
   );
 }

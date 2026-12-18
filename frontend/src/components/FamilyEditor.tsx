@@ -1,4 +1,5 @@
-import { Baby, Plus, Trash2, User } from "lucide-react";
+import { useState } from "react";
+import { Baby, Pencil, Plus, Trash2, User } from "lucide-react";
 import { Select } from "./Select";
 import type { Child, Member, Meta } from "../lib/types";
 import { APPETITES, MOM_STATES } from "../lib/types";
@@ -9,6 +10,8 @@ import { FormulaFeeds } from "./FormulaFeeds";
 import { MealSources } from "./MealSources";
 import { KidAllergens } from "./KidAllergens";
 import { KidSex } from "./KidSex";
+import { EnergyCalculator } from "./EnergyCalculator";
+import { editAdult, editChild } from "../lib/familyEnergy";
 import { useT } from "../i18n";
 
 // Состав семьи: взрослые (имя, цель, аппетит, приёмы дома) и дети (имя, возраст, кормление, смесь).
@@ -28,8 +31,16 @@ export const EMPTY_KID: Child = { name: "", ageMonths: 60, feeding: "shared", sh
 export function FamilyEditor({ adults, kids, meta, onChange, onDiary }: Props) {
   const { t, lang } = useT();
   const slots = meta?.slots ?? [];
-  const setAdult = (i: number, patch: Partial<Member>) => onChange({ adults: adults.map((m, j) => (j === i ? { ...m, ...patch } : m)), kids });
-  const setKid = (i: number, patch: Partial<Child>) => onChange({ adults, kids: kids.map((k, j) => (j === i ? { ...k, ...patch } : k)) });
+  const [expanded, expand] = useState("");
+  const heading = (id: string, label: string, caption: string, meals?: string) =>
+    <button className="sc-m-person" type="button" aria-expanded={expanded === id}
+      onClick={() => expand(expanded === id ? "" : id)}>
+      <span className="account__avatar" aria-hidden>{label.slice(0, 1).toUpperCase()}</span>
+      <span><strong>{label}</strong><small>{caption}</small>{meals && <small>{meals}</small>}</span>
+      <Pencil size={17} aria-hidden />
+    </button>;
+  const setAdult = (i: number, patch: Partial<Member>) => onChange({ adults: adults.map((m, j) => (j === i ? editAdult(m, patch) : m)), kids });
+  const setKid = (i: number, patch: Partial<Child>) => onChange({ adults, kids: kids.map((k, j) => (j === i ? editChild(k, patch) : k)) });
   const toggleSlot = (i: number, slot: string) => {
     const m = adults[i];
     const all = slots.map((s) => s.id);
@@ -44,12 +55,15 @@ export function FamilyEditor({ adults, kids, meta, onChange, onDiary }: Props) {
       <div className="family__group">
         {adults.map((m, i) => (
           <div className="kid member" key={i}>
+            {heading("adult" + i, m.name || t("quiz.member.name", { n: i + 1 }), t("appetite." + m.appetite),
+              slots.filter(s => !m.slots.length || m.slots.includes(s.id)).map(s => s.label).join(" · "))}
+            {expanded === "adult" + i && <>
             <div className="kid__head">
               <label className="member__name">
                 <User size={18} aria-hidden />
                 <input className="form-control" value={m.name} maxLength={40} placeholder={t("quiz.member.name", { n: i + 1 })} onChange={(e) => setAdult(i, { name: e.target.value })} aria-label={t("quiz.member.name.aria", { n: i + 1 })} />
               </label>
-              <button type="button" className="kid__remove" onClick={() => onChange({ adults: adults.filter((_, j) => j !== i), kids })} aria-label={t("quiz.member.remove")}>
+              <button type="button" className="kid__remove" onClick={() => { expand(""); onChange({ adults: adults.filter((_, j) => j !== i), kids }); }} aria-label={t("quiz.member.remove")}>
                 <Trash2 size={16} aria-hidden />
               </button>
             </div>
@@ -77,6 +91,8 @@ export function FamilyEditor({ adults, kids, meta, onChange, onDiary }: Props) {
               <span className="member__label">{t("member.mom")}</span>
               <Select aria-label={t("member.mom")} value={m.mom ?? ""} onChange={(v) => setAdult(i, { mom: v })} options={MOM_STATES.map((s) => ({ value: s, label: t(s ? `member.mom.${s}` : "member.mom.none") }))} />
             </div>
+            <EnergyCalculator member={m} label={m.name?.trim() || t("quiz.member.name", { n: i + 1 })}
+              change={patch => setAdult(i, patch)} />
             <div className="member__row">
               <span className="member__label">{t("quiz.member.slots")}</span>
               <div className="chips" role="group" aria-label={t("quiz.member.slots")}>
@@ -90,10 +106,11 @@ export function FamilyEditor({ adults, kids, meta, onChange, onDiary }: Props) {
                 })}
               </div>
             </div>
+            </>}
           </div>
         ))}
         {adults.length < 8 && (
-          <button type="button" className="btn btn-soft" onClick={() => onChange({ adults: [...adults, { ...EMPTY_ADULT }], kids })}>
+          <button type="button" className="btn btn-soft" onClick={() => { expand("adult" + adults.length); onChange({ adults: [...adults, { ...EMPTY_ADULT }], kids }); }}>
             <Plus size={18} aria-hidden /> {t("quiz.member.add")}
           </button>
         )}
@@ -101,13 +118,16 @@ export function FamilyEditor({ adults, kids, meta, onChange, onDiary }: Props) {
 
       <div className="family__group">
         {kids.map((k, i) => (
-          <div className="kid" key={i}>
+          <div className="kid" key={k.id || i}>
+            {heading("child" + i, k.name || t("quiz.child") + " " + (i + 1),
+              ageOptions(t, lang, k.ageMonths).find(a => a.months === k.ageMonths)?.label || "")}
+            {expanded === "child" + i && <>
             <div className="kid__head">
               <label className="member__name">
                 <Baby size={18} aria-hidden />
                 <input className="form-control" value={k.name ?? ""} maxLength={40} placeholder={`${t("quiz.child")} ${kids.length > 1 ? i + 1 : ""}`.trim()} onChange={(e) => setKid(i, { name: e.target.value })} aria-label={t("family.kid.name", { n: i + 1 })} />
               </label>
-              <button type="button" className="kid__remove" onClick={() => onChange({ adults, kids: kids.filter((_, j) => j !== i) })} aria-label={t("quiz.child.remove")}>
+              <button type="button" className="kid__remove" onClick={() => { expand(""); onChange({ adults, kids: kids.filter((_, j) => j !== i) }); }} aria-label={t("quiz.child.remove")}>
                 <Trash2 size={16} aria-hidden />
               </button>
             </div>
@@ -138,6 +158,8 @@ export function FamilyEditor({ adults, kids, meta, onChange, onDiary }: Props) {
             )}
             {k.feeding === "mix" && <MealSources month={k.ageMonths} value={k.meals ?? {}} onChange={(meals) => setKid(i, { meals })} />}
             {k.ageMonths >= 12 && k.feeding !== "milk" && k.feeding !== "weaning" && <KidAway month={k.ageMonths} value={k.away ?? ""} onChange={(away) => setKid(i, { away })} />}
+            <EnergyCalculator child={k} hasAdults={adults.length > 0} label={k.name?.trim() || t("quiz.child") + " " + (i + 1)}
+              change={patch => setKid(i, patch)} />
             {k.ageMonths >= 132 && <KidSex value={k.sex ?? ""} onChange={(sex) => setKid(i, { sex })} />}
             {meta?.allergens && <KidAllergens options={meta.allergens} value={k.allergens ?? []} onChange={(allergens) => setKid(i, { allergens, ...medicalFormula(k, allergens) })} />}
             <KidDiary kid={k} foods={meta?.weaningFoods ?? []} onUndo={onDiary && k.id ? (food) => onDiary(k.id!, food) : undefined} />
@@ -167,10 +189,11 @@ export function FamilyEditor({ adults, kids, meta, onChange, onDiary }: Props) {
                 </label>
               </>
             )}
+            </>}
           </div>
         ))}
         {kids.length < 8 && (
-          <button type="button" className="btn btn-soft" onClick={() => onChange({ adults, kids: [...kids, { ...EMPTY_KID, id: kidId() }] })}>
+          <button type="button" className="btn btn-soft" onClick={() => { expand("child" + kids.length); onChange({ adults, kids: [...kids, { ...EMPTY_KID, id: kidId() }] }); }}>
             <Plus size={18} aria-hidden /> {t("quiz.child.add")}
           </button>
         )}

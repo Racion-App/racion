@@ -26,11 +26,8 @@ func weeklyEnergy(p Params, goal Goal) float64 {
 	if goal.KcalTarget > 0 || len(p.Members) == 0 {
 		return goal.KcalTarget
 	}
-	var sum float64
-	for _, m := range p.Members {
-		sum += m.kcalOf()
-	}
-	return sum / float64(len(p.Members))
+	mean, _ := adultEnergy(p)
+	return mean
 }
 
 // Бюджет можно целиком потратить на ужины. Переносить на них все калории
@@ -96,7 +93,11 @@ func weeklyPortionLimit(p Params) float64 {
 	if len(p.Kids) > 0 {
 		return 1
 	}
-	extra := max(0, p.KcalTarget-GoalKcal["gain"])
+	target := p.KcalTarget
+	if slices.ContainsFunc(p.Members, func(m Member) bool { return m.KcalTarget > 0 }) {
+		_, target = adultEnergy(p)
+	}
+	extra := max(0, target-GoalKcal["gain"])
 	return min(3.5, normalPortionLimit+math.Ceil(extra/50)/20)
 }
 

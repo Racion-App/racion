@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { AlertTriangle, ArrowLeft, Beer, Cake, Circle, Drumstick, Egg, Flower2, Ghost, Gift, Heart, Leaf, Minus, Plus, Sparkles, Sun, Users } from "lucide-react";
 import { SiteFooter } from "../components/SiteFooter";
-import { TopBar } from "../components/TopBar";
+import { Showcase } from "../components/Showcase";
 import { Select } from "../components/Select";
 import { StoreMark } from "../components/StoreMark";
 import { api } from "../lib/api";
@@ -58,7 +58,7 @@ export function Occasion() {
     if (occ && guests === 0) setGuests(occ.guests);
   }, [occ, guests]);
   if (!ready) return null;
-  if (list && !occ) return <div className="shell"><TopBar /><main className="state errpage"><div className="state__box"><h2>{t("page.404.title")}</h2><Link className="btn btn-primary" to="/">{t("page.err.home")}</Link></div></main></div>;
+  if (list && !occ) return <Showcase><main className="state errpage"><div className="state__box"><h2>{t("page.404.title")}</h2><Link className="btn btn-primary" to="/">{t("page.err.home")}</Link></div></main></Showcase>;
 
   const build = async () => {
     if (!occ) return;
@@ -93,8 +93,7 @@ export function Occasion() {
   ];
 
   return (
-    <div className="shell">
-      <TopBar />
+    <Showcase>
       <main className="occ">
         <Link to="/" className="occ__back">
           <ArrowLeft size={16} aria-hidden /> {t("home")}
@@ -184,6 +183,6 @@ export function Occasion() {
         )}
       </main>
       <SiteFooter />
-    </div>
+    </Showcase>
   );
 }

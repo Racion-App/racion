@@ -6,6 +6,7 @@ import { InstallNudge } from "../components/InstallSheet";
 import { OfferCard, useOffer } from "../components/OfferCard";
 import { TopBar } from "../components/TopBar";
 import { MenuPoster } from "../components/MenuPoster";
+import { WeekWorkspace } from "../components/WeekWorkspace";
 import { RecipeSheet } from "../components/RecipeSheet";
 import { CartSheet } from "../components/CartSheet";
 import { localGroceryDelivery } from "../lib/cart";
@@ -98,13 +99,16 @@ function PlanView({ id }: { id: string }) {
   // по ссылке сервер отдаёт план без имён едоков; автору гостевого плана подставляем их из браузера
   const plan = useMemo(() => (rawPlan ? withNames(rawPlan) : null), [rawPlan]);
   const [error, setError] = useState<string | null>(null);
-  const [storeMode, setStoreMode] = useState(false);
+  const [storeMode, setStoreMode] = useState(sp.get("mode") === "shop");
+  const [details, setDetails] = useState(() => ["#weaning", "#prep"].includes(loc.hash) || sp.get("prep") === "1");
+  const [supplies, setSupplies] = useState<string[]>(() => readJSON("racion.supplies." + id, []));
+  useEffect(() => { writeJSON("racion.supplies." + id, supplies); }, [id, supplies]);
   const [view, setView] = useState<"all" | "adult" | "kids">("all");
   const { user } = useAuth();
   const [checked, setChecked] = useState<Record<string, boolean>>(() => readJSON(`racion.check.${id}`, {}));
   const [extras, setExtras] = useState<Extra[]>([]);
   const [extraForm, setExtraForm] = useState<{ open: boolean; name: string; qty: string; due: string }>({ open: false, name: "", qty: "", due: "" });
-  const [selectedRecipe, selectRecipe] = useState<{ id: string; portions: number } | null>(null);
+  const [selectedRecipe, selectRecipe] = useState<{ id: string; portions: number; ingredientId?: string } | null>(null);
   const [swapping, setSwapping] = useState<string | null>(null);
   const [fresh, setFresh] = useState<string | null>(null);
   // блок заготовок: свёрнут/развёрнут, итоги по всем дням заготовок
@@ -250,6 +254,12 @@ function PlanView({ id }: { id: string }) {
   const setMode = useCallback((store: boolean) => {
     const apply = () => {
       setStoreMode(store);
+      if (!store && sp.get("mode") === "shop") {
+        const query = new URLSearchParams(sp);
+        query.delete("mode");
+        query.delete("ingredient");
+        nav({ search: query.toString(), hash: loc.hash }, { replace: true, state: loc.state });
+      }
       window.scrollTo({ top: 0 });
     };
     // переход может быть пропущен браузером (уход со страницы, второй переход) — промисы тогда отклоняются, глушим
@@ -261,7 +271,7 @@ function PlanView({ id }: { id: string }) {
       tr.updateCallbackDone.catch(() => {});
     } else apply();
     track(store ? "store_mode_on" : "store_mode_off");
-  }, []);
+  }, [sp, nav, loc.hash, loc.state]);
 
   const onPullStart = (e: ReactPointerEvent<HTMLDivElement>) => {
     if ((e.target as HTMLElement).closest("button")) return;
@@ -313,9 +323,8 @@ function PlanView({ id }: { id: string }) {
 
   // «Переставить»: выбранная ячейка ждёт, куда её поменять; целевые ячейки того же приёма показывают «Сюда»
   const [moving, setMoving] = useState<{ day: number; slot: string } | null>(null);
-  const move = async (to: number) => {
-    if (!plan || !moving) return;
-    const from = moving;
+  const move = async (to: number, from = moving) => {
+    if (!plan || !from) return;
     setMoving(null);
     try {
       const updated = await api.moveDish(plan.id, from.day, to, from.slot);
@@ -508,12 +517,12 @@ function PlanView({ id }: { id: string }) {
     const out: { id: string; name: string; qty: string }[] = [];
     for (const g of plan.shopping)
       for (const it of g.items) {
-        if (checked[it.ingredientId] || it.pantry || it.atHome) continue;
+        if (checked[it.ingredientId] || it.atHome || (it.pantry && !supplies.includes(it.ingredientId))) continue;
         out.push({ id: it.ingredientId, name: it.name, qty: it.loose || it.unit === "pcs" || it.packs <= 1 ? qty(it.buy, it.unit, lang) : `${it.packs} × ${qty(it.pack, it.unit, lang)}` });
       }
     for (const e of extras) if (!checked[`extra:${e.id}`]) out.push({ id: `extra:${e.id}`, name: e.name, qty: e.qty });
     return out;
-  }, [plan, checked, extras, lang]);
+  }, [plan, checked, extras, lang, supplies]);
 
   // Едоки показываются, когда семья неоднородная: разные цели, доли или приёмы дома, или есть имена.
   const family = useMemo(() => {
@@ -625,8 +634,115 @@ function PlanView({ id }: { id: string }) {
   const draft = far && !shared && !storeMode ? readJSON<Partial<Params> | null>(DRAFT_KEY, null) : null;
   const canEdit = draft && draft.country === plan.params.country && draft.store === plan.params.store &&
     draft.adults === plan.params.adults && draft.members?.length === plan.params.adults &&
-    (draft.kcalTarget || 0) === (plan.params.kcalTarget || 0);
+    (draft.kcalTarget || 0) === (plan.params.kcalTarget || 0) &&
+    draft.members.every((m, i) => (m.kcalTarget || 0) === (plan.params.members?.[i]?.kcalTarget || 0));
   const official = plan.priceSource.coverage > 0 && plan.priceSource.period !== "";
+  const shoppingExtras = (
+    <div className="list__group list__group--extras">
+      <div className="list__cat">
+        <span>{t("list.extras")}</span>
+        <span>{extras.length > 0 ? `${extras.length} ${tn("items", extras.length)}` : ""}</span>
+      </div>
+      {extras.map((e) => {
+        const key = `extra:${e.id}`;
+        const done = !!checked[key];
+        return (
+          <div key={e.id} className={"item item--extra" + (done ? " is-done" : "")}>
+            <button type="button" role="checkbox" aria-checked={done} className="item__check" aria-label={`${e.name}: ${done ? t("item.bought") : t("item.notBought")}`} onClick={() => toggleCheck(key, e.name, e.qty, 0)}>
+              <Check size={14} strokeWidth={3} aria-hidden />
+            </button>
+            <div>
+              <div className="item__name">{e.name}</div>
+              <div className="item__qty">
+                {e.qty && <span className="num">{e.qty}</span>}
+                {e.due && <span> {t("extra.by", { date: dateShort(e.due, lang) })}</span>}
+              </div>
+            </div>
+            <button
+              type="button"
+              className="item__del"
+              aria-label={t("extra.remove", { name: e.name })}
+              onClick={async () => {
+                await api.deleteExtra(id, e.id).catch(() => {});
+                setExtras(extras.filter((x) => x.id !== e.id));
+              }}
+            >
+              <Trash2 size={15} aria-hidden />
+            </button>
+          </div>
+        );
+      })}
+      {extraForm.open ? (
+        <form
+          className="extra-form"
+          onSubmit={(ev) => {
+            ev.preventDefault();
+            void addExtra();
+          }}
+        >
+          <input className="form-control" placeholder={t("extra.name")} value={extraForm.name} onChange={(e) => setExtraForm({ ...extraForm, name: e.target.value })} maxLength={120} autoFocus />
+          <div className="extra-form__row">
+            <input className="form-control" placeholder={t("extra.qty")} value={extraForm.qty} onChange={(e) => setExtraForm({ ...extraForm, qty: e.target.value })} maxLength={40} />
+            <input className="form-control" type="date" value={extraForm.due} onChange={(e) => setExtraForm({ ...extraForm, due: e.target.value })} aria-label={t("extra.due")} />
+          </div>
+          <div className="extra-form__row">
+            <button type="submit" className="btn btn-primary" disabled={!extraForm.name.trim()}>
+              {t("add")}
+            </button>
+            <button type="button" className="btn btn-ghost" onClick={() => setExtraForm({ open: false, name: "", qty: "", due: "" })}>
+              {t("cancel")}
+            </button>
+          </div>
+        </form>
+      ) : (
+        <button type="button" className="btn btn-soft btn-sm extra-add" onClick={() => setExtraForm({ ...extraForm, open: true })}>
+          <Plus size={16} aria-hidden /> {t("extra.add")}
+        </button>
+      )}
+    </div>
+  );
+  const dialogs = (
+    <>
+      <RecipeSheet recipeId={selectedRecipe?.id ?? null} portions={selectedRecipe?.portions ?? 1} country={plan.country.code} ingredientId={selectedRecipe?.ingredientId} onClose={() => selectRecipe(null)} />
+      {user && <PlanChat planId={plan.id} open={chatOpen} onClose={() => setChatOpen(false)} onPlan={(p) => { setPlan(p); setToast(t("chat.applied")); }} />}
+      <CartSheet open={cartOpen} onClose={() => setCartOpen(false)} planId={plan.id} storeCart={!!plan.priceSource.store} storeCode={plan.store.code} storeName={plan.store.name} country={plan.country.code} region={region || undefined} delivery={delivery} items={cartItems} onToast={setToast} />
+    </>
+  );
+  const offlineStatus = (!online || pending > 0) && (
+    <div className={"offline" + (online ? " offline--sync" : "")} role="status">
+      <WifiOff size={15} aria-hidden /> {online ? t("offline.pending", { n: pending }) : t("offline.now")}
+    </div>
+  );
+  const standardWeek = weeklyMeals && plan.days.length === 7;
+  if (standardWeek && !details) {
+    return (
+      <>
+        <WeekWorkspace plan={plan} store={storeMode} onStore={setMode} shared={shared}
+          purchase={purchase} boughtExtras={extras.filter(e => checked["extra:" + e.id]).length}
+          extraCount={extras.length} additions={shoppingExtras} offlineStatus={offlineStatus}
+          calorieAlert={far && <button type="button" className="wk-alert wk-over" onClick={() => { setView("all"); setDetails(true); window.scrollTo(0, 0); }}>
+            <AlertCircle size={16} aria-hidden />
+            {energy.filter(x => x.far).map(x => (family ? (x.name || t("quiz.member.name", { n: x.index + 1 })) + " · " : "")
+              + (x.delta < 0 ? energyCopy.below : energyCopy.above).replace("{n}", Math.abs(x.delta) + " " + t("kcal"))).join(" · ")}
+          </button>}
+          checked={checked} onCheck={toggleCheck} supplies={supplies} onSupplies={setSupplies}
+          onDetails={() => { setDetails(true); setStoreMode(false); window.scrollTo(0, 0); }}
+          onShare={share} onCart={() => { setCartOpen(true); track("cart_open_sheet"); }}
+          onRecipe={(id, portions, ingredientId) => {
+            selectRecipe({ id, portions, ingredientId });
+            track("recipe_open", { id, source: ingredientId ? "shopping_list" : "week" });
+          }}
+          getPortions={dish => cookingPortions(plan, dish)}
+          onMove={(from, to, slot) => move(to, { day: from, slot })} onSwap={swap}
+          onSide={swapSide} onSkip={skipDay} onDislike={user ? dislike : undefined}
+          onChat={user && aiOn ? () => setChatOpen(true) : undefined}
+          onNext={canPlanNextWeek && online && !nextWeekBusy ? createNextWeek : undefined}
+          nextError={nextWeekError} />
+        {dialogs}
+        {toast && <div className="toast" role="status">{toast}</div>}
+      </>
+    );
+  }
 
   return (
     <div className={"shell shell--wide" + (storeMode ? " is-store" : "") + (view === "adult" ? " view-adult" : view === "kids" ? " view-kids" : "")}>
@@ -655,12 +771,13 @@ function PlanView({ id }: { id: string }) {
           )
         }
       />
-      {!storeMode && <InstallNudge />}
-      {(!online || pending > 0) && (
-        <div className={"offline" + (online ? " offline--sync" : "")} role="status">
-          <WifiOff size={15} aria-hidden /> {online ? t("offline.pending", { n: pending }) : t("offline.now")}
-        </div>
+      {standardWeek && (
+        <button type="button" className="btn btn-soft week-return" onClick={() => { setDetails(false); setStoreMode(false); window.scrollTo(0, 0); }}>
+          <ArrowLeft size={17} aria-hidden /> {t("plan.backToMenu")}
+        </button>
       )}
+      {!storeMode && <InstallNudge />}
+      {offlineStatus}
 
       <article
         className={"receipt" + (printing.current ? " is-printing" : "") + (pull.dragging ? " is-pulling" : "")}
@@ -1021,7 +1138,7 @@ function PlanView({ id }: { id: string }) {
           onPointerCancel={onPullEnd}
         >
           <i aria-hidden />
-          <button type="button" className="tear__btn" onClick={() => setMode(true)}>
+          <button type="button" className="tear__btn" onClick={() => { if (standardWeek) setDetails(false); setMode(true); }}>
             <ShoppingBasket size={14} aria-hidden /> {t("tear.btn")}
           </button>
         </div>
@@ -1102,68 +1219,8 @@ function PlanView({ id }: { id: string }) {
             </div>
           ))}
 
-          <div className="list__group list__group--extras">
-            <div className="list__cat">
-              <span>{t("list.extras")}</span>
-              <span>{extras.length > 0 ? `${extras.length} ${tn("items", extras.length)}` : ""}</span>
-            </div>
-            {extras.map((e) => {
-              const key = `extra:${e.id}`;
-              const done = !!checked[key];
-              return (
-                <div key={e.id} className={"item item--extra" + (done ? " is-done" : "")}>
-                  <button type="button" role="checkbox" aria-checked={done} className="item__check" aria-label={`${e.name}: ${done ? t("item.bought") : t("item.notBought")}`} onClick={() => toggleCheck(key, e.name, e.qty, 0)}>
-                    <Check size={14} strokeWidth={3} aria-hidden />
-                  </button>
-                  <div>
-                    <div className="item__name">{e.name}</div>
-                    <div className="item__qty">
-                      {e.qty && <span className="num">{e.qty}</span>}
-                      {e.due && <span> {t("extra.by", { date: dateShort(e.due, lang) })}</span>}
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    className="item__del"
-                    aria-label={t("extra.remove", { name: e.name })}
-                    onClick={async () => {
-                      await api.deleteExtra(id, e.id).catch(() => {});
-                      setExtras(extras.filter((x) => x.id !== e.id));
-                    }}
-                  >
-                    <Trash2 size={15} aria-hidden />
-                  </button>
-                </div>
-              );
-            })}
-            {extraForm.open ? (
-              <form
-                className="extra-form"
-                onSubmit={(ev) => {
-                  ev.preventDefault();
-                  void addExtra();
-                }}
-              >
-                <input className="form-control" placeholder={t("extra.name")} value={extraForm.name} onChange={(e) => setExtraForm({ ...extraForm, name: e.target.value })} maxLength={120} autoFocus />
-                <div className="extra-form__row">
-                  <input className="form-control" placeholder={t("extra.qty")} value={extraForm.qty} onChange={(e) => setExtraForm({ ...extraForm, qty: e.target.value })} maxLength={40} />
-                  <input className="form-control" type="date" value={extraForm.due} onChange={(e) => setExtraForm({ ...extraForm, due: e.target.value })} aria-label={t("extra.due")} />
-                </div>
-                <div className="extra-form__row">
-                  <button type="submit" className="btn btn-primary" disabled={!extraForm.name.trim()}>
-                    {t("add")}
-                  </button>
-                  <button type="button" className="btn btn-ghost" onClick={() => setExtraForm({ open: false, name: "", qty: "", due: "" })}>
-                    {t("cancel")}
-                  </button>
-                </div>
-              </form>
-            ) : (
-              <button type="button" className="btn btn-soft btn-sm extra-add" onClick={() => setExtraForm({ ...extraForm, open: true })}>
-                <Plus size={16} aria-hidden /> {t("extra.add")}
-              </button>
-            )}
-          </div>
+          {shoppingExtras}
+
         </section>
 
         {!storeMode && canPlanNextWeek && !inMiniApp() && (
@@ -1260,9 +1317,7 @@ function PlanView({ id }: { id: string }) {
           <button type="button" className="btn btn-link btn-sm" onClick={() => setMoving(null)}>{t("dish.move.cancel")}</button>
         </div>
       )}
-      <RecipeSheet recipeId={selectedRecipe?.id ?? null} portions={selectedRecipe?.portions ?? 1} country={plan.country.code} onClose={() => selectRecipe(null)} />
-      {user && <PlanChat planId={plan.id} open={chatOpen} onClose={() => setChatOpen(false)} onPlan={(p) => { setPlan(p); setToast(t("chat.applied")); }} />}
-      <CartSheet open={cartOpen} onClose={() => setCartOpen(false)} planId={plan.id} storeCart={!!plan.priceSource.store} storeCode={plan.store.code} storeName={plan.store.name} country={plan.country.code} region={region || undefined} delivery={delivery} items={cartItems} onToast={setToast} />
+      {dialogs}
 
       <div className="actionbar">
         <div className="actionbar__inner">
@@ -1318,7 +1373,7 @@ function PlanView({ id }: { id: string }) {
                   </>
                 );
               })()}
-              <button type="button" className="btn btn-primary" onClick={() => setMode(true)}>
+              <button type="button" className="btn btn-primary" onClick={() => { if (standardWeek) setDetails(false); setMode(true); }}>
                 <ShoppingBasket size={18} aria-hidden /> {t("plan.toStore")}
               </button>
             </>

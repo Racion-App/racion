@@ -6,7 +6,7 @@ import { getTheme, setTheme, THEME_NEXT, type Theme } from "../lib/theme";
 import { useT } from "../i18n";
 import { LangButton } from "./LangDialog";
 
-function ThemeButton() {
+export function ThemeButton() {
   const { t } = useT();
   const [theme, set] = useState<Theme>(() => getTheme());
   const next = THEME_NEXT[theme];
@@ -28,19 +28,18 @@ function ThemeButton() {
   );
 }
 
-export function TopBar({ right, services }: { right?: ReactNode; services?: ReactNode }) {
+export function TopBar({ right }: { right?: ReactNode }) {
   const { user } = useAuth();
   const { t, lang } = useT();
   const prefix = lang === "ru" ? "" : `/${lang}`;
   return (
-    <header className={"topbar" + (right ? " topbar--busy" : "") + (services ? " topbar--services" : "")}>
+    <header className={"topbar" + (right ? " topbar--busy" : "")}>
       <Link to="/" className="topbar__brand" aria-label={t("brand.home")}>
         <ReceiptText size={22} strokeWidth={2.2} aria-hidden />
         {t("brand")}
       </Link>
       <div className="topbar__right pages-nav">
         {right}
-        {services}
         <a href={`${prefix}/recipes`} className="pages-nav__link">
           {t("nav.recipes")}
         </a>

@@ -6,14 +6,13 @@ import { pluralKey, type Lang } from "../i18n";
 
 type T = (k: string, p?: Record<string, string | number>) => string;
 
-// ageLabel — возраст как говорят родители: до года — «8 мес», до трёх лет — «1 год 3 мес», дальше — «5 лет».
-// Так же подписывает бэкенд (planner.Child.AgeLabel).
+// Сохраняем видимой и месячную часть возраста, уточнённую при расчёте энергии.
 export function ageLabel(t: T, lang: Lang, m: number): string {
   if (m === 0) return t("age.newborn");
   if (m < 12) return t("age.months", { n: m });
   const y = Math.floor(m / 12);
   const years = `${y} ${t(`age.years.${pluralKey(lang, y)}`)}`;
-  return m < 36 && m % 12 ? t("age.ym", { y: years, m: m % 12 }) : years;
+  return m % 12 ? t("age.ym", { y: years, m: m % 12 }) : years;
 }
 
 // Возраст ребёнка в списке: до трёх лет — по месяцам (программы питания делят возраст на 1–1,5 и 1,5–3 года),
@@ -97,9 +96,10 @@ export function grownKid(k: Child, now = new Date()): Child {
   const [y, m] = k.ageAt.split("-").map(Number);
   const diff = (now.getFullYear() - y) * 12 + (now.getMonth() + 1 - m);
   if (diff <= 0) return k;
-  const ageMonths = Math.min(k.ageMonths + diff, 17 * 12);
+  const ageMonths = Math.min(k.ageMonths + diff, 18 * 12 - 1);
+  const crossed = [48, 108, 168, 216].some(m => k.ageMonths < m && k.ageMonths + diff >= m);
   const opts = feedingOptions(ageMonths);
-  return { ...k, ageMonths, ageAt: cur, feeding: opts.includes(k.feeding) ? k.feeding : opts[0] };
+  return { ...k, ageMonths, ageAt: cur, eer: crossed ? undefined : k.eer, feeding: opts.includes(k.feeding) ? k.feeding : opts[0] };
 }
 
 export const grownKids = (kids: Child[] | undefined): Child[] => (kids ?? []).map((k) => grownKid(k));

@@ -1,5 +1,14 @@
 [
  {
+  "version": "1.79",
+  "date": "2026-12-18",
+  "title": {"ru": "Новый интерфейс Рациона", "en": "A new look for Racion"},
+  "items": {
+   "ru": ["На главной открой пример меню на двоих. Можно пролистать семь дней, заглянуть в рецепты и посмотреть примерную сумму покупок ещё до заполнения анкеты.", "Обновили каталог, подборки, профиль, «Мой стол» и чат с помощником. На телефоне основные разделы теперь под рукой в нижнем меню.", "В готовом меню переключайся между одним днём и всей неделей. В списке покупок можно посмотреть, для каких блюд нужен продукт и сколько уйдёт на каждое.", "В семейной анкете можно рассчитать примерную потребность в энергии для каждого. Калькулятор учитывает возраст детей и подростков."],
+   "en": ["Preview a week for two on the home page. Browse all seven days, open recipes and see the estimated grocery total before answering any questions.", "We updated recipes, collections, profiles, table planning and the kitchen assistant. On phones, the main sections are in the bottom navigation bar.", "See one day or the entire week. Open a grocery item to see which meals use it and how much each one needs.", "Estimate energy needs for each family member. The calculator now accounts for the ages of children and teens."]
+  }
+ },
+ {
   "version": "1.78",
   "date": "2026-12-17",
   "title": {"ru": "Два режима анкеты", "en": "Two ways to plan a week"},

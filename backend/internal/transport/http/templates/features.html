@@ -3,6 +3,18 @@
   <nav class="crumbs" aria-label="{{t .L "crumbs"}}"><a href="{{if .P}}{{.P}}{{else}}/{{end}}">{{t .L "page.brand"}}</a><span aria-hidden="true">›</span><span>{{.Title}}</span></nav>
   <h1 class="feat__title">{{.Title}}</h1>
   <p class="feat__lead">{{.Lead}}</p>
+  <nav class="sc-tools" aria-label="{{t .L "nav.services"}}">
+    <a href="{{.P}}/taste">{{template "sc-icon" "Heart"}}{{t .L "taste.title"}}</a>
+    <a href="{{.P}}/fitness">{{template "sc-icon" "Dumbbell"}}{{t .L "fit.name"}}</a>
+    <a href="{{.P}}/table">{{template "sc-icon" "CookingPot"}}{{t .L "table.title"}}</a>
+    <a href="{{.P}}/potluck/new">{{template "sc-icon" "UsersRound"}}{{t .L "potluck.title"}}</a>
+    {{if eq .L "ru"}}
+    <a href="/assistant">{{template "sc-icon" "Sparkles"}}Спросить ИИ</a>
+    <a href="/kitchen">{{template "sc-icon" "BookOpen"}}Кулинарная энциклопедия</a>
+    <a href="/products">{{template "sc-icon" "Carrot"}}Справочник продуктов</a>
+    <a href="/recipes/cuisine">{{template "sc-icon" "Globe"}}Кухни мира</a>
+    {{end}}
+  </nav>
 
   <section class="feat__receipt" aria-labelledby="feat-r">
     <h2 class="feat__rtitle" id="feat-r">{{t .L "features.receipt"}}</h2>

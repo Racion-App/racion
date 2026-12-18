@@ -1,62 +1,123 @@
-.btn.energy-trigger {
-  min-height: 44px;
-  white-space: normal;
-  svg { flex: none; }
+.energy-profile {
+  display: grid;
+  min-width: 0;
+  gap: 8px;
+  .btn.energy-trigger { width: 100%; min-height: 44px; white-space: normal; svg { flex: none; } }
+  &__value {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 9px 10px 9px 14px;
+    background: var(--ds-blue-tint);
+    color: var(--ds-label-primary);
+    border-radius: var(--ds-radius-lg);
+    strong { display: block; font-size: 17px; }
+    small { font-size: 13px; }
+    button {
+      background: var(--ds-bg-elevated);
+      color: var(--ds-blue); border-radius: 50%; border: 0; width: 42px; height: 42px;
+      display: grid; place-items: center;
+    }
+  }
+}
+
+.bsheet:has(> .bsheet__body > .energy) {
+  & > .bsheet__close {
+    color: var(--ds-label-primary); background: var(--ds-fill-4); box-shadow: none;
+  }
+  & > .bsheet__body { scroll-padding-block: 36px; }
+  @media (max-width: 370px) { & > .bsheet__body { padding-inline: 14px; } }
 }
 .energy {
+  --energy-muted: color-mix(in srgb, var(--ds-label-primary) 38%, var(--ds-label-secondary));
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 14px;
   font-size: 15px;
   p {
-    margin: 0;
-    color: color-mix(in srgb, var(--ds-label-primary) 40%, var(--ds-label-secondary));
-    font-size: 14px;
-    line-height: 1.4;
+    margin: 0; color: var(--energy-muted); font-weight: 400;
+    font-size: 13px; line-height: 1.4;
   }
-  a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+  a { color: var(--ds-blue); text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }
+  &__who {
+    display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; margin: 0 0 4px;
+    color: var(--energy-muted); font-weight: 620; font-size: 14px; overflow-wrap: anywhere;
+    a { font-size: 13px; font-weight: 450; }
+  }
   fieldset { margin: 0; min-width: 0; }
-  legend, &__numbers label { font-size: 14px; font-weight: 600; }
+  legend, &__numbers label, &__stage > span:first-child { font-size: 14px; font-weight: 600; }
   legend { float: none; margin-bottom: 6px; }
-  &__choices, &__numbers {
+  &__choices, &__numbers, &__stage {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
   }
+  &__stage {
+    grid-template-columns: minmax(0, 1fr);
+    .apple-select__display { white-space: normal; overflow-wrap: anywhere; line-height: 1.35; }
+    .apple-select__trigger { padding-block: 9px; height: auto; min-height: 44px; }
+  }
   &__choices {
     label { cursor: pointer; position: relative; }
     span {
-      display: grid;
-      place-items: center;
-      height: 100%;
-      min-height: 44px;
-      padding: 6px 8px;
-      text-align: center;
-      font-size: 14px;
-      line-height: 1.3;
-      overflow-wrap: anywhere;
-      border: 1px solid var(--ds-separator);
-      border-radius: var(--ds-radius-md);
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+      height: 100%; min-height: 44px; padding: 7px 8px;
+      text-align: center; font-size: 14px; line-height: 1.25; overflow-wrap: anywhere;
+      border: 1px solid var(--ds-separator); border-radius: 13px;
     }
-    label:hover span { border-color: var(--ds-blue); }
+    &--active span {
+      min-height: 51px; justify-content: flex-start; text-align: left; padding-inline: 12px;
+      svg { flex: none; color: var(--ds-blue); }
+    }
+    input:disabled + span { opacity: .48; cursor: default; }
+    label:hover input:enabled + span { border-color: var(--ds-blue); }
     input:checked + span {
-      font-weight: 600;
-      background: var(--ds-blue-tint);
-      border-color: var(--ds-blue);
-      box-shadow: inset 0 0 0 1px var(--ds-blue);
+      font-weight: 600; background: var(--ds-blue-tint);
+      border-color: var(--ds-blue); box-shadow: inset 0 0 0 1px var(--ds-blue);
     }
     input:focus-visible + span { outline: 2px solid var(--ds-blue); outline-offset: 2px; }
+    @media (max-width: 370px) { span { padding-inline: 8px; font-size: 13px; gap: 5px; } }
   }
   &__numbers {
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    label { display: flex; flex-direction: column; justify-content: flex-end; gap: 6px; }
-    input { min-height: 44px; padding-inline: 8px; font-size: 16px; }
-    input[aria-invalid="true"] { border-color: var(--ds-red); }
-    small { font-size: 13px; font-weight: 500; }
+    &--pairs, &--age { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    @media (min-width: 380px) { &--age { grid-template-columns: 0.8fr 1.05fr 1.1fr 1.05fr; } }
+    label { display: grid; grid-row: span 2; grid-template-rows: subgrid; align-items: end; gap: 5px; overflow-wrap: anywhere; }
+    label:has(small) { grid-row: span 3; }
+    input { align-self: start; }
+    small { font-size: 13px; color: var(--ds-red); font-weight: 500; }
+  }
+  .form-control { min-height: 44px; padding-inline: 10px; font-size: 16px; }
+  .form-control[aria-invalid="true"] { border-color: var(--ds-red); }
+  &__pal {
+    font-size: 13px;
+    summary {
+      display: flex; align-items: center; gap: 6px; cursor: pointer; color: var(--ds-blue);
+      padding-block: 10px 2px; min-height: 36px;
+      &::-webkit-details-marker { display: none; }
+    }
+    &[open] summary svg { transform: rotate(180deg); }
+    p { margin-top: 6px; }
+    .form-control { margin: 7px 0; }
+    > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px; padding-block: 3px; }
+    .is-current { color: var(--ds-blue); font-weight: 620; }
+    section { margin-top: 10px; }
   }
   &__result {
-    padding-top: 12px;
-    border-top: 1px solid var(--ds-separator);
-    b { font-size: 20px; font-variant-numeric: tabular-nums; }
+    display: grid; gap: 6px;
+    &:empty { display: none; }
+  }
+  &__estimate {
+    display: grid; gap: 3px; border-radius: 15px; padding: 12px 14px;
+    background: var(--ds-blue-tint); color: var(--ds-label-primary);
+    span { color: var(--energy-muted); font-size: 13px; }
+    strong {
+      display: flex; align-items: center; gap: 7px; flex-wrap: wrap; font-size: 23px;
+      line-height: 1.25; font-variant-numeric: tabular-nums;
+    }
+    small { font-size: 14px; font-weight: 520; }
+    svg { color: var(--ds-blue); }
   }
   .btn { min-height: 46px; white-space: normal; }
+  p.energy__privacy { text-align: center; margin-top: -6px; }
 }

@@ -11,7 +11,7 @@ import (
 )
 
 // testCatalog собирает каталог прямо из seed-JSON, без БД.
-func testCatalog(t *testing.T) *Catalog {
+func testCatalog(t testing.TB) *Catalog {
 	t.Helper()
 	c := NewCatalog()
 
@@ -89,7 +89,7 @@ func testCatalog(t *testing.T) *Catalog {
 	return c
 }
 
-func mustLoad(t *testing.T, path string, v any) {
+func mustLoad(t testing.TB, path string, v any) {
 	t.Helper()
 	b, err := os.ReadFile(path)
 	if err != nil {

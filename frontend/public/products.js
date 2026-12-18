@@ -49,10 +49,10 @@
   const search = root.querySelector('.foods-search');
   const input = search.querySelector('input');
   const nav = root.querySelector('.foods-filter');
-  const menu = nav.querySelector('details');
   const reset = root.querySelector('[data-reset-food]');
   const count = root.querySelector('.foods-count');
   const filters = [...nav.querySelectorAll('[data-section]')];
+  const twoColumns = matchMedia('(min-width:681px) and (max-width:920px)');
   const clean = s => s.toLowerCase().replace(/ё/g,'е').replace(/[^а-яa-z0-9]+/g,' ').trim();
   const groups = [...root.querySelectorAll('[data-food-group]')].map(el => ({
     el, key: el.dataset.foodGroup, more: el.querySelector('[data-expand-food]'),
@@ -65,14 +65,18 @@
     let total = 0;
     for (const f of filters) f.setAttribute('aria-pressed',String(f.dataset.section === section));
     const selected = groups.find(g => g.key === section);
-    menu.querySelector('summary').textContent = selected ? selected.el.querySelector('h2').textContent : 'Категории';
+    const current = nav.querySelector('[aria-pressed=true]');
+    if (current) {
+      const delta = current.getBoundingClientRect().left - nav.getBoundingClientRect().left;
+      if (delta < 0 || delta + current.offsetWidth > nav.clientWidth) nav.scrollLeft += delta - (nav.clientWidth - current.offsetWidth) / 2;
+    }
     for (const group of groups) {
       const include = !selected || group === selected;
       const preview = !section && !words.length;
       let hits = 0;
       for (const row of group.rows) {
         const match = include && (section !== 'articles' || row.full) && words.every(w => row.text.includes(w));
-        row.a.hidden = !match || (preview && hits >= 4);
+        row.a.hidden = !match || (preview && hits >= (twoColumns.matches ? 4 : 3));
         if (match) hits++;
       }
       total += hits;
@@ -84,13 +88,11 @@
     reset.hidden = total !== 0;
   }
   function change(key) {
-    menu.open = false;
     if (location.hash.slice(1) !== key) history.pushState(null,'',location.pathname + location.search + (key ? '#' + key : ''));
     filter();
   }
   for (const btn of filters) btn.onclick = () => {
     change(btn.dataset.section);
-    if (menu.contains(btn)) menu.querySelector('summary').focus();
   };
   for (const g of groups) g.more.onclick = () => {
     change(g.key);
@@ -99,12 +101,9 @@
   };
   reset.onclick = () => { input.value = ''; change(''); input.focus(); };
   input.addEventListener('input',filter);
+  twoColumns.addEventListener('change',filter);
   input.addEventListener('keydown', e => {
     if (e.key === 'Enter' && root.querySelectorAll('[data-food]:not([hidden])').length === 1) root.querySelector('[data-food]:not([hidden])').click();
-  });
-  document.addEventListener('click',e => { if (!menu.contains(e.target)) menu.open=false; });
-  menu.addEventListener('keydown',e => {
-    if (e.key === 'Escape') { menu.open=false; menu.querySelector('summary').focus(); }
   });
   window.addEventListener('popstate',filter);
   window.addEventListener('pageshow',filter);

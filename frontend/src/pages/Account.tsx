@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
-import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
-import { Activity, BookOpen, CalendarDays, ChefHat, Eye, Heart, Link2, LogOut, MessageCircle, Plus, ShoppingBag, ThumbsDown, ThumbsUp, Trash2, Upload, Users } from "lucide-react";
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { Activity, ArrowLeft, ChevronRight, NotepadText, ReceiptText, Settings2, Utensils, CalendarDays, ChefHat, Eye, Heart, Link2, LogOut, MessageCircle, Plus, ShoppingBag, ThumbsDown, ThumbsUp, Trash2, Upload, Users } from "lucide-react";
 import { FamilyEditor } from "../components/FamilyEditor";
 import { grownKids, markKid } from "../lib/kids";
 import { SiteFooter } from "../components/SiteFooter";
-import { TopBar } from "../components/TopBar";
+import { Showcase } from "../components/Showcase";
 import { OwnRecipeForm } from "../components/OwnRecipeForm";
 import { BudgetChart } from "../components/BudgetChart";
 import { PurchaseReceipts } from "../components/PurchaseReceipts";
@@ -18,6 +18,8 @@ import { MessengerCard } from "../components/MessengerCard";
 import { inMiniApp } from "../lib/miniapp";
 import { EmptyState } from "../components/EmptyState";
 import { api, ApiError } from "../lib/api";
+import { readTable } from "../lib/table";
+import { dayKey, loadDay, totals } from "../lib/fitness";
 import { forgetWeek } from "../lib/weeks";
 import { useAuth } from "../lib/auth";
 import { approx, dateShort, weekRange } from "../lib/format";
@@ -26,7 +28,7 @@ import type { Family, Favorite, Meta, OwnRecipe, PlanSummary, Purchase } from ".
 import { slotLabel } from "../lib/types";
 import { langCountry, useT } from "../i18n";
 
-type Tab = "plans" | "family" | "recipes" | "purchases";
+type Tab = "home" | "settings" | "plans" | "family" | "recipes" | "purchases";
 
 // firstLink — первый адрес http(s) из того, чем поделились; null — ссылки нет
 function firstLink(...parts: (string | null)[]): string | null {
@@ -41,11 +43,11 @@ export function Account() {
   const { user, admin, loading, setUser } = useAuth();
   const confirm = useConfirm();
   const nav = useNavigate();
+  const location = useLocation();
   // вкладка в адресе (?tab=family): «назад» и обновление возвращают туда же
   const [sp, setSp] = useSearchParams();
-  const TABS: Tab[] = ["plans", "family", "recipes", "purchases"];
-  const tab: Tab = TABS.includes(sp.get("tab") as Tab) ? (sp.get("tab") as Tab) : "plans";
-  const setTab = (next: Tab) => setSp((prev) => { const n = new URLSearchParams(prev); if (next === "plans") n.delete("tab"); else n.set("tab", next); return n; });
+  const TABS: Tab[] = ["settings", "plans", "family", "recipes", "purchases"];
+  const tab: Tab = TABS.includes(sp.get("tab") as Tab) ? (sp.get("tab") as Tab) : "home";
   const [plans, setPlans] = useState<PlanSummary[] | null>(null);
   const [purchases, setPurchases] = useState<Purchase[] | null>(null);
   const [dislikes, setDislikes] = useState<{ id: string; title: string; slot: string }[] | null>(null);
@@ -108,8 +110,38 @@ export function Account() {
   }, [toast]);
 
 
+  const latest = plans?.find(p => !p.occasion);
+  const coverId = tab === "home" ? latest?.id : undefined;
+  const [pictures, setPictures] = useState<string[]>([]);
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [tab, editing]);
+  const listReady = own !== null && favorites !== null;
+  useEffect(() => {
+    if (tab !== "recipes" || location.hash !== "#favorites" || !listReady) return;
+    const frame = requestAnimationFrame(() => document.getElementById("favorites")?.scrollIntoView());
+    return () => cancelAnimationFrame(frame);
+  }, [location.key, location.hash, tab, listReady]);
+  useEffect(() => {
+    setPictures([]);
+    if (!coverId) return;
+    let cancelled = false;
+    api.getPlan(coverId, lang).then(plan => {
+      if (cancelled) return;
+      const ids = plan.days.filter(d => !d.skipped).flatMap(d => d.dishes)
+        .filter(d => !d.own && d.recipeId).map(d => d.recipeId);
+      setPictures([...new Set(ids)].slice(0, 3));
+    }).catch(() => undefined);
+    return () => { cancelled = true; };
+  }, [coverId, lang]);
+
+  const prefix = lang === "ru" ? "" : "/" + lang;
   if (loading) return null;
-  if (!user) return <Navigate to={shared ? `/login?next=${encodeURIComponent(`/me?tab=recipes&import=${encodeURIComponent(shared)}`)}` : "/login"} replace />;
+  if (!user) {
+    const next = shared ? `${prefix}/me?tab=recipes&import=${encodeURIComponent(shared)}`
+      : location.pathname + location.search + location.hash;
+    return <Navigate to={prefix + "/login?next=" + encodeURIComponent(next)} replace />;
+  }
 
   // React не обрабатывает отклонённые промисы из onClick. При ошибке запроса
   // оставляем данные на экране и показываем ответ, чтобы действие можно было повторить.
@@ -206,38 +238,89 @@ export function Account() {
     }
   };
 
+  const names = family && [...family.adults, ...family.kids].map(m => m.name).filter(Boolean).join(", ");
+  const today = new Date();
+  const log = tab === "home" ? totals(loadDay("racion.fitness.v1." + user.id + "." + dayKey(today), today).entries) : null;
+  const images = latest ? pictures : ["pasta_bolognese", "syrniki", "bowl_chicken_teriyaki"];
+  const headings = {
+    settings: "sc.member.settings", plans: "account.plans.aria", family: "account.family",
+    recipes: "account.recipes", purchases: "account.purchases",
+  };
+  const row = (to: string, Icon: typeof Heart, title: string, summary: string) => (
+    <Link className="sc-m-row" to={to}>
+      <span className="sc-m-icon"><Icon size={21} aria-hidden /></span>
+      <span><strong>{t(title)}</strong><small>{summary}</small></span>
+      <ChevronRight size={17} aria-hidden />
+    </Link>
+  );
   return (
-    <div className="shell shell--wide">
-      <TopBar />
-      <main className="account">
-        <div className="account__head">
-          <span className={"account__avatar" + (user.avatar ? " account__avatar--img" : "")} aria-hidden>
-            {user.avatar ? <img src={user.avatar} alt="" /> : (user.name || user.email).slice(0, 1).toUpperCase()}
-          </span>
-          <div>
-            <h1 className="account__title">{user.name ? t("account.hi", { name: user.name }) : t("account.title")}</h1>
-            {/* у аккаунта из Telegram или VK без почты адрес служебный: человеку он ничего не скажет */}
-            {!user.email.endsWith("@login.racion.app") && <p className="account__email">{user.email}</p>}
+    <Showcase className="shell--wide sc-member-shell">
+      <main className="account sc-member">
+        {tab === "home" ? <>
+          <header className="sc-m-head">
+            <div>
+              <h1>{user.name ? t("account.hi", { name: user.name }) : t("account.profile")}</h1>
+              <p>{t("sc.member.account")}</p>
+            </div>
+            <Link to="?tab=settings" aria-label={t("sc.member.settings")}>
+              <span className={"account__avatar" + (user.avatar ? " account__avatar--img" : "")} aria-hidden>
+                {user.avatar ? <img src={user.avatar} alt="" /> : (user.name || user.email).slice(0, 1).toUpperCase()}
+              </span>
+              <span>{t("account.profile")}</span>
+            </Link>
+          </header>
+          {plans === null ? <div className="skeleton sc-m-hero" /> :
+            <section className="sc-m-hero">
+              <div>
+                {latest && <p>{weekRange(latest.startDate, lang)}</p>}
+                <h2>{latest?.title || t("sc.member.week")}</h2>
+                <Link className="sc-m-primary" to={prefix + (latest ? "/plan/" + latest.id : "/")}>
+                  {t(latest ? "sc.member.open" : "page.foot.plan")}
+                </Link>
+              </div>
+              <div className="sc-m-images" aria-hidden>
+                {images.length ? images.map(id =>
+                  <img key={id} src={"/images/recipes/" + id + ".webp"} alt="" />
+                ) : <CalendarDays size={70} />}
+              </div>
+            </section>}
+          <h2 className="sc-m-title">{t("sc.member.meals")}</h2>
+          <div className="sc-m-columns">
+            <nav className="sc-m-list" aria-label={t("account.tabs")}>
+              {row("?tab=family", Users, "account.family", names || user.name || t("sc.member.shared"))}
+              {row("?tab=plans", CalendarDays, "account.plans.aria", t("sc.member.plans"))}
+              {row("?tab=purchases", ReceiptText, "account.purchases", t("sc.member.period"))}
+              {row("?tab=recipes", NotepadText, "account.recipes", t("account.recipes.add"))}
+            </nav>
+            <div className="sc-m-side">
+              <div className="sc-m-list">
+                {row(prefix + "/fitness", Activity, "fit.name", log?.minutes ? t("fit.today") + " · " + Math.ceil(log.minutes) + " " + t("fit.min") : t("sc.member.home"))}
+                {row(prefix + "/fitness?diary=1", Utensils, "sc.member.diary", log?.kcal ? t("fit.today") + " · " + Math.round(log.kcal) + " " + t("kcal") : t("fit.addFood"))}
+              </div>
+              <div className="sc-m-quick">
+                <Link to="?tab=recipes#favorites"><Heart size={18}/>{t("account.favs")}{favorites && " · " + favorites.length}</Link>
+                <Link to={prefix + "/table"}><ChefHat size={19}/>{t("table.title")} · {readTable().length}</Link>
+              </div>
+              <Link className="sc-m-settings" to="?tab=settings"><Settings2 size={18}/>{t("sc.member.settings")}</Link>
+            </div>
           </div>
-        </div>
-        <div className="segmented segmented--4" role="tablist" aria-label={t("account.tabs")}>
-          <button type="button" role="tab" aria-selected={tab === "plans"} aria-checked={tab === "plans"} onClick={() => setTab("plans")}>
-            <CalendarDays size={16} aria-hidden /> <span className="tab-long">{t("account.plans")}</span>
-            <span className="tab-short">{t("account.plans.short")}</span>
-          </button>
-          <button type="button" role="tab" aria-selected={tab === "family"} aria-checked={tab === "family"} onClick={() => setTab("family")}>
-            <Users size={16} aria-hidden /> <span className="tab-long">{t("account.family")}</span>
-            <span className="tab-short">{t("account.family.short")}</span>
-          </button>
-          <button type="button" role="tab" aria-selected={tab === "recipes"} aria-checked={tab === "recipes"} onClick={() => setTab("recipes")}>
-            <BookOpen size={16} aria-hidden /> <span className="tab-long">{t("account.recipes")}</span>
-            <span className="tab-short">{t("account.recipes.short")}</span>
-          </button>
-          <button type="button" role="tab" aria-selected={tab === "purchases"} aria-checked={tab === "purchases"} onClick={() => setTab("purchases")}>
-            <ShoppingBag size={16} aria-hidden /> <span className="tab-long">{t("account.purchases")}</span>
-            <span className="tab-short">{t("account.purchases.short")}</span>
-          </button>
-        </div>
+          {!!favorites?.length && <>
+            <div className="sc-m-title">
+              <h2>{t("account.favs")}</h2>
+              <Link to="?tab=recipes#favorites">{t("catalog.all")} <ChevronRight size={17}/></Link>
+            </div>
+            <div className="sc-m-favs">
+              {favorites.slice(0, 4).map(f => <a key={f.id} href={recipeHref(f.id)}>
+                <span>{f.own && !f.image ? <ChefHat size={40}/> :
+                  <img loading="lazy" src={f.image || "/images/recipes/" + f.id + ".webp"} alt="" />}</span>
+                <strong>{f.title}</strong>
+              </a>)}
+            </div>
+          </>}
+        </> : <header className="sc-m-subhead">
+          <Link to={prefix + "/me"}><ArrowLeft size={17}/>{t("account.profile")}</Link>
+          <h1>{t(headings[tab])}</h1>
+        </header>}
 
         {tab === "recipes" && (
           <section aria-label={t("account.recipes")} className="account__section">
@@ -376,7 +459,10 @@ export function Account() {
                   </button>
                 </div>
             <CollectionsPanel onToast={setToast} />
-            <h3 className="account__sub">{t("account.favs")}</h3>
+              </>
+            )}
+            {(!editing || location.hash === "#favorites") && <>
+            <h3 className="account__sub" id="favorites">{t("account.favs")}</h3>
             <p className="quiz__hint">{t("account.favs.hint")}</p>
             {favorites === null && <div className="skeleton" style={{ height: 80 }} />}
             {favorites?.length === 0 && <EmptyState icon={<Heart size={20} />} text={t("account.favs.empty")} action={<Link className="btn btn-soft" to="/recipes">{t("nav.recipes")}</Link>} />}
@@ -427,12 +513,12 @@ export function Account() {
                 </button>
               </div>
             ))}
-              </>
-            )}
+            </>}
           </section>
         )}
 
         {tab === "family" && (
+          <div className="sc-m-family">
           <section aria-label={t("account.family")} className="account__section">
             <p className="quiz__hint">{t("account.family.hint")}</p>
             {family === null && <div className="skeleton" style={{ height: 120 }} />}
@@ -491,6 +577,15 @@ export function Account() {
               </>
             )}
           </section>
+          <aside className="sc-m-family-card">
+            <img src="/images/recipes/khachapuri_adjaruli.webp" alt="" />
+            <h2>{t("sc.member.family")}</h2>
+            {names && <p>{names}</p>}
+            {familyDirty
+              ? <button className="sc-m-primary" onClick={saveFamily} disabled={familySaving}>{t("account.family.save")}</button>
+              : <Link className="sc-m-primary" to={prefix + "/"}>{t("page.foot.plan")}</Link>}
+          </aside>
+          </div>
         )}
 
         {tab === "plans" && (
@@ -537,8 +632,9 @@ export function Account() {
         )}
 
 
-        <section className="account__profile" aria-label={t("account.profile")}>
+        {tab === "settings" && <section className="account__profile" aria-label={t("account.profile")}>
           <div className="account__card">
+            {!user.email.endsWith("@login.racion.app") && <p className="account__email">{user.email}</p>}
             <label className="auth__field">
               <span>{t("account.name")}</span>
               <div className="account__name">
@@ -585,7 +681,7 @@ export function Account() {
           <MessengerCard platform="max" onToast={setToast} />
           <NotifyCard onToast={setToast} />
           {!inMiniApp() && <InstallCard />}
-        </section>
+        </section>}
       </main>
       <SiteFooter />
       {toast && (
@@ -593,6 +689,6 @@ export function Account() {
           {toast}
         </div>
       )}
-    </div>
+    </Showcase>
   );
 }

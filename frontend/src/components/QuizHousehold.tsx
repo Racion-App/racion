@@ -149,6 +149,7 @@ function AdultProfile({ p, meta, i, updateMember, toggleMemberSlot }: QuizHouseh
         {APPETITES.map(a => <button key={a} type="button" role="radio" aria-checked={m.appetite === a}
           onClick={() => updateMember(i, { appetite: a })}>{t(`appetite.${a}`)}</button>)}
       </div>
+      {!!m.kcalTarget && <p className="quiz__note">{m.kcalTarget} {t("energy.daily")}. {t("energy.profileHint")}</p>}
     </div>
     <div>
       <div className="qh-label">{t("quiz.member.slots")}</div>
@@ -196,6 +197,8 @@ function ChildProfile({ p, meta, focusKid, i, updateKid, Switch }: QuizHousehold
         }}
       />
     </label>
+    <EnergyCalculator child={k} hasAdults={p.members.length > 0} label={k.name?.trim() || t("quiz.child") + " " + (i + 1)}
+      change={patch => updateKid(i, patch)} />
     {k.ageMonths >= 4 && (
       <div className="kid__feeding" role="radiogroup" aria-label={t("quiz.feeding")}>
         {feedingOptions(k.ageMonths).map((f) => (
@@ -240,7 +243,7 @@ const goalPhotos: Record<string, string> = {
   lose: "bowl_chicken_greek", healthy: "bowl_chicken_teriyaki", gain: "pasta_bolognese", none: "pancakes_kefir",
 };
 
-export function QuizGoals({ p, meta, presetKcal, setMemberGoal, set }: QuizHouseholdProps) {
+export function QuizGoals({ p, meta, presetKcal, setMemberGoal, set, updateMember }: QuizHouseholdProps) {
   const { t, lang } = useT();
   const inputId = useId();
   const [selected, choose] = useState(() => Math.max(0, p.members.findIndex(m => !m.goal)));
@@ -269,8 +272,8 @@ export function QuizGoals({ p, meta, presetKcal, setMemberGoal, set }: QuizHouse
     <div className="qh-goals__choices" role="radiogroup" aria-label={people[i].label}>
       {meta?.goals.map(g => {
         const on = m.goal === g.id;
-        const custom = on && solo && p.kcalTarget > 0;
-        const kcal = custom ? p.kcalTarget : presetKcal(m, g.kcal);
+        const custom = on && (m.kcalTarget || (solo && p.kcalTarget));
+        const kcal = custom || Math.round(presetKcal(m, g.kcal));
         return <button key={g.id} type="button" role="radio" aria-checked={on} className="qh-goal"
           onClick={() => setMemberGoal(i, g.id)}>
           {goalPhotos[g.id] && <img src={`/images/recipes/${goalPhotos[g.id]}.webp`} width={64} height={56} alt="" />}
@@ -285,22 +288,19 @@ export function QuizGoals({ p, meta, presetKcal, setMemberGoal, set }: QuizHouse
       })}
     </div>
     {solo && m.goal && m.goal !== "none" && <p className="quiz__note">{t(`goal.${m.goal}.sub`)}</p>}
-    {solo && <div className="qh-energy">
-      {!m.mom && <EnergyCalculator onApply={kcalTarget => {
-        const goal = m.goal && m.goal !== "none" ? m.goal : "healthy";
-        set({ members: [{ ...m, goal }], goal, kcalTarget });
-      }} />}
-      {m.goal && m.goal !== "none" && <details className="qh-extra" open={!!p.kcalTarget}>
+    <div className="qh-energy">
+      <EnergyCalculator key={i} member={m} label={people[i].label} change={patch => updateMember(i, patch)} />
+      {solo && m.goal && m.goal !== "none" && <details className="qh-extra" open={!!p.kcalTarget}>
         <summary><SlidersHorizontal size={17} aria-hidden />{t("fit.manual")}<ChevronDown size={16} aria-hidden /></summary>
         <label className="qh-field" htmlFor={inputId}>
           <span>{t("quiz.kcal")} <small>{t("quiz.optional")}</small></span>
           <input id={inputId} className="form-control ym-disable-keys" type="number" inputMode="numeric"
-            min={1000} max={6000} step={1} placeholder={String(presetKcal(m, base))} value={p.kcalTarget || ""}
+            min={1000} max={6000} step={1} placeholder={String(m.kcalTarget || Math.round(presetKcal(m, base)))} value={p.kcalTarget || ""}
             aria-invalid={invalid} aria-describedby={invalid ? inputId + "-error" : undefined}
-            onChange={e => set({ kcalTarget: Number(e.target.value) || 0 })} />
+            onChange={e => set({ members: [{ ...m, kcalTarget: undefined }], kcalTarget: Number(e.target.value) || 0 })} />
         </label>
         {invalid && <p className="error-inline" id={inputId + "-error"} role="alert">{t("energy.range")}</p>}
       </details>}
-    </div>}
+    </div>
   </div>;
 }

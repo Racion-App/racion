@@ -3,6 +3,8 @@ package service
 import (
 	"context"
 	"encoding/json"
+	"net/url"
+	"path"
 	"strings"
 	"sync"
 	"time"
@@ -16,30 +18,84 @@ import (
 type Catalog struct {
 	catalog *planner.CatalogRef
 	docs    sync.Map // i18n.Lang → []searchDoc
-	samples sync.Map // код страны → sampleEntry
+	samples sync.Map // код страны → *sampleEntry
 }
 
 // Sample — пример недели для первого экрана квиза. Считается тем же планировщиком при стартовых ответах:
 // двое взрослых, завтрак, обед и ужин, первая сеть страны. На экране поэтому не цифра из головы,
 // а то, что человек и правда получит, если ничего не менять.
 type Sample struct {
-	Country string  `json:"country"` // по какой стране считали: квиз сверяет со своей, пока грузится новая мета
-	Dishes  int     `json:"dishes"`
-	Items   int     `json:"items"`
-	Cost    float64 `json:"cost"`
-	Store   string  `json:"store"`
+	Country string      `json:"country"` // по какой стране считали: квиз сверяет со своей, пока грузится новая мета
+	Dishes  int         `json:"dishes"`
+	Items   int         `json:"items"`
+	Cost    float64     `json:"cost"`
+	Store   string      `json:"store"`
+	Days    []SampleDay `json:"days"`
 }
 
+type SampleDay struct {
+	Label  string       `json:"label"`
+	Dishes []SampleDish `json:"dishes"`
+}
+
+type SampleDish struct {
+	ID      string  `json:"id"`
+	Title   string  `json:"title"`
+	Slot    string  `json:"slot"`
+	Minutes int     `json:"minutes"`
+	Kcal    float64 `json:"kcal"`
+	Image   string  `json:"image,omitempty"`
+	Href    string  `json:"href,omitempty"`
+}
+
+// Одну неделю и её стоимость используем для всех языков страны. При смене
+// каталога пересчитываем неделю и сбрасываем все её переводы одновременно.
 type sampleEntry struct {
-	cat    *planner.Catalog // каталог, по которому считали: после перезагрузки цен пример считается заново
-	sample *Sample
+	mu     sync.Mutex
+	cat    *planner.Catalog
+	base   Sample
+	days   []planner.Day
+	byLang map[i18n.Lang]*Sample
 }
 
 func (c *Catalog) Sample(country planner.Country, lang i18n.Lang) *Sample {
-	cat := c.catalog.Load()
-	if v, ok := c.samples.Load(country.Code); ok && v.(sampleEntry).cat == cat {
-		return v.(sampleEntry).sample
+	if _, ok := i18n.Valid(string(lang)); !ok {
+		lang = i18n.RU
 	}
+	v, ok := c.samples.Load(country.Code)
+	if !ok {
+		v, _ = c.samples.LoadOrStore(country.Code, &sampleEntry{})
+	}
+	e := v.(*sampleEntry)
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	cat := c.catalog.Load()
+	if e.cat != cat {
+		e.build(cat, country, lang)
+	}
+	if e.byLang == nil {
+		return nil
+	}
+	if s := e.byLang[lang]; s != nil {
+		return s
+	}
+
+	s := e.base
+	s.Days = make([]SampleDay, 0, len(e.days))
+	for _, d := range e.days {
+		day := SampleDay{Label: planner.DayLabel(lang, d.Index), Dishes: make([]SampleDish, 0, len(d.Dishes))}
+		for _, dish := range d.Dishes {
+			day.Dishes = append(day.Dishes, sampleDish(cat, lang, dish))
+		}
+		s.Dishes += len(day.Dishes)
+		s.Days = append(s.Days, day)
+	}
+	e.byLang[lang] = &s
+	return &s
+}
+
+func (e *sampleEntry) build(cat *planner.Catalog, country planner.Country, lang i18n.Lang) {
+	e.cat, e.days, e.byLang = cat, nil, nil
 	var store planner.Store
 	for _, st := range cat.StoreList {
 		if st.Country == country.Code && len(st.Regions) == 0 {
@@ -48,17 +104,42 @@ func (c *Catalog) Sample(country planner.Country, lang i18n.Lang) *Sample {
 		}
 	}
 	if store.Code == "" {
-		return nil
+		return
 	}
 	plan := cat.Build(planner.Params{
 		Country: country.Code, Store: store.Code, Lang: string(lang), Adults: 2,
 		Slots: []string{"breakfast", "lunch", "dinner"}, Equipment: []string{"stove", "oven", "microwave"},
 	})
-	s := &Sample{Country: country.Code, Items: plan.Totals.Items, Cost: plan.Totals.Cost, Store: store.Name}
-	for _, d := range plan.Days {
-		s.Dishes += len(d.Dishes)
+	e.base = Sample{Country: country.Code, Items: plan.Totals.Items, Cost: plan.Totals.Cost, Store: store.Name}
+	e.days = plan.Days
+	e.byLang = make(map[i18n.Lang]*Sample)
+}
+
+func sampleDish(cat *planner.Catalog, lang i18n.Lang, d planner.Dish) SampleDish {
+	// Планировщик уже включил гарнир в калорийность и время приготовления.
+	s := SampleDish{ID: d.RecipeID, Title: d.Title, Slot: d.Slot, Minutes: d.TimeMin, Kcal: d.Kcal}
+	if r, ok := cat.RecipeByID[d.RecipeID]; ok && !r.Hidden && (!r.Own || r.Public) {
+		s.Title = r.LocalTitle(lang)
+		if s.ID != "" && s.ID != "." && s.ID != ".." && !strings.ContainsAny(s.ID, "/\\") {
+			s.Href = "/recipe/" + url.PathEscape(s.ID)
+			if lang != i18n.RU {
+				s.Href = "/" + string(lang) + s.Href
+			}
+		}
+		if (strings.HasPrefix(r.Image, "/images/") || strings.HasPrefix(r.Image, "/media/recipe/")) &&
+			path.Clean(r.Image) == r.Image && !strings.ContainsAny(r.Image, "\\?#%") {
+			s.Image = r.Image
+		}
 	}
-	c.samples.Store(country.Code, sampleEntry{cat: cat, sample: s})
+	if d.Side != nil {
+		title := d.Side.Title
+		if side, ok := cat.RecipeByID[d.Side.RecipeID]; ok {
+			title = side.LocalTitle(lang)
+		}
+		if title != "" {
+			s.Title += " + " + title
+		}
+	}
 	return s
 }
 

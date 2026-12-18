@@ -1,0 +1,261 @@
+// Только нижняя часть главной. Сервисы из меню шапки и соцсети подвала живут отдельно.
+.showcase .quiz-shell--home .home-extras {
+  --home-gap: clamp(24px, 3.2vw, 40px);
+  display: grid;
+  grid-template-columns: minmax(0, 1.14fr) minmax(0, 1fr);
+  grid-template-areas:
+    "services services"
+    "budget budget"
+    "events features"
+    "season features"
+    "social social";
+  column-gap: clamp(26px, 4vw, 56px);
+  min-width: 0;
+  color: var(--sc-ink);
+
+  > * { min-width: 0; }
+  a {
+    text-decoration: none;
+    &:focus-visible { outline: 3px solid var(--sc-accent); outline-offset: 3px; box-shadow: none; }
+  }
+  h2 {
+    margin: 0;
+    font-size: clamp(21px, 2.1vw, 26px);
+    line-height: 1.18;
+    font-weight: 735;
+    letter-spacing: -.035em;
+    text-wrap: balance;
+    color: var(--sc-ink);
+    overflow-wrap: anywhere;
+  }
+
+  .quiz-discover {
+    grid-area: services;
+    margin: var(--home-gap) 0 0;
+    h2 { margin-bottom: 16px; font-size: clamp(22px, 2.4vw, 28px); }
+  }
+  .quiz-discover__links {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: clamp(10px, 1.18vw, 16px);
+
+    [data-service="recipes/cuisine"] { --accent: light-dark(#c45200, #ffae67); }
+    [data-service="taste"] { --accent: light-dark(#db2855, #ff92a7); }
+    [data-service="fitness"] { --accent: light-dark(#008057, #5eddb1); }
+    [data-service="assistant"] { --accent: light-dark(#7041e9, #be9bff); }
+    [data-service="kitchen"] { --accent: var(--sc-accent); }
+
+    a[data-service] {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      grid-column: auto;
+      align-items: center;
+      align-content: center;
+      gap: 4px 14px;
+      min-width: 0;
+      padding: 18px;
+      border: 1px solid var(--sc-line);
+      border-radius: var(--sc-radius);
+      background: var(--sc-surface);
+      color: var(--sc-ink);
+      .service-icon, .service-arrow { grid-row: 1 / 3; }
+      b, small { grid-column: 2; margin: 0; text-align: left; }
+      b {
+        font-size: clamp(17px, 1.45vw, 20px);
+        font-weight: 680;
+        line-height: 1.22;
+        letter-spacing: -.029em;
+      }
+      small { font-size: 14px; line-height: 1.4; color: var(--sc-muted); }
+    }
+    .service-icon {
+      grid-column: 1;
+      width: 46px; height: 46px;
+      color: var(--accent);
+      background: color-mix(in srgb, var(--accent) 12%, var(--sc-surface));
+      border-radius: 15px;
+      svg { width: 24px; height: 24px; }
+    }
+    .service-arrow { grid-column: 3; color: var(--sc-muted); }
+    &:has(> :nth-child(5)) {
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      a[data-service] {
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-content: start; gap: 6px;
+        padding: clamp(14px, 1.4vw, 20px);
+        .service-icon { grid-row: 1; }
+        .service-arrow { grid-column: 2; grid-row: 1; }
+        b, small { grid-column: 1 / -1; }
+        b { margin-top: 9px; }
+      }
+    }
+  }
+
+  .quiz-budget-link {
+    grid-area: budget;
+    justify-self: start;
+    color: var(--sc-accent);
+    padding: 6px 0;
+    font-weight: 585;
+    margin-top: 6px;
+  }
+
+  .quiz__alt, .feat--home { margin: var(--home-gap) 0 0; padding: 0; }
+  .quiz__alt { grid-area: events; gap: 17px; align-content: start; border: 0; }
+  .chips { gap: 9px; }
+  .chips .chip {
+    min-height: 42px;
+    max-width: 100%;
+    padding: 8px 13px;
+    gap: 7px;
+    border-radius: 24px;
+    border: 1px solid var(--sc-line);
+    color: var(--sc-ink);
+    background: var(--sc-surface);
+    font-size: 14px;
+    font-weight: 555;
+    line-height: 1.26;
+    text-align: left;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    svg { flex: none; width: 17px; height: 17px; margin: 0; color: var(--sc-muted); }
+    .chip__go { width: 13px; height: 13px; }
+    &.chip--season {
+      background: var(--sc-tint); color: var(--sc-accent); border-color: transparent;
+      svg { color: currentColor; }
+    }
+  }
+  .jarnav {
+    grid-area: season; gap: 0 17px; align-self: start; margin: 11px 0 0;
+    .chip {
+      padding: 5px 0; min-height: 37px;
+      font-size: 14px; line-height: 1.32; font-weight: 575;
+      color: var(--sc-accent); background: transparent; border: 0; border-radius: 6px;
+    }
+  }
+  &:not(:has(.quiz__alt)) .jarnav { margin-top: var(--home-gap); }
+
+  .feat--home {
+    grid-area: features;
+    align-self: start;
+    max-width: none;
+    border: 0; border-radius: 0;
+    background: transparent;
+    .feat__sub { margin-top: 9px; font-size: 15px; line-height: 1.45; color: var(--sc-muted); }
+    .feat__rows {
+      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0 16px; margin: 15px 0 0; padding: 0;
+    }
+    .feat__row {
+      grid-template-columns: auto minmax(0, 1fr);
+      gap: 9px; align-items: start;
+      border: 0; padding: 10px 0;
+      &::before {
+        content: ""; width: 19px; height: 19px; border-radius: 50%; margin-top: 1px;
+        background: light-dark(#def5ec, #153e36);
+      }
+    }
+    .feat__item {
+      position: relative; min-width: 0;
+      &::before {
+        content: ""; position: absolute; top: 7px; left: -23px;
+        width: 9px; height: 5px;
+        border-left: 2px solid light-dark(#007f56, #67e9b9);
+        border-bottom: 2px solid light-dark(#007f56, #67e9b9);
+        transform: rotate(-45deg);
+      }
+      h3 { margin: 0; color: var(--sc-ink); font-size: 15px; line-height: 1.38; letter-spacing: -.015em; font-weight: 555; hyphens: auto; overflow-wrap: anywhere; }
+    }
+    .feat__price { display: none; }
+    .feat__more {
+      min-height: 42px; margin-top: 9px; padding: 8px 14px;
+      border-radius: 13px; font-size: 14px; font-weight: 605;
+      background: var(--sc-tint); color: var(--sc-accent);
+    }
+  }
+  &:not(:has(.quiz__alt, .jarnav)) .feat--home {
+    grid-column: 1 / -1;
+    .feat__rows { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
+  .social-channels {
+    grid-area: social; margin: var(--home-gap) 0 0;
+    &__body { background: var(--sc-surface); border: 1px solid var(--sc-line); border-radius: var(--sc-radius); }
+    &__intro p { color: var(--sc-muted); line-height: 1.45; }
+    &__links a { color: var(--sc-ink); background: var(--sc-bg); font-weight: 575; min-height: 44px; }
+  }
+
+  @media (hover: hover) {
+    a:hover { opacity: 1; }
+    .quiz-discover__links a[data-service]:hover {
+      border-color: color-mix(in srgb, var(--accent) 55%, var(--sc-line));
+      background: color-mix(in srgb, var(--accent) 4%, var(--sc-surface));
+      .service-arrow { color: var(--accent); }
+    }
+    .chips .chip:hover { border-color: var(--sc-accent); color: var(--sc-accent); svg { color: currentColor; } }
+    .quiz-budget-link:hover, .jarnav a:hover { text-decoration: underline; text-underline-offset: 3px; }
+    .social-channels__links a:hover, .feat__more:hover { color: var(--sc-accent); background: color-mix(in srgb, var(--sc-accent) 15%, var(--sc-surface)); }
+  }
+
+  @container (max-width: 929px) {
+    .quiz-discover__links:has(> :nth-child(5)) {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      a[data-service] {
+        grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px 12px; align-content: center;
+        .service-icon { grid-row: 1 / 3; }
+        .service-arrow { grid-column: 3; grid-row: 1 / 3; }
+        b, small { grid-column: 2; margin-top: 0; }
+        &:first-child { grid-column: 1 / -1; }
+      }
+    }
+  }
+  @media (max-width: 940px) {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "services" "budget" "events" "season" "features" "social";
+    .feat--home .feat__rows { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
+  @container (max-width: 620px) {
+    .quiz-discover h2 { margin-bottom: 12px; }
+    .quiz-discover .quiz-discover__links {
+      grid-template-columns: minmax(0, 1fr); gap: 0;
+      background: var(--sc-surface);
+      border: 1px solid var(--sc-line);
+      border-radius: var(--sc-radius);
+      padding: 3px 14px;
+      a[data-service] {
+        gap: 3px 12px; padding: 12px 0;
+        border: 0; background: transparent; border-radius: 0;
+        b { font-size: 16px; }
+        small { font-size: 13px; line-height: 1.35; }
+        & + a { border-top: 1px solid var(--sc-line); }
+      }
+      .service-icon { width: 39px; height: 39px; border-radius: 13px; svg { width: 21px; height: 21px; } }
+      .service-arrow { width: 16px; height: 16px; }
+    }
+  }
+  @media (max-width: 680px) {
+    .quiz__alt { gap: 13px; }
+    .quiz__alt-title { font-size: 20px; }
+    .chips { gap: 7px; }
+    .chips .chip { font-size: 13px; min-height: 39px; padding: 7px 10px; gap: 6px; }
+    .chips .chip svg { width: 15px; height: 15px; }
+    .chips .chip .chip__go { display: none; }
+    .jarnav { margin-top: 9px; gap: 0 14px; }
+    .jarnav .chip { min-height: 38px; font-size: 13px; }
+    .feat--home .feat__rows, &:not(:has(.quiz__alt, .jarnav)) .feat--home .feat__rows {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0 12px; margin-top: 11px;
+    }
+    .feat--home .feat__row { padding: 8px 0; }
+    .feat--home .feat__item h3, .feat--home .feat__sub { font-size: 14px; }
+    .social-channels__intro h2 { font-size: 19px; }
+  }
+  @media (max-width: 375px) {
+    .quiz-discover .quiz-discover__links { padding-inline: 11px; }
+    .feat--home .feat__rows, &:not(:has(.quiz__alt, .jarnav)) .feat--home .feat__rows {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .feat--home .feat__row { padding: 6px 0; }
+    .social-channels__intro h2 { font-size: 18px; }
+    .social-channels__intro p { font-size: 13px; }
+  }
+}

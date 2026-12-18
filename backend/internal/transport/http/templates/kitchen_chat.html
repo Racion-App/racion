@@ -31,13 +31,18 @@
     <div><b role="status" data-step></b><small data-steps></small></div>
    </div>
    <form data-ask>
-    <div class="kitchen-compose">
-     <textarea id="kitchen-question" aria-label="Вопрос помощнику" maxlength="2000" rows="3" placeholder="Например, есть творог и яблоки. Что сделать за 15 минут?" required></textarea>
-     <div><button type="button" class="kitchen-reset" data-stop hidden>Остановить</button>
-     <button class="btn btn-primary" type="submit">Спросить <span aria-hidden="true">↑</span></button></div>
+    <div class="sc-chat-suggestions" hidden>
+     {{if eq .Country.Code "RU"}}<button type="button">{{t .L "sc.library.dinner"}}</button>{{end}}
+     <button type="button">{{t .L "sc.library.chicken"}}</button>
+     <button type="button">{{t .L "sc.library.quick"}}</button>
     </div>
-    <p class="kitchen-hint">Текст вопроса, последние реплики и выбранные данные получит Cloud.ru. Не указывайте контакты, пароли и медицинские данные. <a href="/privacy">Подробнее</a></p>
+    <div class="kitchen-compose">
+     <textarea class="ym-disable-keys" id="kitchen-question" aria-label="Вопрос помощнику" aria-describedby="kitchen-disclosure" maxlength="2000" rows="1" placeholder="{{t .L "sc.library.ask"}}" required></textarea>
+     <div><button type="button" class="kitchen-reset" data-stop hidden>Остановить</button>
+     <button class="btn btn-primary" type="submit" aria-label="Спросить"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20V4m-7 7 7-7 7 7"/></svg></button></div>
+    </div>
    </form>
+   <p class="kitchen-hint" id="kitchen-disclosure">Текст вопроса, последние реплики и выбранные данные получит Cloud.ru. Не указывайте контакты, пароли и медицинские данные. <a href="/privacy">Подробнее</a></p>
    <noscript>Для чата нужен JavaScript. <a href="/recipes">Открыть рецепты</a></noscript>
   </section>
   <aside class="kitchen-aside">
@@ -64,5 +69,5 @@
   <p>Помощник может ошибаться. Проверяйте состав и аллергены в рецепте и на упаковке. Цены ориентировочные. Черновики меню не меняют ваши планы. Чат очистится после перезагрузки страницы.</p>
  </details>
 </div>
-<script src="/kitchen.js?v=1541" defer></script>
+<script src="/kitchen.js?v=showcase17" defer></script>
 {{template "foot" .}}

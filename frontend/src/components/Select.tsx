@@ -28,7 +28,16 @@ export function Select({ id, value, options, onChange, placeholder, searchable, 
   const selected = options.find(o => o.value === value);
   const shown = useMemo(() => {
     const s = q.trim().toLowerCase();
-    return s ? options.filter(o => (o.label + " " + (o.sub ?? "")).toLowerCase().includes(s)) : options;
+    if (!s) return options;
+    // В начале списка — сам город, затем совпадения по области или части названия.
+    const first: SelectOption[] = [];
+    const others: SelectOption[] = [];
+    for (const o of options) {
+      const name = o.label.toLowerCase();
+      if (name.startsWith(s)) first.push(o);
+      else if ((name + " " + (o.sub ?? "").toLowerCase()).includes(s)) others.push(o);
+    }
+    return first.concat(others);
   }, [q, options]);
   const activeId = open && shown[active] ? listId + "-" + active : undefined;
 

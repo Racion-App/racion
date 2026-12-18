@@ -1,33 +1,6 @@
 {{template "head" .}}
-<h1 class="pages__title">{{if .CatalogHeading}}{{.CatalogHeading}}{{else}}{{t .L "catalog.title"}}{{end}}</h1>
-{{with .CatalogIntro}}<p class="pages__lead">{{.}}</p>{{end}}
-<p class="pages__lead">{{t .L "catalog.lead" .Total (plural .L .Total "catalog.recipe")}} <a class="pages__country" href="#country">{{t .L "catalog.prices.for" .CountryLabel .Country.Symbol}}</a></p>
-<form class="pages__search search" action="{{.P}}/recipes" method="get" role="search">
-  {{range .Hidden}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}
-  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-  <input class="form-control" type="search" name="q" value="{{.Q}}" placeholder="{{t .L "catalog.placeholder"}}" aria-label="{{t .L "catalog.search"}}" autocomplete="off">
-</form>
-{{if .Collections}}
-{{template "discovery" .}}
-{{if eq .L "ru"}}<div class="kitchen-links"><a href="/assistant">Спросить ИИ о рецептах</a><a href="/kitchen">Меры, время варки и замены</a></div>{{end}}
-<section class="colstrip" aria-label="{{t .L "coll.public.title"}}">
-  <div class="colstrip__head">
-    <div>
-      <h2 class="colstrip__title">{{t .L "coll.public.title"}}</h2>
-      <p class="colstrip__lead">{{t .L "coll.strip.lead"}}</p>
-    </div>
-    <a class="btn btn-soft btn-sm colstrip__all" href="{{.P}}/collections">{{t .L "coll.public.all" .CollectionsTotal}} <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></a>
-  </div>
-  <div class="colstrip__row">
-    {{range .Collections}}<a class="colmini" href="{{.Href}}">
-      {{if .Cover}}<img class="colmini__img" src="{{.Cover}}" alt="" loading="lazy">{{else}}<span class="colmini__img colmini__img--empty" aria-hidden="true"></span>{{end}}
-      <span class="colmini__body"><b>{{.Name}}</b><small>{{.Count}} {{t $.L "recipes.n"}}</small></span>
-    </a>{{end}}
-    <a class="colmini colmini--more" href="{{.P}}/collections"><span class="colmini__body"><b>{{t .L "coll.strip.more"}}</b><small>{{.CollectionsTotal}}</small></span></a>
-  </div>
-</section>
-{{end}}
-<div class="catlayout">
+<div class="sr-catalog" data-sr-catalog data-auth="{{if .Viewer}}1{{end}}" data-login="{{.P}}/login" data-fav-on="{{t .L "social.unfav"}}" data-fav-off="{{t .L "social.fav"}}" data-failure="{{t .L "api.offline"}}">
+<template id="sr-heart"><button class="sr-heart" type="button" aria-pressed="false" aria-label="{{t .L "social.fav"}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg></button></template>
 <aside class="catside" id="filters" aria-label="{{t .L "catalog.filters"}}">
   <div class="catside__head">
     <b>{{t .L "catalog.filters"}}{{if gt .ActiveCount 0}} <span class="filters__count num">{{.ActiveCount}}</span>{{end}}</b>
@@ -58,7 +31,7 @@
     </div>
   </details>
   {{range .Filters}}{{if and (ne .Param "slot") (ne .Param "have")}}
-  <div class="filters__group">
+  <div class="filters__group" id="filter-{{.Param}}" tabindex="-1">
     <div class="filters__label">{{.Label}}{{if .Slider}} <output class="filters__out num" data-price-out data-any="{{.Slider.Any}}" data-upto="{{t $.L "filter.price.upto" "{0}"}}" data-from="{{t $.L "filter.price.from" "{0}"}}" data-range="{{t $.L "filter.price.range" "{0}" "{1}"}}">{{.Slider.Label}}</output>{{end}}</div>
     {{if .Slider}}
     <div class="prange" data-price-slider data-symbol="{{.Slider.Symbol}}" data-decimals="{{$.Country.Decimals}}" data-min="{{.Slider.Min}}" data-max="{{.Slider.Max}}">
@@ -79,16 +52,111 @@
   <button type="button" class="btn btn-primary btn-lg catside__done" data-filters-close>{{t .L "catalog.show" .Total}}</button>
 </aside>
 <div class="catmain">
-<div class="catbar">
+<header class="sr-bar">
+  <h1 class="pages__title">{{if .CatalogHeading}}{{.CatalogHeading}}{{else}}{{t .L "catalog.title"}}{{end}}</h1>
+  <div class="sr-tools">
+    <form class="pages__search sr-search" action="{{.P}}/recipes" method="get" role="search">
+      {{range .Hidden}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+      <input type="search" name="q" value="{{.Q}}" placeholder="{{t .L "sc.recipes.query"}}" aria-label="{{t .L "catalog.search"}}" autocomplete="off">
+      <button type="submit" aria-label="{{t .L "catalog.search"}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
+    </form>
+    <button type="button" class="sr-filters" data-filters-open aria-label="{{t .L "catalog.filters"}}" aria-controls="filters" aria-expanded="false">
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h4m4 0h10M7 2v6m-4 4h11m4 0h3m-7-3v6M3 19h4m4 0h10M7 16v6"/></svg><span>{{t .L "catalog.filters"}}</span>{{if gt .ActiveCount 0}}<b>{{.ActiveCount}}</b>{{end}}
+    </button>
+  </div>
+</header>
+{{with .CatalogIntro}}<p class="pages__lead">{{.}}</p>{{end}}
+<div class="sr-slots">
   <nav class="cattabs" aria-label="{{t .L "filter.slot"}}">
-    {{range .SlotTabs}}<a class="cattabs__tab" href="{{.Href}}"{{if .On}} aria-current="page"{{end}}>{{.Label}}</a>{{end}}
+    {{range .SlotTabs}}
+      <a class="cattabs__tab" href="{{.Href}}"{{if .On}} aria-current="page"{{end}}>
+        {{if eq .ID "breakfast"}}<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h14v7a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5Zm14 1h2a3 3 0 0 1 0 6h-2M5 3v2m5-2v2m5-2v2"/></svg>{{end}}
+        {{if eq .ID "lunch"}}<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 11h20a10 10 0 0 1-20 0Zm6 10h8M8 7c2-2-2-3 0-5m5 5c2-2-2-3 0-5m4 9 5-7"/></svg>{{end}}
+        {{if eq .ID "dinner"}}<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 2v7a4 4 0 0 0 8 0V2M7 2v20M20 22V2c-4 2-5 5-5 11h5"/></svg>{{end}}
+        {{if eq .ID "snack"}}<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 7c-8-4-13 3-8 12 3 5 5 1 8 2 6 2 8-1 9-7 1-6-4-9-9-7Zm0 0c0-3-1-4-4-5m5 4c1-3 3-4 5-4"/></svg>{{end}}
+        {{if eq .ID "cocktail"}}<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3h20L12 14Zm10 11v7m-5 0h10M6 7h12"/></svg>{{end}}
+        {{.Label}}
+      </a>
+    {{end}}
   </nav>
-  <a class="btn btn-soft catbar__have" href="#have" data-filters-open aria-controls="filters">{{t .L "catalog.have.cta"}}</a>
-  <button type="button" class="btn btn-soft catbar__filters" data-filters-open aria-controls="filters">
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" x2="20" y1="6" y2="6"/><line x1="8" x2="16" y1="12" y2="12"/><line x1="11" x2="13" y1="18" y2="18"/></svg>
-    {{t .L "catalog.filters"}}{{if gt .ActiveCount 0}} <span class="filters__count num">{{.ActiveCount}}</span>{{end}}
-  </button>
+  <button type="button" class="sr-link" data-filters-open aria-controls="filters"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg>{{t .L "sc.recipes.categories"}}<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
 </div>
+{{if .Features}}
+<div class="sr-feature">
+  <section class="sr-spot" aria-label="{{t .L "sc.recipes.day"}}">
+    <div aria-live="polite">{{range $i, $card := .Features}}
+      <a class="sr-slide" href="{{.Href}}" {{if $i}}hidden{{end}}>
+        <img src="{{.Image}}" alt="" {{if $i}}loading="lazy"{{else}}fetchpriority="high"{{end}}>
+        <span class="sr-stamp"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 17h12m-12 4h12v-8a4.5 4.5 0 0 0-2-8 5 5 0 0 0-8 0 4.5 4.5 0 0 0-2 8Z"/></svg>{{t $.L "sc.recipes.day"}}</span>
+        <span class="sr-caption"><strong>{{.Title}}</strong>{{template "sr-meta" .}}</span>
+      </a>{{end}}
+    </div>
+    {{if gt (len .Features) 1}}
+      <div class="sr-controls" hidden>
+        <span aria-hidden="true">{{range $i, $card := .Features}}<i{{if not $i}} class="is-current"{{end}}></i>{{end}}</span>
+        <button type="button" data-map-step="-1" aria-label="{{t .L "catalog.prev"}}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
+        <button type="button" data-map-step="1" aria-label="{{t .L "catalog.next"}}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+      </div>
+    {{end}}
+  </section>
+  <nav class="sr-ways" aria-label="{{t .L "sc.recipes.pick"}}">
+    <h2>{{t .L "sc.recipes.pick"}}</h2>
+      <a class="sr-way sr-way--cuisine" {{if eq .L "ru"}}href="/recipes/cuisine"{{else}}href="#filter-tag" data-filters-open aria-controls="filters"{{end}}>
+        <i><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="4" ry="10"/><path d="M2 12h20"/></svg></i><span>{{if eq .L "ru"}}Кухни мира{{else}}{{t .L "filter.tag"}}{{end}}</span><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+      </a>
+      <a class="sr-way sr-way--from" {{if eq .L "ru"}}href="/recipes/from"{{else}}href="#filter-main" data-filters-open aria-controls="filters"{{end}}>
+        <i><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21 9 8a5 5 0 0 1 7 7ZM14 6c-1-2 1-4 4-4l-1 4h5c0 3-1 4-4 4M8 11l2 2m4 2-1-1"/></svg></i><span>{{if eq .L "ru"}}По продуктам{{else}}{{t .L "filter.main"}}{{end}}</span><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+      </a>
+      <a class="sr-way sr-way--method" {{if eq .L "ru"}}href="/recipes/method"{{else}}href="#filter-eq" data-filters-open aria-controls="filters"{{end}}>
+        <i><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 11h14v8a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-8Zm-3 0h20M3 8l17-4M9 6l-.5-2 4-1 .5 2"/></svg></i><span>{{if eq .L "ru"}}Способ готовки{{else}}{{t .L "filter.eq"}}{{end}}</span><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+      </a>
+      <a class="sr-way sr-way--calories" {{if eq .L "ru"}}href="/recipes/calories"{{else}}href="#filter-kcal" data-filters-open aria-controls="filters"{{end}}>
+        <i><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2c1 6-6 7-1 11-2 1-4 0-5-3-7 11 8 16 13 8 4-7-4-10-7-16Z"/></svg></i><span>{{if eq .L "ru"}}<span class="sr-long">По калорийности</span><span class="sr-short">{{t .L "filter.kcal"}}</span>{{else}}{{t .L "filter.kcal"}}{{end}}</span><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+      </a>
+      <a class="sr-way sr-way--budget" {{if eq .L "ru"}}href="/recipes/budget"{{else}}href="#filter-price" data-filters-open aria-controls="filters"{{end}}>
+        <i><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 9V7H5a2 2 0 1 1 0-4h13v4M3 5v14a2 2 0 0 0 2 2h15v-5m1-5h-4a2.5 2.5 0 0 0 0 5h4z"/></svg></i><span>{{if eq .L "ru"}}По бюджету{{else}}{{t .L "filter.price"}}{{end}}</span><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+      </a>
+  </nav>
+</div>
+{{end}}
+{{if .Quick}}
+<section class="sr-quick">
+  <div class="sr-line">
+    <h2>{{t .L "sc.recipes.quick"}}</h2>
+    <a class="sr-link" href="{{.QuickHref}}">{{t .L "sc.recipes.allQuick"}}<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></a>
+  </div>
+  <div class="sr-grid">
+    {{range .Quick}}
+      <div class="sr-mini">
+        <a href="{{.Href}}"><img src="{{.Image}}" alt="" loading="lazy"><strong>{{.Title}}</strong>{{template "sr-meta" .}}</a>
+      </div>
+    {{end}}
+  </div>
+</section>
+{{end}}
+{{if .Collections}}
+<section class="colstrip" aria-label="{{t .L "coll.public.title"}}">
+  <div class="colstrip__head">
+    <div>
+      <h2 class="colstrip__title">{{t .L "sc.recipes.ideas"}}</h2>
+    </div>
+    <a class="btn btn-soft btn-sm colstrip__all" href="{{.P}}/collections">{{t .L "coll.public.all" .CollectionsTotal}} <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></a>
+  </div>
+  <div class="colstrip__row">
+    {{range .Collections}}<a class="colmini" href="{{.Href}}">
+      {{if .Cover}}<img class="colmini__img" src="{{.Cover}}" alt="" loading="lazy">{{else}}<span class="colmini__img colmini__img--empty" aria-hidden="true"></span>{{end}}
+      <span class="colmini__body"><b>{{.Name}}</b><small>{{.Count}} {{t $.L "recipes.n"}}</small></span>
+    </a>{{end}}
+    <a class="colmini colmini--more" href="{{.P}}/collections"><span class="colmini__body"><b>{{t .L "coll.strip.more"}}</b><small>{{.CollectionsTotal}}</small></span></a>
+  </div>
+</section>
+{{end}}
+<div class="sr-explore">
+  <button type="button" class="sr-link" data-filters-open data-sr-have aria-controls="filters">{{t .L "catalog.have.cta"}}</button>
+  {{if and .Collections (eq .L "ru")}}<div class="kitchen-links"><a href="/assistant">Спросить ИИ о рецептах</a><a href="/kitchen">Меры, время варки и замены</a></div>{{end}}
+</div>
+<p class="pages__lead">{{t .L "catalog.lead" .Total (plural .L .Total "catalog.recipe")}} <a class="pages__country" href="#country">{{t .L "catalog.prices.for" .CountryLabel .Country.Symbol}}</a></p>
 {{with .CocktailGuides}}{{template "cocktail-occasions" .}}{{end}}
 <h2 class="catsection"><span>{{.SectionTitle}}</span> <span class="catsection__n num">{{.Total}}</span></h2>
 {{if .Items}}
@@ -110,7 +178,16 @@
 {{end}}
 </div>
 </div>
+<script src="/showcase-recipes.js?v=1" defer></script>
 {{template "foot" .}}
+
+{{define "sr-meta"}}
+<span class="sr-meta">
+  <span><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M12 7v5l3 2"/></svg>{{.TimeLabel}}</span>
+  <span><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2c1 6-6 7-1 11-2 1-4 0-5-3-7 11 8 16 13 8 4-7-4-10-7-16Z"/></svg>{{.KcalLabel}}</span>
+  {{if .Money}}<b>{{.Money}}</b>{{end}}
+</span>
+{{end}}
 
 {{define "recipe-pager"}}
 {{if gt .Pages 1}}
