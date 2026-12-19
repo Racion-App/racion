@@ -33,6 +33,7 @@ var pageTpl = template.Must(template.New("").Funcs(template.FuncMap{
 	"ogLocale":       ogLocale,
 	"showcaseNav":    showcaseNav,
 	"discoveryLinks": func() []recipeMenuLink { return discoveryLinks },
+	"chefBanner":     chefBanner,
 	"metrika":        func() string { return metrikaID },
 	"lower":          strings.ToLower,
 	"countries": func(l i18n.Lang) []countryChoice {

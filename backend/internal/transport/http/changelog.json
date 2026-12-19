@@ -1,5 +1,14 @@
 [
  {
+  "version": "1.85",
+  "date": "2026-12-19",
+  "title": {"ru": "Рецепты шефа Марата", "en": "Chef Marat’s recipes"},
+  "items": {
+   "ru": ["В разделе «Рецепты» появилась подборка из блога «Нефтяник на кухне». Найди блюдо по названию или продукту, скопируй список ингредиентов и отмечай шаги по мере готовки. В каждой карточке есть ссылка на публикацию шефа Марата."],
+   "en": ["Browse our Russian-language collection of Chef Marat’s recipes. Search by dish or ingredient, copy a shopping list and tick off steps as you cook. Each recipe links to the original post."]
+  }
+ },
+ {
   "version": "1.84",
   "date": "2026-12-18",
   "title": {"ru": "Выбор замены и «Мои вкусы»", "en": "Choose a replacement and explore My tastes"},

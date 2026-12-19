@@ -1,0 +1,82 @@
+{{template "head" .}}
+<div class="chef">
+  <nav class="crumbs" aria-label="Навигация">
+    <a href="/recipes">Рецепты</a><span>›</span>
+    {{if .Dish}}<a href="{{.Hub}}">Шеф Марат</a><span>›</span><a href="{{.CategoryURL}}">{{.Dish.Category}}</a>{{else}}<span>Шеф Марат</span>{{end}}
+  </nav>
+  {{with .Dish}}
+  <article class="chef__dish" data-chef="{{.Slug}}">
+    <header class="chef__header">
+      {{template "chef-icons" .}}
+      <h1>{{.Title}}</h1>
+      <p>По рецепту <a href="{{$.Profile}}" target="_blank" rel="noopener noreferrer">шефа Марата</a>. «Рацион» адаптировал шаги приготовления.</p>
+      <a class="chef__source" href="{{.Source}}" target="_blank" rel="noopener noreferrer">Оригинал в Instagram {{template "sc-icon" "ArrowUpRight"}}</a>
+    </header>
+    <div class="chef__body">
+      <section id="ingredients">
+        <h2>Ингредиенты <span data-count="products"></span></h2>
+        <p>{{if .Unmeasured}}В публикации нет точных пропорций. Количество продуктов подбери по вкусу.{{else}}Количество на всё блюдо.{{end}}</p>
+        <a class="chef__jump" href="#steps">Перейти к шагам ↓</a>
+        <ul data-track="products">
+          {{range .Ingredients}}<li><label><input type="checkbox"><span>{{.}}</span></label></li>{{end}}
+        </ul>
+        <button type="button" class="chef__copy" hidden>Скопировать список</button>
+        <span class="chef__notice" role="status"></span>
+      </section>
+      <section id="steps">
+        <h2>Как приготовить <span data-count="steps"></span></h2>
+        <ol data-track="steps">
+          {{range .Steps}}<li><label><input type="checkbox"><span>{{.}}</span></label></li>{{end}}
+        </ol>
+        <button type="button" class="chef__reset" hidden>Снять все отметки</button>
+        <a class="chef__jump" href="#ingredients">К ингредиентам ↑</a>
+      </section>
+    </div>
+  </article>
+  <script defer src="/chef.js?v=185"></script>
+  {{if $.Related}}<h2>Ещё у шефа Марата</h2>
+  <div class="chef__grid">{{range $.Related}}{{template "chef-card" .}}{{end}}</div>{{end}}
+  <a class="chef__all" href="{{$.Hub}}">Все рецепты шефа Марата {{template "sc-icon" "ChevronRight"}}</a>
+  {{else}}
+  <header class="chef__header">
+    <a class="chef__source" href="{{.Profile}}" target="_blank" rel="noopener noreferrer">«Нефтяник на кухне» · @shef.marat {{template "sc-icon" "ArrowUpRight"}}</a>
+    <h1>Рецепты шефа Марата</h1>
+    <p>Отметь продукты, которые есть дома. Остальные можно скопировать в список покупок.</p>
+    <form method="get" action="{{.Hub}}" role="search">
+      {{if .Group}}<input type="hidden" name="type" value="{{.Group}}">{{end}}
+      <input type="search" name="q" value="{{.Q}}" maxlength="100" placeholder="Что ищем?" aria-label="Блюдо или ингредиент">
+      <button class="btn btn-primary" type="submit">Найти</button>
+    </form>
+  </header>
+  <nav class="chef__facets" aria-label="По типу блюда">
+    {{range .Facets}}<a href="{{.Href}}"{{if .Active}} aria-current="true"{{end}}>{{.Label}} <span>{{.N}}</span></a>{{end}}
+  </nav>
+  <div class="chef__line"><h2>{{.Count}}</h2>{{if or .Q .Group}}<a href="{{.Hub}}">Сбросить фильтры</a>{{end}}</div>
+  {{if .Cards}}
+    <div class="chef__grid">{{range .Cards}}{{template "chef-card" .}}{{end}}</div>
+    {{template "recipe-pager" .}}
+  {{else}}<p>Попробуй другое название или выбери все категории.</p>{{end}}
+  {{end}}
+</div>
+{{template "foot" .}}
+
+{{define "chef-icons"}}
+<span class="chef__icons" aria-hidden="true">
+  {{range .Pictures}}<img loading="lazy" src="/images/ingredients/{{.}}.webp" width="50" height="50" alt="">{{else}}{{template "sc-icon" "CookingPot"}}{{end}}
+</span>
+{{end}}
+{{define "chef-card"}}
+<a class="chef__card" href="{{.Path}}">
+  <span class="chef__line">{{template "chef-icons" .}}<small>{{.Category}}</small></span>
+  <strong>{{.Title}}</strong>
+  <span class="chef__line"><span>{{.Summary}}</span>{{template "sc-icon" "ChevronRight"}}</span>
+</a>
+{{end}}
+{{define "chef-link"}}
+{{with chefBanner .}}{{if .Href}}
+<a class="chef-link" href="{{.Href}}">
+  {{template "sc-icon" "ChefHat"}}<span><b>Рецепты шефа Марата</b><small>{{.Label}} · Готовим по шагам</small></span>
+  {{template "sc-icon" "ChevronRight"}}
+</a>
+{{end}}{{end}}
+{{end}}

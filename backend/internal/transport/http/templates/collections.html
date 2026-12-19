@@ -3,6 +3,7 @@
 <h1 class="pages__title">{{t .L "coll.public.title"}}</h1>
 <p class="pages__lead">{{t .L "coll.public.lead"}}</p>
 {{template "discovery" .}}
+{{if eq .L "ru"}}{{template "chef-link" ""}}{{end}}
 {{with .SelectionIndex}}
 <details class="guide-index">
   <summary>Найти подборку по теме</summary>
