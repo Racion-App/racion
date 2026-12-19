@@ -1,5 +1,14 @@
 [
  {
+  "version": "1.87",
+  "date": "2026-12-19",
+  "title": {"ru": "Язык, регион и цены в одном месте", "en": "Language, region and prices in one place"},
+  "items": {
+   "ru": ["Нажми на флаг в шапке, чтобы выбрать язык и страну. Валюта зависит от страны. Для России можно указать регион или город.", "В подборках появился поиск по темам. В примерах меню на неделю можно посмотреть блюда по дням и расходы на человека."],
+   "en": ["Use the flag in the header to choose a language and a country. The country determines the currency. In Russia you can also choose a region or city.", "Search collections by topic and explore sample menus by day, including the cost per person."]
+  }
+ },
+ {
   "version": "1.86",
   "date": "2026-12-19",
   "title": {"ru": "Новые блюда в каталоге", "en": "More recipes in the catalogue"},

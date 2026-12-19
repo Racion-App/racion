@@ -1,3 +1,4 @@
+import { priceCountry, validCountry, type Preferences } from "../lib/preferences";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { sharedWeekText } from "../i18n/sharedWeek";
@@ -24,7 +25,7 @@ import { ReceiptLoader } from "../components/ReceiptLoader";
 import { HomePreview } from "../components/HomePreview";
 import { api } from "../lib/api";
 import { track, goal } from "../lib/analytics";
-import { writeJSON } from "../lib/storage";
+import { readJSON, writeJSON } from "../lib/storage";
 import { rememberNames } from "../lib/names";
 import { readDraft } from "../lib/draft";
 import { approx, money, weekRange } from "../lib/format";
@@ -33,7 +34,7 @@ import type { Child, Member, Meta, OccasionView, Params, PlanSummary } from "../
 import { storesForRegion } from "../lib/types";
 import { useAuth } from "../lib/auth";
 import { memoryFor } from "../lib/tasteMemory";
-import { intlLocale, langCountry, useT, type Lang } from "../i18n";
+import { intlLocale, useT, type Lang } from "../i18n";
 import { feedingOptions, grownKid, grownKids, kidId, ymNow } from "../lib/kids";
 import { editAdult, editChild, presetKcal } from "../lib/familyEnergy";
 import { HomeFeatures } from "../components/HomeFeatures";
@@ -78,7 +79,7 @@ function readBudgetEntry(sp: URLSearchParams) {
   const adults = Number(sp.get("adults"));
   const amount = Number(sp.get("weeklyBudget"));
   const country = sp.get("budgetCountry") ?? "";
-  if (!Number.isInteger(adults) || adults < 1 || adults > 8 || !Number.isInteger(amount) || amount < 1 || amount > 100_000_000 || !/^[A-Z]{2}$/.test(country)) return null;
+  if (!Number.isInteger(adults) || adults < 1 || adults > 8 || !Number.isInteger(amount) || amount < 1 || amount > 100_000_000 || !validCountry(country)) return null;
   return { adults, amount, country };
 }
 
@@ -180,7 +181,12 @@ export function Quiz() {
   const storePickerExposure = useRef(false);
   const [p, setP] = useState<Params>(() => {
     const stored = readDraft();
-    const init = { ...DEFAULTS, country: langCountry(lang), ...stored };
+    const init = { ...DEFAULTS, ...stored, country: priceCountry(lang) };
+    if (stored.country && stored.country !== init.country) {
+      init.store = "";
+      init.region = "";
+      init.budgetValue = 0;
+    }
     if (!stored.budgetMode && !stored.budgetValue) init.budgetMode = "week";
     if (!stored.members || stored.members.length === 0) {
       // ответы старого квиза или из аккаунта: N одинаковых взрослых с общей целью
@@ -389,7 +395,7 @@ export function Quiz() {
     } catch {
       // приватный режим
     }
-    if (!chosen && !budgetEntry && meta.geoCountry && meta.geoCountry !== p.country) {
+    if (!chosen && !budgetEntry && validCountry(meta.geoCountry) && meta.geoCountry !== p.country) {
       setP((prev) => ({ ...prev, country: meta.geoCountry, store: "", region: "", budgetValue: 0 }));
       track("quiz_geo_country", { country: meta.geoCountry });
     }
@@ -408,17 +414,24 @@ export function Quiz() {
     setP((prev) => ({ ...prev, region: meta.geoRegion! }));
     track("quiz_geo_region", { region: meta.geoRegion });
   }, [meta]); // eslint-disable-line react-hooks/exhaustive-deps
-  const regionChosen = () => {
-    try {
-      localStorage.setItem(REGION_KEY, "1");
-    } catch {
-      // приватный режим
+  useEffect(() => {
+    function apply(e: Event) {
+      const { country, region } = (e as CustomEvent<Preferences>).detail;
+      setStorePickerExpanded(false);
+      originalBudget.current = null;
+      setSubmitError(null);
+      setP(prev => prev.country !== country
+        ? { ...prev, country, store: "", region, budgetValue: 0 }
+        : { ...prev, region });
     }
-  };
+    window.addEventListener("racion:preferences", apply);
+    return () => window.removeEventListener("racion:preferences", apply);
+  }, []);
 
   // Страна для SSR-страниц рецептов (цены в валюте): та же cookie читает бэкенд.
   useEffect(() => {
     document.cookie = `racion_country=${p.country};path=/;max-age=31536000;samesite=lax`;
+    window.dispatchEvent(new Event("racion:market"));
   }, [p.country]);
 
   useEffect(() => {
@@ -440,10 +453,15 @@ export function Quiz() {
     }
     if (done === user.id) return;
     const d = user.defaults as Partial<Params>;
+    const chosen = readJSON<number>(COUNTRY_KEY, 0) === 1;
     setP((prev) => {
       const values = { ...prev, ...d, members: d.members?.length ? d.members : prev.members, wants: d.wants ?? [], have: d.have ?? prev.have ?? [], kids: d.kids ? grownKids(d.kids) : prev.kids };
       const requested = prev.kids.find((k) => k.ageMonths === kidParam);
       if (requested && !values.kids.some((k) => k.ageMonths === kidParam)) values.kids = [...values.kids, requested];
+      if (chosen || !validCountry(values.country)) {
+        if (values.country !== prev.country) values.budgetValue = prev.budgetValue;
+        Object.assign(values, { country: prev.country, store: prev.store, region: prev.region });
+      }
       if (budgetEntry) Object.assign(values, { country: prev.country, store: prev.store, region: prev.region, collection: "", adults: prev.adults, members: budgetMembers(values.members, prev.adults), budgetMode: prev.budgetMode, budgetValue: prev.budgetValue });
       values.kcalTarget = personalTarget(values.members, values.kcalTarget);
       return cleanDinnerPrefs({ ...values, dinnerPrefs: d.dinnerPrefs?.length ? d.dinnerPrefs : fromCuisine.length ? prev.dinnerPrefs : undefined, buyPantry: d.buyPantry });
@@ -561,18 +579,6 @@ export function Quiz() {
     if (next.length === 0) return; // хотя бы один приём дома
     updateMember(i, { slots: next.length === all.length ? [] : next });
   };
-  const setCountry = (code: string) => {
-    if (code === p.country) return;
-    try {
-      localStorage.setItem(COUNTRY_KEY, "1");
-    } catch {
-      // приватный режим
-    }
-    setStorePickerExpanded(false);
-    set({ country: code, store: "", region: "", budgetValue: 0 });
-    track("quiz_country", { country: code });
-  };
-
   const missingMeal = p.members.some(m => m.slots.length && !m.slots.some(s => p.slots.includes(s)));
   const dinner = dinnerText(lang);
   const cuisineApplied = fromCuisine.length === p.dinnerPrefs?.length &&
@@ -634,12 +640,7 @@ export function Quiz() {
     }
   };
 
-  const regions = useMemo(() => {
-    const names = new Map(meta?.regions.map(r => [r.code, r.name]));
-    return (meta?.regions ?? []).filter(r => r.kind !== "rf")
-      .sort((a, b) => a.name.localeCompare(b.name, "ru"))
-      .map(r => ({ value: r.code, label: r.name, sub: r.kind === "city" ? names.get(r.parent) : undefined }));
-  }, [meta]);
+  const regionName = meta?.regions.find(r => r.code === p.region && r.kind !== "rf")?.name ?? t("quiz.region.all");
   const showIntro = !sharedDishes.length && !eventPreset && !p.collection && !(eventId && !occasions.length);
   const [sharedLabel, sharedHint] = sharedWeekText(lang);
   const sharedChoice = sharedDishes.length > 0 && (
@@ -665,14 +666,15 @@ export function Quiz() {
             <div className="home-location">
               <div className="quiz__group">
                 <label className="quiz__label" htmlFor="country">{t("quiz.country")}</label>
-                <Select id="country" aria-label={t("quiz.country")} value={p.country} placeholder={meta ? copy.choose : ""} onChange={setCountry} searchable
-                  options={(meta?.countries ?? []).map(c => ({ value: c.code, label: `${c.label} · ${c.symbol}` }))} />
+                <button type="button" id="country" data-preferences="country" aria-haspopup="dialog" className="apple-select__trigger pref-field">
+                  <span>{country ? country.label + " · " + country.symbol : p.country}</span><ChevronDown size={16} aria-hidden />
+                </button>
               </div>
               {(country?.hasRegions ?? (p.country === "RU")) && <div className="quiz__group">
                 <label className="quiz__label" htmlFor="region-search">{t("quiz.region")}</label>
-                <Select id="region-search" aria-label={t("quiz.region")} value={p.region === "643" ? "" : p.region}
-                  searchable options={[{ value: "", label: t("quiz.region.all") }, ...regions]}
-                  onChange={region => { regionChosen(); setStorePickerExpanded(false); set({ region }); }} />
+                <button type="button" id="region-search" data-preferences="region" aria-haspopup="dialog" className="apple-select__trigger pref-field">
+                  <span>{regionName}</span><ChevronDown size={16} aria-hidden />
+                </button>
               </div>}
             </div>
             <div id="quiz-stores" className="tiles" role="radiogroup" aria-label={t("quiz.store")}>

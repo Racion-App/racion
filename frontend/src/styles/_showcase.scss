@@ -61,7 +61,6 @@
       transition: background .16s, color .16s;
       &:hover, &.is-user { color: var(--sc-accent); background: var(--sc-tint); }
     }
-    .theme-btn--country { width: auto; border-radius: 20px; }
     .sc-user { background: var(--sc-soft); }
     .sc-ask {
       display: inline-flex; gap: 8px; align-items: center; justify-content: center;
@@ -141,7 +140,6 @@
   .showcase .sc-head {
     .topbar__brand { font-size: 18px; gap: 5px; }
     .theme-btn, .sc-ask { width: 36px; min-width: 36px; height: 38px; }
-    .theme-btn--country { padding: 0; .theme-btn__cur { display: none; } }
   }
 }
 @media print {

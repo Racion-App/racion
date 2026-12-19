@@ -947,9 +947,6 @@ a { text-underline-offset: 3px; }
 .catside { display: grid; gap: 14px; align-content: start;
   &__head { display: flex; align-items: center; gap: 10px; b { font-size: 16px; font-weight: 700; } .filters__reset { margin-left: auto; } }
   &__close { display: none; width: 36px; height: 36px; border-radius: 50%; border: 0; background: var(--ds-fill-3); color: var(--ds-label-secondary); font-size: 20px; line-height: 1; cursor: pointer; margin-left: auto; }
-  &__country { border: 1px solid var(--ds-separator); border-radius: var(--ds-radius-md); padding: 8px 12px;
-    summary { cursor: pointer; font-size: 13px; color: var(--ds-label-secondary); list-style: none; &::-webkit-details-marker { display: none; } b { color: var(--ds-label-primary); font-weight: 600; } }
-    .chips { margin-top: 10px; } }
   .filters__group { display: grid; grid-template-columns: 1fr; gap: 6px; padding: 0; border: 0; }
   .filters__label { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--ds-label-tertiary); }
   &__done { display: none; }
@@ -1692,11 +1689,6 @@ body:has(.tablebar:not([hidden])) .sitefoot {
 .family__group { display: grid; gap: 10px; }
 .account__actions { display: flex; flex-wrap: wrap; gap: 8px; }
 // Выбор языка: кнопка-переводчик с маленьким флагом текущего языка и лист со списком
-// Кнопка языка — иконка переводчика, а в правом нижнем углу иконки маленький флаг текущего языка
-// (12×9, внутри кнопки, с ободком цвета кнопки, чтобы не сливался со штрихами иконки)
-.theme-btn--lang { position: relative; }
-.theme-btn__flag { position: absolute; right: 5px; bottom: 5px; width: 12px; height: 9px; border-radius: 2px; background-size: cover; box-shadow: 0 0 0 1.5px var(--ds-bg-base); }
-.theme-btn--lang:hover .theme-btn__flag { box-shadow: 0 0 0 1.5px var(--ds-fill-4); }
 // Фото: превью-кнопка (квадрат 96px или круг 64px), справа действия и подсказка
 .photo {
   display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 12px; align-items: center;
@@ -1998,19 +1990,6 @@ body:has(.tablebar:not([hidden])) .sitefoot {
   &__icon { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; background: var(--ds-blue-tint); color: var(--ds-blue); }
   &__actions { display: grid; gap: 4px; margin-top: 18px; .btn-link { color: var(--ds-label-secondary); } }
 }
-.langlist { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; @media (min-width: 600px) { grid-template-columns: 1fr 1fr; gap: 4px 8px; }
-  &__item { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 6px 12px; border: 1px solid transparent; border-radius: var(--ds-radius-md); background: transparent; color: var(--ds-label-primary); font: inherit; text-align: left; cursor: pointer;
-    transition: background var(--ds-dur-fast), border-color var(--ds-dur-fast);
-    &:hover { background: var(--ds-fill-4); }
-    &.is-on { background: var(--ds-blue-tint); border-color: var(--ds-blue); color: var(--ds-blue); }
-    &:focus-visible { outline: none; box-shadow: var(--ds-shadow-focus); }
-    svg { margin-left: auto; flex: 0 0 auto; }
-  }
-  &__flag { width: 28px; height: 21px; border-radius: 4px; flex: 0 0 auto; box-shadow: 0 0 0 1px var(--ds-separator) inset; }
-  &__name { display: grid; gap: 1px; font-size: 16px; font-weight: 600; small { font-size: 12.5px; font-weight: 400; color: var(--ds-label-tertiary); } }
-  &__foot { margin: 14px 0 0; font-size: 13px; color: var(--ds-label-tertiary); }
-}
-
 // Партнёрская строка под рецептом: «Где купить · Аэрогриль Яндекс Маркет ↗». Одна строка, третичный
 // цвет, без фона — читается как сноска, не как баннер. С флагом affiliate подпись «Реклама» и erid.
 .partner {
@@ -2236,11 +2215,6 @@ body:has(.tablebar:not([hidden])) .sitefoot {
   .rpage__more { white-space: normal; overflow-wrap: anywhere; }
 }
 .colstrip__row--wrap { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; .colmini { width: auto; } }
-
-// Страна и валюта в шапке: флаг страны и знак валюты в одной кнопке
-.theme-btn--country { width: auto; padding: 0 9px 0 8px; gap: 5px; display: inline-flex; align-items: center;
-  .theme-btn__cflag { width: 18px; height: 13px; border-radius: 3px; background-size: cover; flex: 0 0 auto; }
-  .theme-btn__cur { font-size: 13px; font-weight: 600; color: var(--ds-label-secondary); } }
 
 // Точечное предложение: картинка товара слева, текст, промокод и переход; подпись «Реклама» сверху
 .offer { display: flex; gap: 12px; align-items: flex-start; margin-top: 12px; padding: 12px; border-radius: var(--ds-radius-lg); background: var(--ds-fill-4); color: inherit; text-decoration: none;
@@ -3133,3 +3107,6 @@ button.fastcal__day { width: 100%; padding: 0; font: inherit; color: inherit; cu
 @import "week-workspace";
 @import "week-menu";
 @import "week-people";
+@import "budget-examples";
+@import "collection-navigation";
+@import "preferences";

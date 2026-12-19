@@ -24,12 +24,6 @@
     <p class="filters__hint">{{t .L "filter.have.hint"}}</p>
     <script type="application/json" id="have-data">{{.HaveJSON}}</script>
   </div>
-  <details class="catside__country" id="country">
-    <summary>{{t .L "catalog.prices"}}: <b>{{.CountryLabel}} · {{.Country.Symbol}}</b></summary>
-    <div class="chips">
-      {{range .Countries}}<a class="chip chip--sm" href="{{.Href}}" {{if .On}}aria-pressed="true"{{end}}>{{.Label}} · {{.Symbol}}</a>{{end}}
-    </div>
-  </details>
   {{range .Filters}}{{if and (ne .Param "slot") (ne .Param "have")}}
   <div class="filters__group" id="filter-{{.Param}}" tabindex="-1">
     <div class="filters__label">{{.Label}}{{if .Slider}} <output class="filters__out num" data-price-out data-any="{{.Slider.Any}}" data-upto="{{t $.L "filter.price.upto" "{0}"}}" data-from="{{t $.L "filter.price.from" "{0}"}}" data-range="{{t $.L "filter.price.range" "{0}" "{1}"}}">{{.Slider.Label}}</output>{{end}}</div>
@@ -156,7 +150,7 @@
   <button type="button" class="sr-link" data-filters-open data-sr-have aria-controls="filters">{{t .L "catalog.have.cta"}}</button>
   {{if and .Collections (eq .L "ru")}}<div class="kitchen-links"><a href="/assistant">Спросить ИИ о рецептах</a><a href="/kitchen">Меры, время варки и замены</a></div>{{end}}
 </div>
-<p class="pages__lead">{{if .Mixed}}Открой пошаговый рецепт или добавь блюдо с расчётом порций в «Мой стол».{{else}}{{t .L "catalog.lead" .Total (plural .L .Total "catalog.recipe")}}{{end}} <a class="pages__country" href="#country">{{t .L "catalog.prices.for" .CountryLabel .Country.Symbol}}</a></p>
+<p class="pages__lead">{{if .Mixed}}Открой пошаговый рецепт или добавь блюдо с расчётом порций в «Мой стол».{{else}}{{t .L "catalog.lead" .Total (plural .L .Total "catalog.recipe")}}{{end}} <button type="button" class="pages__country" data-preferences aria-haspopup="dialog">{{t .L "catalog.prices.for" .CountryLabel .Country.Symbol}}</button></p>
 {{with .CocktailGuides}}{{template "cocktail-occasions" .}}{{end}}
 <h2 class="catsection"><span>{{.SectionTitle}}</span> <span class="catsection__n num">{{.Total}}</span></h2>
 {{if .Items}}
