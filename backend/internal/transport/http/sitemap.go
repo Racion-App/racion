@@ -103,6 +103,14 @@ func (srv *Server) sitemapLang(w http.ResponseWriter, r *http.Request) {
 			lastmod(path)
 			b.WriteString("</url>\n")
 		}
+		fmt.Fprintf(&b, "<url><loc>%s%s</loc>", base, chefPath)
+		lastmod(chefPath)
+		b.WriteString("</url>\n")
+		for _, dish := range chefs.recipes {
+			fmt.Fprintf(&b, "<url><loc>%s%s</loc>", base, dish.Path)
+			lastmod(dish.Path)
+			b.WriteString("</url>\n")
+		}
 		for _, entry := range kitchenPages() {
 			fmt.Fprintf(&b, "<url><loc>%s%s</loc>", base, entry.path())
 			lastmod(entry.path())

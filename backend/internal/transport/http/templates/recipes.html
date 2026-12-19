@@ -120,6 +120,7 @@
   </nav>
 </div>
 {{end}}
+{{if and (eq .L "ru") (eq .Page 1) (eq .ActiveCount 0)}}{{template "chef-link" .Q}}{{end}}
 {{if .Quick}}
 <section class="sr-quick">
   <div class="sr-line">
