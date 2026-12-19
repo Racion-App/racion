@@ -35,7 +35,7 @@
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/icons/icon-192.png">
 <link rel="preload" href="/fonts/InterVariable.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/assets/app.css?v=185">
+<link rel="stylesheet" href="/assets/app.css?v=186">
 <script async src="/navigation.js"></script>
 {{if not .Base.NoTracking}}
 <!-- Yandex.Metrika counter -->
@@ -196,16 +196,16 @@
 {{end}}
 
 {{define "card"}}
-<div class="rcard-wrap">
+<div class="rcard-wrap"{{if .Guide}} data-guide{{end}}>
 <a class="rcard" href="{{.Href}}">
   {{if .Image}}<img class="rcard__img" src="{{.Image}}" alt="" loading="lazy">{{else}}<span class="rcard__cover rcard__cover--{{.Slot}}" aria-hidden="true"></span>{{end}}
   <span class="rcard__body">
     <span class="rcard__title">{{.Title}}</span>
-    <span class="rcard__meta"><span>{{.Slot_}}</span><span class="num">{{.TimeLabel}}</span><span class="num">{{.KcalLabel}}</span>{{if .Money}}<span class="num is-rub">≈ {{.Money}}</span>{{end}}{{if .SelectionLabel}}<span class="num">{{.SelectionLabel}}</span>{{end}}</span>
+    <span class="rcard__meta">{{if .Guide}}{{.SelectionLabel}}{{else}}<span>{{.Slot_}}</span><span class="num">{{.TimeLabel}}</span><span class="num">{{.KcalLabel}}</span>{{if .Money}}<span class="num is-rub">≈ {{.Money}}</span>{{end}}{{if .SelectionLabel}}<span class="num">{{.SelectionLabel}}</span>{{end}}{{end}}</span>
     {{if .Have}}<span class="rcard__have">{{.Have}}</span>{{end}}
   </span>
 </a>
-{{if not .Jar}}{{template "table-action" .}}{{end}}
+{{if .Guide}}<a class="rcard__add" href="{{.Href}}#steps" aria-label="Как приготовить — {{.Title}}">Как приготовить {{template "sc-icon" "ChevronRight"}}</a>{{else if not .Jar}}{{template "table-action" .}}{{end}}
 </div>
 {{end}}
 

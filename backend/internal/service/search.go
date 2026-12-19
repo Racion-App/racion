@@ -149,12 +149,48 @@ func tokenMatch(tok string, textWords []string, tags []string) bool {
 	return false
 }
 
+// RecipeText is a searchable document. Guides can use catalog ranking without
+// a planner.Recipe or any assumption about the yield.
+type RecipeText struct {
+	name             string
+	title, all, tags []string
+}
+
+func NewRecipeText(title, details string, tags ...string) RecipeText {
+	return RecipeText{Norm(title), words(title), words(title + " " + details), tags}
+}
+
+type RecipeQuery struct {
+	text   string
+	tokens []string
+}
+
+func NewRecipeQuery(q string) RecipeQuery {
+	return RecipeQuery{Norm(q), words(q)}
+}
+
+// Score returns -1 when any word in the request is missing.
+func (q RecipeQuery) Score(d RecipeText) int {
+	score := 0
+	for _, tok := range q.tokens {
+		switch {
+		case tokenMatch(tok, d.title, nil):
+			score += 3
+		case tokenMatch(tok, d.all, d.tags):
+			score++
+		default:
+			return -1
+		}
+	}
+	if q.text != "" && strings.HasPrefix(d.name, q.text) {
+		score += 5
+	}
+	return score
+}
+
 type searchDoc struct {
-	r        planner.Recipe
-	title    []string
-	all      []string // название + описание + продукты
-	tags     []string
-	slotTags []string
+	r    planner.Recipe
+	text RecipeText
 }
 
 // searchDocs — разобранные тексты рецептов; каталог неизменен, поэтому считаются один раз на язык.
@@ -171,21 +207,26 @@ func (c *Catalog) buildDocs(l i18n.Lang) []searchDoc {
 	docs := make([]searchDoc, 0, len(c.catalog.Load().Recipes))
 	for _, r := range c.catalog.Load().Recipes {
 		tx := r.Text(l)
-		d := searchDoc{r: r, title: words(tx.Title), tags: append([]string{r.Slot}, r.Tags...)}
-		text := tx.Title + " " + tx.Description
+		text := tx.Description
 		for _, ri := range r.Ingredients {
 			text += " " + c.catalog.Load().Ingredients[ri.IngredientID].LocalName(l)
 		}
-		d.all = words(text)
-		docs = append(docs, d)
+		doc := NewRecipeText(tx.Title, text, append([]string{r.Slot}, r.Tags...)...)
+		docs = append(docs, searchDoc{r, doc})
 	}
 	return docs
 }
 
 // Search возвращает рецепты по запросу, отсортированные по релевантности: совпадения в названии выше.
 func (c *Catalog) Search(q string, pool []planner.Recipe, l i18n.Lang) []planner.Recipe {
-	toks := words(q)
-	if len(toks) == 0 {
+	return c.SearchWithScores(q, pool, l, nil)
+}
+
+// SearchWithScores optionally exposes the ranking by recipe ID when a caller
+// needs to combine these results with other recipe documents.
+func (c *Catalog) SearchWithScores(q string, pool []planner.Recipe, l i18n.Lang, scores map[string]int) []planner.Recipe {
+	query := NewRecipeQuery(q)
+	if len(query.tokens) == 0 {
 		return pool
 	}
 	inPool := map[string]bool{}
@@ -201,24 +242,10 @@ func (c *Catalog) Search(q string, pool []planner.Recipe, l i18n.Lang) []planner
 		if !inPool[d.r.ID] {
 			continue
 		}
-		score := 0
-		ok := true
-		for _, tok := range toks {
-			switch {
-			case tokenMatch(tok, d.title, nil):
-				score += 3
-			case tokenMatch(tok, d.all, d.tags):
-				score += 1
-			default:
-				ok = false
-			}
-			if !ok {
-				break
-			}
-		}
-		if ok {
-			if strings.HasPrefix(Norm(d.r.LocalTitle(l)), Norm(q)) {
-				score += 5
+		score := query.Score(d.text)
+		if score >= 0 {
+			if scores != nil {
+				scores[d.r.ID] = score
 			}
 			hits = append(hits, hit{d.r, score})
 		}

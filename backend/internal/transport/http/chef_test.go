@@ -10,6 +10,8 @@ import (
 	"testing"
 
 	"go.uber.org/zap"
+
+	"racion/internal/service"
 )
 
 func TestChefCollection(t *testing.T) {
@@ -39,9 +41,39 @@ func TestChefCollection(t *testing.T) {
 		}
 		data := map[string]any{}
 		meta := chefDetail(d, "https://racion.app", data)
-		if !json.Valid([]byte(meta.JSONLD)) || !strings.Contains(string(meta.JSONLD), d.Source) || data["CategoryURL"] == nil {
+		if !json.Valid([]byte(meta.JSONLD)) || !strings.Contains(string(meta.JSONLD), d.Source) || !strings.Contains(string(meta.JSONLD), d.Image()) {
 			t.Errorf("incomplete attribution for %s", d.Slug)
 		}
+	}
+}
+
+func TestGuideCatalog(t *testing.T) {
+	all := withChefRecipes(nil, "рецепты от шефа Марата", nil, nil)
+	if len(all) != len(chefs.recipes) {
+		t.Fatal("incomplete guide catalog")
+	}
+	for _, c := range all {
+		if !c.Guide || c.Image == "" || c.ID != "" || c.KcalLabel != "" || c.Money != "" {
+			t.Fatalf("unexpected planner data for %s", c.Href)
+		}
+	}
+	for _, key := range []string{"kcal", "time", "price", "pmin", "eq", "have"} {
+		if matches := withChefRecipes(nil, "", service.ActiveFilters{key: {"1"}}, nil); len(matches) != 0 {
+			t.Fatalf("unverified filter %s", key)
+		}
+	}
+	soups := withChefRecipes(nil, "", service.ActiveFilters{"tag": {"soup"}}, nil)
+	if len(soups) == 0 || len(soups) != len(chefSearch("", "суп")) {
+		t.Fatal("wrong soup count")
+	}
+	// Prefix matches tie at 8 points. Alphabetical order puts "Плов" before "Плов из …".
+	existing := []recipeCard{{ID: "regular", Title: "Плов", Href: "/recipe/regular"}}
+	mixed := withChefRecipes(existing, "плов", nil, map[string]int{"regular": 8})
+	if len(mixed) <= 1 || mixed[0].ID != "regular" {
+		t.Fatal("author overrode title relevance")
+	}
+	if len(withChefRecipes(nil, "самаркандскей плов", nil, nil)) == 0 {
+		t.Fatal("catalog typo tolerance missing")
 	}
 }
 
@@ -62,7 +94,7 @@ func TestChefPages(t *testing.T) {
 	pages := (len(chefs.recipes) + chefPageSize - 1) / chefPageSize
 	for i := 1; i <= pages; i++ {
 		body := load(chefURL("", "", i), 200)
-		if strings.Count(body, "class=\"chef__card\"") != min(chefPageSize, len(chefs.recipes)-(i-1)*chefPageSize) {
+		if strings.Count(body, "data-guide") != min(chefPageSize, len(chefs.recipes)-(i-1)*chefPageSize) {
 			t.Fatalf("bad page size %d", i)
 		}
 	}
