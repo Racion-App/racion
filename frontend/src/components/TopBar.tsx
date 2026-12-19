@@ -34,7 +34,7 @@ export function TopBar({ right }: { right?: ReactNode }) {
   const prefix = lang === "ru" ? "" : `/${lang}`;
   return (
     <header className={"topbar" + (right ? " topbar--busy" : "")}>
-      <Link to="/" className="topbar__brand" aria-label={t("brand.home")}>
+      <Link to={prefix || "/"} className="topbar__brand" aria-label={t("brand.home")}>
         <ReceiptText size={22} strokeWidth={2.2} aria-hidden />
         {t("brand")}
       </Link>
@@ -44,7 +44,7 @@ export function TopBar({ right }: { right?: ReactNode }) {
           {t("nav.recipes")}
         </a>
         <LangButton />
-        <Link to={user ? "/me" : "/login"} className={"theme-btn" + (user ? " is-user" : "")} aria-label={user ? t("nav.account") : t("nav.login")} title={user ? t("nav.account") : t("nav.login")}>
+        <Link to={prefix + (user ? "/me" : "/login")} className={"theme-btn" + (user ? " is-user" : "")} aria-label={user ? t("nav.account") : t("nav.login")} title={user ? t("nav.account") : t("nav.login")}>
           <UserRound size={18} aria-hidden />
         </Link>
         <ThemeButton />

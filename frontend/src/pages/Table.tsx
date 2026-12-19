@@ -10,10 +10,11 @@ import { useConfirm } from "../components/Confirm";
 import { api } from "../lib/api";
 import { track } from "../lib/analytics";
 import { readDraft } from "../lib/draft";
+import { usePriceCountry, type Preferences } from "../lib/preferences";
 import { clearTable, readTable, setServings, toggleTable, TABLE_MAX, type TableItem } from "../lib/table";
 import { approx } from "../lib/format";
 import { storesForRegion, type Meta, type Params, type Recipe } from "../lib/types";
-import { langCountry, useLang, useT } from "../i18n";
+import { useLang, useT } from "../i18n";
 
 // Ноль в racion.table означает, что порции меняются вместе с числом гостей.
 function Stepper({ label, value, onChange, disabled }: {
@@ -80,9 +81,12 @@ function TableContents() {
   const { t, tn, lang } = useT();
   const prefix = lang === "ru" ? "" : "/" + lang;
   const [items, setItems] = useState<TableItem[]>(() => readTable());
-  const [draft] = useState<Partial<Params>>(() => readDraft());
-  const [country, setCountry] = useState(draft.country || langCountry(lang));
-  const [store, setStore] = useState(draft.store || "");
+  const [draft, setDraft] = useState(readDraft);
+  const priceCountry = usePriceCountry(lang);
+  const [localCountry, setCountry] = useState("");
+  const country = localCountry || priceCountry;
+  const region = country === "RU" ? draft.region ?? "" : "";
+  const [selectedStore, setStore] = useState(draft.store || "");
   const [guests, setGuests] = useState(Math.min(40, Math.max(1, draft.adults || 4)));
   const [meta, setMeta] = useState<Meta | null>();
   const [busy, setBusy] = useState(false);
@@ -91,6 +95,22 @@ function TableContents() {
   const [picker, setPicker] = useState(false);
   const [retry, setRetry] = useState(0);
   const [recipes, setRecipes] = useState<Record<string, Recipe | null>>({});
+
+  // Выбор в самом столе локальный. Сохранение настроек в шапке заменяет его,
+  // в том числе когда поменялся только регион.
+  useEffect(() => {
+    const sync = (event: Event) => {
+      const { country: nextCountry, region } = (event as CustomEvent<Preferences>).detail;
+      const current = readDraft();
+      setDraft({ ...current, country: nextCountry, region });
+      setCountry("");
+      setStore(current.store ?? "");
+      if (country !== nextCountry) setRecipes({});
+      setError(null);
+    };
+    window.addEventListener("racion:preferences", sync);
+    return () => window.removeEventListener("racion:preferences", sync);
+  }, [country]);
 
   useEffect(() => {
     let alive = true;
@@ -110,15 +130,14 @@ function TableContents() {
         }
       }
       setMeta(m);
-      const own = storesForRegion(m.stores, country, draft.region);
-      setStore(prev => own.some(s => s.code === prev) ? prev : own[0]?.code ?? "");
     }).catch(() => { if (alive) setMeta(null); });
     return () => { alive = false; };
-  }, [country, draft.region, lang, retry]);
+  }, [country, lang, retry]);
 
   // Кэш ограничен одной страной и языком. При смене страны даже уже открытым
   // блюдам нужны новые цены. Изменение порций повторного запроса не требует.
   const cache = useMemo(() => new Map<string, Promise<Recipe | null>>(), [country, lang, retry]);
+  useEffect(() => { setRecipes({}); }, [cache]);
   useEffect(() => {
     let alive = true;
     const selected = items.map(x => x.id);
@@ -133,9 +152,10 @@ function TableContents() {
     return () => { alive = false; };
   }, [items, country, cache]);
 
-  const stores = storesForRegion(meta?.stores ?? [], country, draft.region);
+  const stores = storesForRegion(meta?.stores ?? [], country, region);
   const cy = meta?.countries.find(c => c.code === country);
-  const shop = stores.find(s => s.code === store);
+  const shop = stores.find(s => s.code === selectedStore) ?? stores[0];
+  const store = shop?.code ?? "";
   const complete = cy && items.every(x => recipes[x.id] && Number.isFinite(recipes[x.id]?.cost));
   const rough = items.reduce((sum, x) => sum + (recipes[x.id]?.cost ?? 0) * (x.servings || guests), 0);
   const canAdd = items.length < TABLE_MAX;
@@ -157,7 +177,7 @@ function TableContents() {
       const plan = await api.createTable(
         items.map(x => ({ recipeId: x.id, servings: x.servings || guests })),
         guests,
-        { ...draft, equipment, country, store, region: draft.region ?? "" } as Params,
+        { ...draft, equipment, country, store, region } as Params,
       );
       track("table_built", { dishes: items.length, guests });
       nav(`${prefix}/plan/${plan.id}`);

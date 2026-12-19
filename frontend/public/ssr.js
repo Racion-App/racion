@@ -20,20 +20,6 @@ window.addEventListener("pageswap", function (event) {
   show(cur());
   b.addEventListener("click",function(){var t=N[cur()];try{if(t==="auto")localStorage.removeItem(K);else localStorage.setItem(K,t)}catch(e){}
     if(t==="auto")document.documentElement.removeAttribute("data-theme");else document.documentElement.setAttribute("data-theme",t);show(t)});
-  // выбранный язык запоминаем для приложения и API
-  // лист выбора языка: открывается кнопкой-переводчиком, выбор запоминается для приложения и API
-  // замены продуктов на странице рецепта: кнопка у продукта → список вариантов с разницей в ккал и цене;
-  // выбор подменяет строку на месте (без сохранения), «вернуть» — обратно
-  // «цены для России» → раскрыть фильтры и подвести к стране
-  var ld=document.querySelector(".langdlg"),lb=document.querySelector("[data-lang-btn]");
-  // страна и валюта: тот же лист; ссылка ?country=XX сохраняет остальные параметры и сбрасывает страницу
-  var cd=document.querySelector(".countrydlg"),cb=document.querySelector("[data-country-btn]");
-  if(cd&&cb){cb.addEventListener("click",function(){cd.showModal()});var cc=cd.querySelector("[data-country-close]");if(cc)cc.addEventListener("click",function(){cd.close()});cd.addEventListener("click",function(e){if(e.target===cd)cd.close()});
-    cd.addEventListener("click",function(e){var a=e.target.closest("[data-country]");if(!a)return;e.preventDefault();var u=new URL(location.href);u.searchParams.set("country",a.dataset.country);u.searchParams.delete("p");location.href=u.toString()})}
-  if(ld&&lb){lb.addEventListener("click",function(){ld.showModal()});var lb2=document.querySelector("[data-lang-btn2]");if(lb2)lb2.addEventListener("click",function(){ld.showModal()});var lc=ld.querySelector("[data-lang-close]");if(lc)lc.addEventListener("click",function(){ld.close()});ld.addEventListener("click",function(e){if(e.target===ld)ld.close()})}
-  document.querySelectorAll(".langlist a[data-lang]").forEach(function(a){a.addEventListener("click",function(){
-    try{localStorage.setItem("racion.lang",a.dataset.lang)}catch(e){}
-    document.cookie="racion_lang="+a.dataset.lang+";path=/;max-age=31536000;samesite=lax"})});
 })();
 
 // Страница рецепта: счётчик порций пересчитывает граммовки (data-amount × n), изменённые ячейки мигают reprint.
@@ -180,8 +166,10 @@ window.addEventListener("pageswap", function (event) {
     return (Math.round(a*2)/2).toString().replace(".",dec)+" "+(d.uPcs||"шт")}
   var ingsEl=document.querySelector(".ings"),sbox=document.querySelector(".social");var id=sbox&&sbox.dataset.recipe;
   function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
-  if(ingsEl&&id){var country=(document.cookie.match(/(?:^|; )racion_country=(\w+)/)||[])[1]||"";
-    fetch("/api/recipes/"+encodeURIComponent(id)+"/subs"+(country?"?country="+country:"")).then(function(r){return r.ok?r.json():[]}).then(function(rows){
+  if(ingsEl&&id){
+    var prefs=document.getElementById("pref-data"),market=prefs?JSON.parse(prefs.textContent):{};
+    var params=new URLSearchParams({country:market.country||"",lang:document.documentElement.lang});
+    fetch("/api/recipes/"+encodeURIComponent(id)+"/subs?"+params.toString()).then(function(r){return r.ok?r.json():[]}).then(function(rows){
       var byIng={};rows.forEach(function(r){byIng[r.ingredientId]=r.options});
       ingsEl.querySelectorAll("[data-sub]").forEach(function(b){var opts=byIng[b.dataset.sub];if(!opts||!opts.length)return;b.hidden=false;
         b.addEventListener("click",function(){var row=b.closest(".ings__row"),old=row.querySelector(".subs__pop");if(old){old.remove();return}
@@ -283,7 +271,6 @@ document.querySelectorAll(".social-channels [data-channel]").forEach(function(li
   function load(url,push,scrollTo){
     if(busy)busy.abort();busy=new AbortController();
     main.classList.add("is-loading");
-    var wasOpen=!!(main.querySelector(".catside__country")||{}).open;
     // не прыгать: помним прокрутку страницы и панели фильтров (на телефоне она скроллится сама)
     var side=main.querySelector(".catside"),sideTop=side?side.scrollTop:0,pageY=window.scrollY;
     fetch(url,{signal:busy.signal,headers:{"Accept":"text/html"},credentials:"same-origin"}).then(function(r){return r.text()}).then(function(html){
@@ -295,7 +282,6 @@ document.querySelectorAll(".social-channels [data-channel]").forEach(function(li
       if(side&&ns&&nm&&main.querySelector(".catmain")){side.innerHTML=ns.innerHTML;main.querySelector(".catmain").innerHTML=nm.innerHTML;var nc=next.querySelector(".colstrip"),oc=main.querySelector(".colstrip");if(oc&&nc)oc.innerHTML=nc.innerHTML;else if(oc&&!nc)oc.remove()}
       else main.innerHTML=next.innerHTML;
       document.title=doc.title;
-      var cd=main.querySelector(".catside__country");if(cd&&wasOpen)cd.open=true;
       var s2=main.querySelector(".catside");if(s2)s2.scrollTop=sideTop;
       initSlider();
       if(sideOpen)openSide(true);
@@ -337,7 +323,6 @@ document.querySelectorAll(".social-channels [data-channel]").forEach(function(li
   });
   main.addEventListener("click",function(e){
     var a=e.target.closest("a");if(!a||!main.contains(a))return;
-    if(a.classList.contains("pages__country")){var cd=main.querySelector(".catside__country");if(cd)cd.open=true;openSide(true);if(window.innerWidth>=900)return;e.preventDefault();return}
     var inFilters=a.closest(".filters")||a.closest(".catside"),inPager=a.closest(".pager"),inTabs=a.closest(".cattabs");
     if(!inFilters&&!inPager&&!inTabs)return;
     if(e.metaKey||e.ctrlKey||e.shiftKey||a.target==="_blank")return;

@@ -9,22 +9,27 @@ import { useAuth } from "../lib/auth";
 import { memoryFor } from "../lib/tasteMemory";
 import { track } from "../lib/analytics";
 import { readDraft } from "../lib/draft";
+import { usePriceCountry } from "../lib/preferences";
 import { rememberNames } from "../lib/names";
 import { readJSON, writeJSON, removeKey } from "../lib/storage";
-import { langCountry, useT } from "../i18n";
+import { useT } from "../i18n";
 import type { Params } from "../lib/types";
 
 type Answer = { id: string; yes: boolean };
 const recentKey = "racion.taste.recent";
 const voteKey = (id: string) => "racion.taste.votes." + id;
 
-function settings(lang: string, defaults?: Partial<Params>) {
-  const values = { ...defaults, ...readDraft() };
+function settings(country: string, defaults?: Partial<Params>) {
+  const draft = readDraft();
+  const values = { ...defaults, ...draft };
+  // Не переносим сумму и магазин из анкеты, заполненной в другой валюте.
+  const prices: Partial<Params> = draft.country === country ? draft : defaults?.country === country ? defaults : {};
   const params: Params = {
-    country: langCountry(lang), store: "", region: "", adults: 2, members: [], kids: [],
-    budgetMode: "perPersonDay", budgetValue: 0, goal: "", kcalTarget: 0,
+    adults: 2, members: [], kids: [], goal: "", kcalTarget: 0,
     allergens: [], exclude: [], excludeTags: [], equipment: ["stove", "oven", "microwave"],
     slots: ["breakfast", "lunch", "dinner"], wants: [], have: [], ...values,
+    country, store: prices.store ?? "", region: country === "RU" ? prices.region ?? "" : "",
+    budgetMode: prices.budgetMode ?? "perPersonDay", budgetValue: prices.budgetValue ?? 0,
     collection: "", newYear: undefined,
   };
   if (params.startDate && params.startDate < new Date().toISOString().slice(0, 10)) delete params.startDate;
@@ -46,7 +51,8 @@ function Round({ pair, account, defaults }: { pair: string; account?: string; de
   const prefix = lang === "ru" ? "" : "/" + lang;
   const path = prefix + "/taste";
   const nav = useNavigate();
-  const [params] = useState(() => settings(lang, defaults));
+  const country = usePriceCountry(lang);
+  const [initialParams] = useState(() => settings(country, defaults));
   const soloKey = "racion.taste.solo." + (account ?? "guest") + "." + lang;
   const [cards, setCards] = useState<TasteCard[] | null>(null);
   const [answers, setAnswers] = useState<Answer[]>([]);
@@ -114,7 +120,7 @@ function Round({ pair, account, defaults }: { pair: string; account?: string; de
           }
         } catch { /* недоступно хранилище вкладки */ }
       }
-      api.tasteDeck(params, []).then(deck => {
+      api.tasteDeck(initialParams, []).then(deck => {
         if (!active) return;
         setCards(deck);
         setExhausted(deck.length < 60);
@@ -124,7 +130,7 @@ function Round({ pair, account, defaults }: { pair: string; account?: string; de
       }).catch(() => { if (active) setError(t("taste.failed")); });
     }
     return () => { active = false; };
-  }, [pair, params, retry, soloKey]);
+  }, [pair, initialParams, retry, soloKey]);
 
   // При возврате из анкеты сохраняем выбор. Совместимость блюд сервер перепроверяет при сборке.
   useEffect(() => {
@@ -179,7 +185,7 @@ function Round({ pair, account, defaults }: { pair: string; account?: string; de
   function more() {
     if (!cards) return;
     void pause(async () => {
-      const fresh = await api.tasteDeck(params, cards.map(c => c.id));
+      const fresh = await api.tasteDeck(settings(country, defaults), cards.map(c => c.id));
       setExhausted(fresh.length < 60 || fresh.length + cards.length >= 240);
       if (!fresh.length) return;
       setCards([...cards.filter(c => seen.has(c.id)), ...fresh, ...pending]);
@@ -233,6 +239,8 @@ function Round({ pair, account, defaults }: { pair: string; account?: string; de
         window.scrollTo(0, 0);
         return;
       }
+      // Не перезапускаем голосование при смене страны или региона в шапке.
+      const params = settings(country, defaults);
       const plan = await api.tastePlan(params, choice, answers.filter(a => !a.yes).map(a => a.id), pair, memoryFor(params, account));
       if (!pair) {
         try { sessionStorage.removeItem(soloKey); } catch { /* хранилище отключено */ }

@@ -30,7 +30,8 @@ import { approx, dateShort, weekRange } from "../lib/format";
 import { track } from "../lib/analytics";
 import type { Family, Favorite, Meta, OwnRecipe, PlanSummary, Purchase } from "../lib/types";
 import { slotLabel } from "../lib/types";
-import { langCountry, useT } from "../i18n";
+import { usePriceCountry } from "../lib/preferences";
+import { useT } from "../i18n";
 
 type Tab = "home" | "settings" | "plans" | "family" | "recipes" | "purchases";
 
@@ -75,15 +76,36 @@ export function Account() {
   const [familySaving, setFamilySaving] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const { t, tn, lang } = useT();
-  // Страна для цены своих рецептов: из последнего квиза, иначе по языку интерфейса.
-  const countryCode = (user?.defaults as { country?: string } | undefined)?.country || langCountry(lang);
+  const countryCode = usePriceCountry(lang);
   const country = meta?.countries.find((c) => c.code === countryCode);
+  const [pricedIn, setPricedIn] = useState("");
+  const pricesReady = !!country && countryCode === pricedIn;
+
+  useEffect(() => {
+    if (!user?.id) return;
+    let active = true;
+    api.favorites().then(rows => { if (active) setFavorites(rows); }).catch(() => { if (active) setFavorites([]); });
+    api.dislikes().then(rows => { if (active) setDislikes(rows); }).catch(() => { if (active) setDislikes([]); });
+    return () => { active = false; };
+  }, [user?.id, lang]);
+
+  useEffect(() => {
+    if (!user?.id) return;
+    let active = true;
+    setOwn(null);
+    api.meta(countryCode).then(m => { if (active) setMeta(m); }).catch(() => { if (active) setMeta(null); });
+    api.ownRecipes(countryCode).then(rows => {
+      if (!active) return;
+      setPricedIn(countryCode);
+      setOwn(rows);
+    }).catch(() => { if (active) setOwn([]); });
+    return () => { active = false; };
+  }, [user?.id, countryCode, lang]);
 
   useEffect(() => {
     if (!user) return;
     setName(user.name);
     setNick(user.nick ?? "");
-    api.favorites().then(setFavorites).catch(() => setFavorites([]));
     // приглашение в семью по ссылке ?family=TOKEN
     const token = sp.get("family");
     if (token) {
@@ -101,9 +123,6 @@ export function Account() {
       .catch(() => { if (active) { setPlans([]); setRecapOwner(null); } });
     api.purchases(90).then(rows => { if (active) setPurchases(rows); })
       .catch(() => { if (active) { setPurchases([]); setRecapOwner(null); } });
-    api.dislikes().then(setDislikes).catch(() => setDislikes([]));
-    api.meta(countryCode).then(setMeta).catch(() => setMeta(null));
-    api.ownRecipes(countryCode).then(setOwn).catch(() => setOwn([]));
     track("account_view");
     return () => { active = false; };
   }, [user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -184,7 +203,7 @@ export function Account() {
   const logout = async () => {
     await api.logout();
     setUser(null);
-    nav("/");
+    nav(prefix + "/");
   };
 
   const saveName = async () => {
@@ -218,7 +237,7 @@ export function Account() {
   const inviteFamily = async () => {
     try {
       const { token } = await api.familyInvite();
-      const url = `${window.location.origin}/me?family=${token}`;
+      const url = `${window.location.origin}${prefix}/me?family=${token}`;
       if (navigator.share) {
         await navigator.share({ title: t("account.family.invite.title"), url });
         return;
@@ -229,7 +248,7 @@ export function Account() {
       setToast((e as Error).message);
     }
   };
-  const recipeHref = (id: string) => `${lang === "ru" ? "" : `/${lang}`}/recipe/${id}`;
+  const recipeHref = (id: string) => `${prefix}/recipe/${id}`;
   const shareOwn = async (r: OwnRecipe) => {
     const url = window.location.origin + recipeHref(r.id);
     try {
@@ -346,7 +365,7 @@ export function Account() {
           <section aria-label={t("account.recipes")} className="account__section">
             {editing ? (
               <OwnRecipeForm
-                initial={editing === "new" ? null : editing}
+                initial={editing === "new" ? null : { ...editing, cost: pricesReady ? own?.find(r => r.id === editing.id)?.cost : undefined }}
                 equipment={meta?.equipment ?? []}
                 ai={meta?.ai}
                 photos={meta?.photos}
@@ -374,7 +393,7 @@ export function Account() {
                     <button type="button" className="planrow__main planrow__main--btn" onClick={() => setEditing(r)} aria-label={t("account.recipe.edit", { title: r.title })}>
                       <span className="planrow__title">{r.title}</span>
                       <span className="planrow__meta">
-                        {t("account.recipe.meta", { slot: slotLabel(lang, r.slot), time: r.timeMin, kcal: Math.round(r.kcal ?? 0), cost: approx(r.cost ?? 0, country, lang) })}
+                        {t("account.recipe.meta", { slot: slotLabel(lang, r.slot), time: r.timeMin, kcal: Math.round(r.kcal ?? 0), cost: pricesReady ? approx(r.cost ?? 0, country, lang) : "—" })}
                       </span>
                       {r.status && r.status !== "private" && (
                         <span className={"planrow__status planrow__status--" + r.status}>{t(`own.status.${r.status}`, { note: r.note?.startsWith("auto-check") ? "" : (r.note ?? "") })}</span>
@@ -485,7 +504,7 @@ export function Account() {
             <h3 className="account__sub" id="favorites">{t("account.favs")}</h3>
             <p className="quiz__hint">{t("account.favs.hint")}</p>
             {favorites === null && <div className="skeleton" style={{ height: 80 }} />}
-            {favorites?.length === 0 && <EmptyState icon={<Heart size={20} />} text={t("account.favs.empty")} action={<Link className="btn btn-soft" to="/recipes">{t("nav.recipes")}</Link>} />}
+            {favorites?.length === 0 && <EmptyState icon={<Heart size={20} />} text={t("account.favs.empty")} action={<a className="btn btn-soft" href={prefix + "/recipes"}>{t("nav.recipes")}</a>} />}
             {favorites?.map((f) => (
               <div className="planrow" key={f.id}>
                 <a className="planrow__main" href={recipeHref(f.id)}>
@@ -515,7 +534,7 @@ export function Account() {
             {dislikes?.length === 0 && <EmptyState icon={<ThumbsDown size={20} />} text={t("account.dislikes.empty")} />}
             {dislikes?.map((d) => (
               <div className="planrow" key={d.id}>
-                <a className="planrow__main" href={`${lang === "ru" ? "" : `/${lang}`}/recipe/${d.id}`}>
+                <a className="planrow__main" href={recipeHref(d.id)}>
                   <span className="planrow__title">{d.title}</span>
                   <span className="planrow__meta">{slotLabel(lang, d.slot)}</span>
                 </a>
@@ -612,11 +631,11 @@ export function Account() {
           <section aria-label={t("account.plans.aria")} className="account__section">
             {plans === null && <div className="skeleton" style={{ height: 120 }} />}
             {plans?.length === 0 && (
-              <EmptyState icon={<CalendarDays size={20} />} text={t("account.plans.empty")} hint={t("account.plans.empty.hint")} action={<Link to="/" className="btn btn-primary">{t("account.plans.first")}</Link>} />
+              <EmptyState icon={<CalendarDays size={20} />} text={t("account.plans.empty")} hint={t("account.plans.empty.hint")} action={<Link to={prefix + "/"} className="btn btn-primary">{t("account.plans.first")}</Link>} />
             )}
             {plans?.map((p) => (
               <div className="planrow" key={p.id}>
-                <Link to={`/plan/${p.id}`} className="planrow__main">
+                <Link to={`${prefix}/plan/${p.id}`} className="planrow__main">
                   <span className="planrow__title">
                     {p.title || (p.occasion ? `${p.occasion.title} ${t("occ.for", { n: p.occasion.guests, guests: tn("guests", p.occasion.guests) })}` : t("plan.title", { range: weekRange(p.startDate, lang) }))}
                     {p.shared && <span className="dish__own">{t("plan.shared")}</span>}
@@ -634,7 +653,7 @@ export function Account() {
               </div>
             ))}
             {plans && plans.length > 0 && (
-              <Link to="/" className="btn btn-soft">
+              <Link to={prefix + "/"} className="btn btn-soft">
                 {t("account.plans.new")}
               </Link>
             )}
@@ -690,7 +709,7 @@ export function Account() {
             </label>
             <p className="quiz__hint">{t("account.remember")}</p>
             {admin && (
-              <Link to="/admin" className="btn btn-soft">
+              <Link to={prefix + "/admin"} className="btn btn-soft">
                 <Activity size={16} aria-hidden /> {t("admin.title")}
               </Link>
             )}

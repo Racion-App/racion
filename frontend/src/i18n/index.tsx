@@ -73,6 +73,10 @@ function fromNavigator(): Lang | null {
 export function storedLang(): Lang | null {
   const v = readCache<string>(KEY);
   if (isLang(v)) return v;
+  try {
+    const raw = localStorage.getItem(KEY); // старые страницы записывали код без JSON
+    if (isLang(raw)) return raw;
+  } catch { /* cookie ниже */ }
   const m = document.cookie.match(/(?:^|; )racion_lang=(\w+)/);
   if (m && isLang(m[1])) return m[1];
   return null;

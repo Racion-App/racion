@@ -125,7 +125,7 @@ function header(t, p) {
     <div class="topbar__right">
       ${p ? "" : `<a class="sc-ask" href="/assistant" aria-label="Спросить ИИ">${icon(Sparkles, 18)}<span>Спросить ИИ</span></a>`}
       <a class="theme-btn sc-heart" href="${p}/me?tab=recipes#favorites" aria-label="${esc(t["studio.fav"])}">${icon(Heart, 20)}</a>
-      <span class="theme-btn">${icon(Languages, 18)}</span><span class="theme-btn">${icon(MonitorSmartphone, 18)}</span>
+      <span class="theme-btn pref-trigger">${icon(Languages, 18)}</span><span class="theme-btn">${icon(MonitorSmartphone, 18)}</span>
       <a class="theme-btn sc-user" href="${p}/me" aria-label="${esc(t["account.profile"])}">${icon(UserRound, 18)}</a>
     </div>
   </header>`;

@@ -48,22 +48,56 @@
 </section>{{end}}
 
 {{with .BudgetExamples}}
-<section class="agesec" aria-labelledby="budget-week">
-  <h2 id="budget-week">{{t $.L "growth.budget.action"}}</h2>
-  <p>{{t $.L "growth.budget.lead"}}</p>
-  <form class="budget-entry" method="get" action="{{$.P}}/">
-    <input type="hidden" name="s" value="1"><input type="hidden" name="budgetCountry" value="{{$.Country.Code}}">
-    <label>{{t $.L "growth.budget.adults"}}<input class="form-control num" type="number" inputmode="numeric" min="1" max="8" required name="adults" value="2"></label>
-    <label>{{t $.L "growth.budget.week"}} ({{$.Country.Symbol}})<input class="form-control num" type="number" inputmode="numeric" min="1" max="100000000" required name="weeklyBudget" value="{{$.BudgetDefault}}"></label>
-    <button class="btn btn-primary" type="submit">{{t $.L "growth.budget.build"}}</button>
-  </form>
-  {{range .}}<details class="feast__list"><summary>{{t $.L "growth.budget.example" .Adults}} · ≈ {{.Money}}</summary>
-    <div class="feast__groups">{{range .Days}}<div class="feast__group">
-      <h3>{{.Label}}</h3><ul>{{range .Dishes}}<li><span>{{.Slot}}</span><a href="{{.Href}}">{{.Name}}</a></li>{{end}}</ul>
-    </div>{{end}}</div>
+<section class="budget-week" aria-labelledby="budget-week">
+  <div class="budget-week__planner">
+    <div>
+      <h2 id="budget-week">{{template "sc-icon" "Wallet"}}{{t $.L "growth.budget.action"}}</h2>
+      <p>{{t $.L "growth.budget.lead"}}</p>
+    </div>
+    <form class="budget-entry" method="get" action="{{$.P}}/">
+      <input type="hidden" name="s" value="1"><input type="hidden" name="budgetCountry" value="{{$.Country.Code}}">
+      {{$adults := t $.L "growth.budget.adults"}}
+      <label for="budget-adults">{{$adults}}</label>
+      <label for="budget-amount">{{t $.L "growth.budget.week"}}<span class="visually-hidden"> ({{$.Country.Currency}})</span></label>
+      <div class="budget-week__field budget-week__counter">
+        <button type="button" hidden aria-label="{{t $.L "counter.less" $adults}}" data-budget-step="-1">−</button>
+        <input id="budget-adults" type="number" inputmode="numeric" min="1" max="8" required name="adults" value="2">
+        <button type="button" hidden aria-label="{{t $.L "counter.more" $adults}}" data-budget-step="1">+</button>
+      </div>
+      <div class="budget-week__field">
+        {{if $.Country.SymbolBefore}}<span aria-hidden="true">{{$.Country.Symbol}}</span>{{end}}
+        <input id="budget-amount" type="number" inputmode="numeric" min="1" max="100000000" required name="weeklyBudget" value="{{$.BudgetDefault}}">
+        {{if not $.Country.SymbolBefore}}<span aria-hidden="true">{{$.Country.Symbol}}</span>{{end}}
+      </div>
+      <button class="btn btn-primary" type="submit">{{t $.L "growth.budget.build"}}{{template "sc-icon" "ChevronRight"}}</button>
+    </form>
+  </div>
+  {{range $week := .}}
+  <details class="budget-week__example">
+    <summary>
+      <span class="budget-week__preview" aria-hidden="true">{{with index .Days 0}}{{range .Dishes}}{{if .Image}}<img src="{{.Image}}" width="44" height="44" alt="" loading="lazy">{{end}}{{end}}{{end}}</span>
+      <span class="budget-week__caption"><strong>{{t $.L "growth.budget.example" .Adults}}</strong><small>≈ {{.PerDay}} {{t $.L "menu.fact.day"}}</small></span>
+      <span class="budget-week__price">≈ {{.Money}}</span>
+      {{template "sc-icon" "ChevronRight"}}
+    </summary>
+    <div class="budget-week__days">
+      {{range $i, $day := .Days}}
+      <input type="radio" name="budget-days-{{$week.Adults}}" id="budget-day-{{$week.Adults}}-{{$i}}" aria-controls="budget-meals-{{$week.Adults}}-{{$i}}" {{if not $i}}checked{{end}}>
+      <label for="budget-day-{{$week.Adults}}-{{$i}}">{{.Label}}</label>
+      <div class="budget-week__day" id="budget-meals-{{$week.Adults}}-{{$i}}">
+        <h3>{{.Label}}</h3>
+        {{range .Dishes}}<a href="{{.Href}}">
+          {{if .Image}}<img src="{{.Image}}" alt="" width="50" height="50" loading="lazy" decoding="async">{{end}}
+          <span><small>{{.Slot}}</small>{{.Name}}</span>
+        </a>{{end}}
+      </div>
+      {{end}}
+    </div>
   </details>{{end}}
-  <a href="{{$.P}}/menu/budget">{{t $.L "growth.budget.full"}}</a>
-</section>{{end}}
+  <a class="budget-week__full" href="{{$.P}}/menu/budget?country={{$.Country.Code}}">{{template "sc-icon" "CalendarDays"}}{{t $.L "growth.budget.full"}}{{template "sc-icon" "ChevronRight"}}</a>
+</section>
+<script defer src="/budget-examples.js?v=1"></script>
+{{end}}
 
 {{if .FamilyWeek}}
 <section class="agesec" aria-labelledby="family-list">

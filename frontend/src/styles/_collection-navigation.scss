@@ -1,0 +1,190 @@
+.topic-finder {
+  --topic-pad: clamp(12px, 2vw, 20px);
+  border: 1px solid var(--sc-line);
+  border-radius: var(--sc-radius);
+  background: var(--sc-surface);
+  color: var(--sc-ink);
+  padding: 0 var(--topic-pad);
+  line-height: 1.35;
+
+  [hidden] { display: none; }
+  :is(a, button, summary):focus-visible {
+    outline: 3px solid var(--sc-accent);
+    outline-offset: 2px;
+  }
+  summary {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    list-style: none;
+    cursor: pointer;
+    border-radius: 12px;
+    &::-webkit-details-marker { display: none; }
+    &:hover { color: var(--sc-accent); }
+    > svg { flex: none; margin-left: auto; color: var(--sc-muted); transform: rotate(90deg); }
+  }
+  &[open] > summary > svg, details[open] > summary > svg { transform: rotate(-90deg); }
+  > summary {
+    padding-block: 12px;
+    font-weight: 670;
+    font-size: clamp(16px, 1.8vw, 19px);
+    letter-spacing: -.025em;
+  }
+  &__icon {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 36px;
+    height: 36px;
+    border-radius: 12px;
+    color: var(--sc-accent);
+    background: var(--sc-tint);
+  }
+  &__search {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 0 0 14px;
+    label, button {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      min-height: 46px;
+      border-radius: 13px;
+      padding: 8px 14px;
+    }
+    label {
+      flex: 1 1 255px;
+      min-width: 0;
+      border: 1px solid var(--sc-line);
+      background: var(--sc-bg);
+      color: var(--sc-muted);
+      &:focus-within { outline: 2px solid var(--sc-accent); }
+    }
+    input {
+      flex: 1;
+      min-width: 0;
+      background: transparent;
+      color: var(--sc-ink);
+      border: 0;
+      padding: 0;
+      font: inherit;
+      font-size: 16px;
+      outline: 0;
+      &::placeholder { color: var(--sc-muted); opacity: 1; }
+    }
+    button {
+      flex: 1 0 auto;
+      max-width: 180px;
+      border: 0;
+      font: inherit;
+      font-weight: 600;
+      font-size: 15px;
+      background: #075fcf;
+      color: #fff;
+      cursor: pointer;
+      &:hover, &:active { background: #044da9; }
+    }
+    @media (max-width: 520px) { button { max-width: none; flex-basis: 100%; } }
+  }
+  &__status {
+    margin: 0;
+    font-size: 14px;
+    color: var(--sc-muted);
+    &:not(:empty) { margin-bottom: 12px; }
+  }
+  nav {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 310px), 1fr));
+    gap: 8px;
+    align-items: start;
+    margin-bottom: var(--topic-pad);
+  }
+}
+
+.topic-group {
+  background: var(--sc-bg);
+  border-radius: 13px;
+  font-size: 15px;
+  summary {
+    padding: 9px 12px;
+    min-height: 48px;
+    font-weight: 560;
+    gap: 7px;
+    svg { margin-left: 0; width: 16px; }
+  }
+  &__count {
+    flex: none;
+    min-width: 24px;
+    margin-left: auto;
+    padding: 3px 6px;
+    border-radius: 8px;
+    text-align: center;
+    color: var(--sc-muted);
+    background: var(--sc-soft);
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+  }
+  &[open] {
+    background: var(--sc-surface);
+    box-shadow: inset 0 0 0 1px var(--sc-line);
+    summary { background: var(--sc-tint); }
+    .topic-group__count { background: var(--sc-surface); }
+  }
+  > div { padding: 0 12px; }
+  a {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-height: 44px;
+    padding-block: 9px;
+    color: var(--sc-ink);
+    font-size: 14px;
+    svg { width: 16px; flex: none; color: var(--sc-muted); }
+    + a { border-top: 1px solid var(--sc-line); }
+    &:hover, &:focus-visible, &.topic-group__all {
+      opacity: 1;
+      color: var(--sc-accent);
+      svg { color: inherit; }
+    }
+    &.topic-group__all { font-weight: 600; }
+  }
+}
+
+// Keep the caption legible when the shared card hover style changes title colors.
+body.showcase .collections-grid a.colcard .colcard__body {
+  background: linear-gradient(transparent, rgb(5 13 27 / 63%) 48px, rgb(5 13 27 / 90%));
+  text-shadow: 0 1px 3px rgb(0 0 0 / 45%);
+  :is(b, small) { color: #fff; opacity: 1; }
+}
+body.showcase .sr-spot a.sr-slide {
+  opacity: 1;
+  .sr-caption {
+    color: #fff;
+    text-shadow: 0 1px 4px rgb(0 0 0 / 60%);
+  }
+  &::after { background: linear-gradient(#1009020a, #10090222 22%, #140b05a8 62%, #130905e8); }
+}
+body.showcase :is(a.colcard, .sr-spot a.sr-slide):focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: -6px;
+  box-shadow: inset 0 0 0 8px #075fcf;
+}
+
+// The chef page also colors ordinary links. Keep pager and filter colors paired.
+body.showcase nav.pager a:is(.pager__n, .pager__arrow) {
+  color: var(--sc-ink);
+  opacity: 1;
+  &:is(:hover, :focus-visible, :active) { background: var(--sc-tint); }
+  &:focus-visible { outline: 3px solid var(--sc-accent); outline-offset: 2px; }
+}
+body.showcase nav.pager a:is(.is-on, [aria-current="page"]),
+body.showcase .chef__facets a[aria-current] {
+  background: #075fcf;
+  color: #fff;
+  opacity: 1;
+  span { opacity: 1; }
+  &:is(:hover, :focus-visible, :active) { background: #044da9; color: #fff; }
+}

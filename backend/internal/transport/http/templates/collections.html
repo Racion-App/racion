@@ -4,14 +4,37 @@
 <p class="pages__lead">{{t .L "coll.public.lead"}}</p>
 {{template "discovery" .}}
 {{with .SelectionIndex}}
-<details class="guide-index">
-  <summary>Найти подборку по теме</summary>
+<details class="topic-finder">
+  <summary>
+    <span class="topic-finder__icon">{{template "sc-icon" "LayoutGrid"}}</span>
+    <span>Найти подборку по теме</span>
+    {{template "sc-icon" "ChevronRight"}}
+  </summary>
+  <form class="topic-finder__search" action="{{$.P}}/recipes" method="get" role="search">
+    <label>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></svg>
+      <input type="search" name="q" aria-label="Поиск по рецептам" placeholder="Например, ужин или курица" maxlength="100">
+    </label>
+    <button type="submit">Искать рецепты</button>
+  </form>
+  <p class="topic-finder__status" role="status"></p>
   <nav aria-label="Подборки по темам">
-    {{range .}}<div><a class="guide-index__heading" href="{{.Parent.Href}}">{{.Parent.Label}}</a>
-      {{range .Links}}<a href="{{.Href}}">{{.Label}}</a>{{end}}
-    </div>{{end}}
+    {{range .}}
+    <details class="topic-group">
+      <summary>
+        <span>{{.Parent.Label}}</span>
+        <span class="topic-group__count">{{len .Links}}</span>
+        {{template "sc-icon" "ChevronRight"}}
+      </summary>
+      <div>
+        {{range .Links}}<a href="{{.Href}}">{{.Label}}{{template "sc-icon" "ChevronRight"}}</a>{{end}}
+        <a class="topic-group__all" href="{{.Parent.Href}}" aria-label="Вся подборка «{{.Parent.Label}}»">Вся подборка{{template "sc-icon" "ArrowUpRight"}}</a>
+      </div>
+    </details>
+    {{end}}
   </nav>
 </details>
+<script src="/collection-navigation.js?v=1" defer></script>
 {{end}}
 {{if .Sections}}
 <nav class="jarnav" aria-label="{{t .L "coll.public.title"}}">{{range .Sections}}<a href="#group-{{.Key}}" class="chip chip--sm">{{.Title}}</a>{{end}}</nav>
@@ -30,7 +53,7 @@
 <div class="collections-grid">
   {{range .Cards}}<a class="colcard" href="{{.Href}}">
     {{if .Cover}}<img class="colcard__img" src="{{.Cover}}" alt="" loading="lazy">{{else}}<span class="colcard__img colcard__img--empty" aria-hidden="true"></span>{{end}}
-    <span class="colcard__body"><b>{{.Name}}</b><small>{{.Count}} {{t $.L "recipes.n"}}{{if .Description}} · {{.Description}}{{end}}</small></span>
+    <span class="colcard__body"><b>{{.Name}}</b><small>{{.Count}} {{plural $.L .Count "catalog.recipe"}}</small></span>
   </a>{{end}}
 </div>
 {{end}}

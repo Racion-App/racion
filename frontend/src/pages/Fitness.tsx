@@ -8,7 +8,8 @@ import { clock, seconds, cover, programs, duration, type Result } from "../lib/w
 import { Sheet } from "../components/Sheet";
 import { SiteFooter } from "../components/SiteFooter";
 import { Showcase } from "../components/Showcase";
-import { langCountry, useT } from "../i18n";
+import { useT } from "../i18n";
+import { usePriceCountry } from "../lib/preferences";
 import { api } from "../lib/api";
 import { track } from "../lib/analytics";
 import { activities, dayKey, fields, foodFrom, loadDay, nextDish, rounds, shiftDay, totals, weekOf, type Day, type Entry, type Food } from "../lib/fitness";
@@ -28,6 +29,7 @@ const portionText = (n: number, lang: string) => n.toLocaleString(lang, { maximu
 
 function useDishes(ids: string[]) {
   const { lang } = useT();
+  const country = usePriceCountry(lang);
   const [attempt, retry] = useState(0);
   const [dishes, set] = useState<Record<string, Recipe | null>>({});
   const names = ids.join(",");
@@ -35,12 +37,12 @@ function useDishes(ids: string[]) {
     let active = true;
     set({});
     for (const id of names.split(",")) {
-      api.recipe(id, langCountry(lang)).catch(() => null).then(dish => {
+      api.recipe(id, country).catch(() => null).then(dish => {
         if (active) set(old => ({ ...old, [id]: dish }));
       });
     }
     return () => { active = false; };
-  }, [names, lang, attempt]);
+  }, [names, lang, country, attempt]);
   return { dishes, retry: () => retry(x => x + 1) };
 }
 
@@ -87,6 +89,7 @@ function Dish({ id, swap, log }: { id: string; swap: () => void; log: (food: Foo
 
 function Search({ choose }: { choose: (food: Food) => void }) {
   const { t, lang } = useT();
+  const country = usePriceCountry(lang);
   const [q, query] = useState("");
   const [results, set] = useState<Awaited<ReturnType<typeof api.searchDishes>>["items"]>();
   const [error, fail] = useState(false);
@@ -97,15 +100,15 @@ function Search({ choose }: { choose: (food: Food) => void }) {
     fail(false);
     set(undefined);
     const id = setTimeout(() => {
-      api.searchDishes(q.trim(), langCountry(lang), controller.signal)
+      api.searchDishes(q.trim(), country, controller.signal)
         .then(res => { if (!controller.signal.aborted) set(res.items ?? []); })
         .catch(() => { if (!controller.signal.aborted) fail(true); });
     }, 260);
     return () => { clearTimeout(id); controller.abort(); };
-  }, [q, lang, attempt]);
+  }, [q, lang, country, attempt]);
   async function pick(id: string) {
     wait(true);
-    try { choose(foodFrom(await api.recipe(id, langCountry(lang)))); }
+    try { choose(foodFrom(await api.recipe(id, country))); }
     catch { fail(true); }
     finally { wait(false); }
   }

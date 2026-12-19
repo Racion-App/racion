@@ -1,8 +1,9 @@
+import type { Preferences } from "./lib/preferences";
 import React, { Fragment, lazy, Suspense } from "react";
-import { BrowserRouter, Route, Routes, useLocation } from "react-router-dom";
+import { BrowserRouter, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { Quiz } from "./pages/Quiz";
 import { reportError } from "./lib/analytics";
-import { LANG_PREFIXES, LangProvider, useT } from "./i18n";
+import { LANG_PREFIXES, LangProvider, langFromPath, useLang, useT } from "./i18n";
 import { AuthProvider } from "./lib/auth";
 import { ConfirmProvider } from "./components/Confirm";
 import { UpdateBar } from "./components/UpdateBar";
@@ -58,6 +59,23 @@ function page<T>(load: () => Promise<T>, pick: (m: T) => React.ComponentType): R
 // Гасим индикатор после отрисовки текущего маршрута, даже если предыдущий ещё грузится.
 function RouteReady() {
   const location = useLocation();
+  const navigate = useNavigate();
+  const { lang, setLang } = useLang();
+  React.useEffect(() => {
+    function apply(e: Event) {
+      const next = (e as CustomEvent<Preferences>).detail.lang;
+      if (next === lang) return;
+      const prefix = langFromPath(location.pathname);
+      const path = prefix ? location.pathname.slice(prefix.length + 1) : location.pathname;
+      const url = (next === "ru" ? "" : "/" + next) + (path === "/" ? "" : path);
+      const query = new URLSearchParams(location.search);
+      query.delete("lang");
+      setLang(next);
+      navigate({ pathname: url || "/", search: query.toString(), hash: location.hash }, { replace: true, state: location.state });
+    }
+    window.addEventListener("racion:preferences", apply);
+    return () => window.removeEventListener("racion:preferences", apply);
+  }, [lang, location, navigate, setLang]);
   React.useLayoutEffect(() => {
     window.dispatchEvent(new Event("racion:route-ready"));
   }, [location]);

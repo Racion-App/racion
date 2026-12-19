@@ -25,7 +25,7 @@ var topicCovers = map[string]string{
 	"lent-menu":      "/images/topics/post.webp",
 }
 
-type budgetDish struct{ Slot, Name, Href string }
+type budgetDish struct{ Slot, Name, Href, Image string }
 type budgetDay struct {
 	Label  string
 	Dishes []budgetDish
@@ -33,6 +33,7 @@ type budgetDay struct {
 type budgetExample struct {
 	Adults int
 	Money  string
+	PerDay string
 	Days   []budgetDay
 }
 
@@ -52,11 +53,20 @@ func (s *Server) budgetExamples(pl pageLocale) []budgetExample {
 		if len(plan.Days) != 7 {
 			continue
 		}
-		ex := budgetExample{Adults: adults, Money: formatMoney(pl.Country, plan.Totals.Cost)}
+		ex := budgetExample{
+			Adults: adults,
+			Money:  formatMoney(pl.Country, plan.Totals.Cost),
+			PerDay: formatMoney(pl.Country, plan.Totals.Cost/float64(adults*len(plan.Days))),
+		}
 		for _, day := range plan.Days {
 			row := budgetDay{Label: day.Label}
 			for _, dish := range day.Dishes {
-				row.Dishes = append(row.Dishes, budgetDish{planner.SlotLabel(pl.L, dish.Slot), dish.Title, pl.P + "/recipe/" + dish.RecipeID})
+				row.Dishes = append(row.Dishes, budgetDish{
+					Slot:  planner.SlotLabel(pl.L, dish.Slot),
+					Name:  dish.Title,
+					Href:  pl.P + "/recipe/" + dish.RecipeID,
+					Image: s.catalog.RecipeByID[dish.RecipeID].Image,
+				})
 			}
 			ex.Days = append(ex.Days, row)
 		}

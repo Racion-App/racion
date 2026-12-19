@@ -35,23 +35,16 @@ var pageTpl = template.Must(template.New("").Funcs(template.FuncMap{
 	"discoveryLinks": func() []recipeMenuLink { return discoveryLinks },
 	"metrika":        func() string { return metrikaID },
 	"lower":          strings.ToLower,
-	"countries": func(l i18n.Lang) []countryChoice {
-		out := make([]countryChoice, 0, len(planner.Countries))
-		for _, cy := range planner.Countries {
-			out = append(out, countryChoice{Code: cy.Code, Label: i18n.T(l, "country."+cy.Code), Symbol: cy.Symbol, Currency: cy.Currency})
-		}
-		return out
-	},
-	"t":        func(l i18n.Lang, key string, args ...any) string { return i18n.T(l, key, args...) },
-	"money":    formatMoney,
-	"qty":      formatQty,
-	"kcal":     func(v float64) string { return strconv.Itoa(int(math.Round(v))) },
-	"mul":      func(a, b float64) float64 { return a * b },
-	"json":     func(v any) template.JS { b, _ := json.Marshal(v); return template.JS(b) },
-	"safeHTML": func(s string) template.HTML { return template.HTML(s) }, // только для HTML, собранного сервером из Markdown
-	"add":      func(a, b int) int { return a + b },
-	"sub":      func(a, b int) int { return a - b },
-	"plural":   func(l i18n.Lang, n int, key string) string { return i18n.Plural(l, n, key) },
+	"t":              func(l i18n.Lang, key string, args ...any) string { return i18n.T(l, key, args...) },
+	"money":          formatMoney,
+	"qty":            formatQty,
+	"kcal":           func(v float64) string { return strconv.Itoa(int(math.Round(v))) },
+	"mul":            func(a, b float64) float64 { return a * b },
+	"json":           func(v any) template.JS { b, _ := json.Marshal(v); return template.JS(b) },
+	"safeHTML":       func(s string) template.HTML { return template.HTML(s) }, // только для HTML, собранного сервером из Markdown
+	"add":            func(a, b int) int { return a + b },
+	"sub":            func(a, b int) int { return a - b },
+	"plural":         func(l i18n.Lang, n int, key string) string { return i18n.Plural(l, n, key) },
 	// dict — несколько значений одним аргументом для вложенного шаблона: (dict "L" .L "Items" .Plate)
 	"dict": func(kv ...any) map[string]any {
 		m := make(map[string]any, len(kv)/2)
@@ -109,22 +102,28 @@ type pageLocale struct {
 	Country planner.Country
 }
 
-// langCountry — страна по умолчанию для языка из _meta локали.
-func langCountry(l i18n.Lang) string { return i18n.Meta(l).Country }
+// Для языков без своей витрины доступны цены страны по умолчанию.
+func langCountry(l i18n.Lang) string {
+	if l == "pt" {
+		return "PT"
+	}
+	return planner.CountryOf(i18n.Meta(l).Country).Code
+}
 
-// stableLocale — для страниц под поисковик (темы, недельные меню) страна берётся по языку, а не по IP или
-// cookie: у роботов и читателей из разных стран должна быть одна и та же страница; ?country= всё ещё работает.
+// HTML каталога кэшируется по адресу и cookie страны. Без выбора пользователя
+// цена на всех серверных страницах зависит только от языка. Геоподстановка остаётся в анкете.
 func (s *Server) stableLocale(r *http.Request) (pageLocale, bool) {
-	pl, ok := s.localeFromPath(r)
-	if !ok {
-		return pl, ok
+	return s.localeFromPath(r)
+}
+
+func selectedCountry(r *http.Request) (planner.Country, bool) {
+	if cy, ok := countryValid(r.URL.Query().Get("country")); ok {
+		return cy, true
 	}
-	if _, explicit := countryValid(r.URL.Query().Get("country")); !explicit {
-		if cy, ok := countryValid(langCountry(pl.L)); ok {
-			pl.Country = cy
-		}
+	if c, err := r.Cookie("racion_country"); err == nil {
+		return countryValid(c.Value)
 	}
-	return pl, true
+	return planner.Country{}, false
 }
 
 func (s *Server) localeFromPath(r *http.Request) (pageLocale, bool) {
@@ -134,17 +133,7 @@ func (s *Server) localeFromPath(r *http.Request) (pageLocale, bool) {
 			l = lv
 		}
 	}
-	// ?country= в адресе важнее cookie: по клику на чип страна меняется сразу, cookie догоняет (rememberCountry)
-	if cy, ok := countryValid(r.URL.Query().Get("country")); ok {
-		return pageLocale{L: l, P: prefix(l), Country: cy}, true
-	}
-	if c, err := r.Cookie("racion_country"); err == nil {
-		if cy, ok := countryValid(c.Value); ok {
-			return pageLocale{L: l, P: prefix(l), Country: cy}, true
-		}
-	}
-	// без выбора — страна по IP, если она среди поддерживаемых; иначе по языку
-	if cy, ok := countryValid(s.geoCountry(r)); ok {
+	if cy, ok := selectedCountry(r); ok {
 		return pageLocale{L: l, P: prefix(l), Country: cy}, true
 	}
 	return pageLocale{L: l, P: prefix(l), Country: planner.CountryOf(langCountry(l))}, true
@@ -716,18 +705,6 @@ func (s *Server) recipesPage(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	addRecipePager(data, page, pages, func(n int) string { return link(active, n) })
-	// страна цен: чипы в фильтрах, текущая помечена; ссылка ставит cookie
-	type countryLink struct {
-		Code, Label, Symbol, Href string
-		On                        bool
-	}
-	var cls []countryLink
-	for _, cy := range planner.Countries {
-		v := url.Values{}
-		v.Set("country", cy.Code)
-		cls = append(cls, countryLink{Code: cy.Code, Label: i18n.T(pl.L, "country."+cy.Code), Symbol: cy.Symbol, Href: pl.P + "/recipes?" + v.Encode(), On: cy.Code == pl.Country.Code})
-	}
-	data["Countries"] = cls
 	// опубликованные рецепты пользователей — на первой странице без фильтров и поиска
 	if page == 1 && q == "" && activeCount == 0 {
 		if approved, err := s.svc.Moderation.Approved(r.Context(), 12); err == nil && len(approved) > 0 {
@@ -1065,9 +1042,6 @@ func (s *Server) ardManifest(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "public, max-age=3600")
 	_ = json.NewEncoder(w).Encode(map[string]any{"specVersion": "1.0", "host": map[string]any{"displayName": "Racion", "identifier": "did:web:" + host, "documentationUrl": base + "/llms.txt", "logoUrl": base + "/icons/icon-512.png"}, "entries": entries})
 }
-
-// countryChoice — пункт переключателя страны в шапке серверных страниц.
-type countryChoice struct{ Code, Label, Symbol, Currency string }
 
 // haveLine — подпись карточки при фильтре «есть дома»: сколько продуктов уже есть и что докупить.
 func (s *Server) haveLine(rc planner.Recipe, have []string, l i18n.Lang) string {
