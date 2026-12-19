@@ -120,7 +120,6 @@
   </nav>
 </div>
 {{end}}
-{{if and (eq .L "ru") (eq .Page 1) (eq .ActiveCount 0)}}{{template "chef-link" .Q}}{{end}}
 {{if .Quick}}
 <section class="sr-quick">
   <div class="sr-line">
@@ -157,7 +156,7 @@
   <button type="button" class="sr-link" data-filters-open data-sr-have aria-controls="filters">{{t .L "catalog.have.cta"}}</button>
   {{if and .Collections (eq .L "ru")}}<div class="kitchen-links"><a href="/assistant">Спросить ИИ о рецептах</a><a href="/kitchen">Меры, время варки и замены</a></div>{{end}}
 </div>
-<p class="pages__lead">{{t .L "catalog.lead" .Total (plural .L .Total "catalog.recipe")}} <a class="pages__country" href="#country">{{t .L "catalog.prices.for" .CountryLabel .Country.Symbol}}</a></p>
+<p class="pages__lead">{{if .Mixed}}Открой пошаговый рецепт или добавь блюдо с расчётом порций в «Мой стол».{{else}}{{t .L "catalog.lead" .Total (plural .L .Total "catalog.recipe")}}{{end}} <a class="pages__country" href="#country">{{t .L "catalog.prices.for" .CountryLabel .Country.Symbol}}</a></p>
 {{with .CocktailGuides}}{{template "cocktail-occasions" .}}{{end}}
 <h2 class="catsection"><span>{{.SectionTitle}}</span> <span class="catsection__n num">{{.Total}}</span></h2>
 {{if .Items}}
@@ -179,7 +178,7 @@
 {{end}}
 </div>
 </div>
-<script src="/showcase-recipes.js?v=1" defer></script>
+<script src="/showcase-recipes.js?v=2" defer></script>
 {{template "foot" .}}
 
 {{define "sr-meta"}}

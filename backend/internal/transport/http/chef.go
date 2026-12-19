@@ -6,6 +6,7 @@ import (
 	"html/template"
 	"net/http"
 	"net/url"
+	"sort"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -14,17 +15,17 @@ import (
 
 	"racion/internal/i18n"
 	"racion/internal/seed"
+	"racion/internal/service"
 )
 
 const chefPath = "/recipes/chef/shef-marat"
-const chefLabel = "Рецепты шефа Марата"
 const chefProfile = "https://www.instagram.com/shef.marat/"
 const chefPageSize = 24
 
 type chefDish struct {
 	seed.ChefRecipe
 	Path  string
-	match string
+	match service.RecipeText
 }
 
 func (d chefDish) Unmeasured() bool {
@@ -73,7 +74,7 @@ func chefLoad() chefBook {
 	book := chefBook{bySlug: make(map[string]int, len(rows))}
 	for i, r := range rows {
 		book.bySlug[r.Slug] = i
-		book.recipes = append(book.recipes, chefDish{r, chefPath + "/" + r.Slug, chefNorm(r.Title + " " + r.Category + " " + strings.Join(r.Ingredients, " "))})
+		book.recipes = append(book.recipes, chefDish{r, chefPath + "/" + r.Slug, service.NewRecipeText(r.Title, r.Category+" "+strings.Join(r.Ingredients, " "))})
 	}
 	return book
 }
@@ -96,50 +97,131 @@ func chefURL(query, group string, page int) string {
 	}
 	return chefPath + "?" + p.Encode()
 }
-func chefSearch(query, category string) []chefDish {
-	words := strings.Fields(chefNorm(query))
-	var names, rest []chefDish
-	for _, d := range chefs.recipes {
-		if category != "" && d.Category != category {
+func chefQuery(raw string) service.RecipeQuery {
+	words := strings.Fields(chefNorm(raw))
+	keep := words[:0]
+	for _, w := range words {
+		switch w {
+		case "марат", "марата", "шеф", "шефа", "@shef.marat", "shef.marat":
 			continue
 		}
-		found, inTitle := true, true
-		name := chefNorm(d.Title)
-		for _, w := range words {
-			switch w {
-			case "марат", "марата", "шеф", "шефа", "@shef.marat", "shef.marat":
-				continue
-			}
-			if !strings.Contains(d.match, w) {
-				found = false
-				break
-			}
-			if !strings.Contains(name, w) {
-				inTitle = false
-			}
-		}
-		if found {
-			if inTitle {
-				names = append(names, d)
-			} else {
-				rest = append(rest, d)
-			}
-		}
+		keep = append(keep, w)
 	}
-	return append(names, rest...)
+	if len(keep) < len(words) {
+		parts := keep[:0]
+		for _, w := range keep {
+			if w != "от" && w != "рецепты" && w != "рецепт" {
+				parts = append(parts, w)
+			}
+		}
+		keep = parts
+	}
+	return service.NewRecipeQuery(strings.Join(keep, " "))
 }
-func chefBanner(q string) recipeMenuLink {
-	if utf8.RuneCountInString(q) > 100 {
-		return recipeMenuLink{}
+
+func chefSearch(query, category string) []chefDish {
+	q := chefQuery(query)
+	var found []chefDish
+	for _, d := range chefs.recipes {
+		if (category == "" || d.Category == category) && q.Score(d.match) >= 0 {
+			found = append(found, d)
+		}
 	}
-	n := len(chefs.recipes)
-	if q != "" {
-		n = len(chefSearch(q, ""))
+	return found
+}
+
+func (d chefDish) Image() string { return "/images/chefs/marat/" + d.Slug + ".webp" }
+
+func (d chefDish) Card() recipeCard {
+	return recipeCard{Title: d.Title, Href: d.Path, Image: d.Image(), Guide: true, SelectionLabel: d.Summary()}
+}
+
+// Guide recipes have quantities for the whole dish. Only use filters we can
+// verify without assuming portions, preparation times or nutritional values.
+func (d chefDish) matches(filters service.ActiveFilters) bool {
+	for key, values := range filters {
+		for _, v := range values {
+			switch key {
+			case "slot":
+				switch v {
+				case "breakfast":
+					if d.Category != "завтрак" {
+						return false
+					}
+				case "lunch":
+					if d.Category != "суп" && d.Category != "горячее" {
+						return false
+					}
+				case "dinner":
+					if d.Category != "горячее" {
+						return false
+					}
+				case "snack":
+					if d.Category != "закуска" && d.Category != "десерт" {
+						return false
+					}
+				case "cocktail":
+					if d.Category != "напиток" || !strings.Contains(chefNorm(d.Title), "коктейль") {
+						return false
+					}
+				default:
+					return false
+				}
+			case "tag":
+				if !(v == "soup" && d.Category == "суп" ||
+					v == "salad" && d.Category == "салат" ||
+					v == "sweet" && d.Category == "десерт") {
+					return false
+				}
+			default:
+				return false
+			}
+		}
 	}
-	if n == 0 {
-		return recipeMenuLink{}
+	return true
+}
+
+// Merge before pagination. Keep these out of the planner and the dish API,
+// which both require a portion size and mapped product IDs.
+func withChefRecipes(cards []recipeCard, q string, filters service.ActiveFilters, scores map[string]int) []recipeCard {
+	before := len(cards)
+	query := chefQuery(q)
+	if scores == nil && q != "" {
+		scores = make(map[string]int)
 	}
-	return recipeMenuLink{recipeCount(n), chefURL(q, "", 1)}
+	for _, d := range chefs.recipes {
+		if !d.matches(filters) {
+			continue
+		}
+		score := query.Score(d.match)
+		if score < 0 {
+			continue
+		}
+		if scores != nil {
+			scores[d.Path] = score
+		}
+		cards = append(cards, d.Card())
+	}
+	if len(cards) == before {
+		return cards
+	}
+	rank := func(c recipeCard) int {
+		if c.Guide {
+			return scores[c.Href]
+		}
+		return scores[c.ID]
+	}
+	sort.SliceStable(cards, func(i, j int) bool {
+		a, b := cards[i], cards[j]
+		if x, y := rank(a), rank(b); x != y {
+			return x > y
+		}
+		if a.Title != b.Title {
+			return a.Title < b.Title
+		}
+		return a.Href < b.Href
+	})
+	return cards
 }
 
 type chefFacet struct {
@@ -195,7 +277,7 @@ func chefList(r *http.Request, base string, data map[string]any) (pageBase, bool
 	data["Q"], data["Group"], data["Page"], data["Pages"] = q, group, page, pages
 	addRecipePager(data, page, pages, func(i int) string { return chefURL(q, group, i) })
 	filtered := q != "" || group != ""
-	title := chefLabel + " · " + recipeCount(n)
+	title := "Рецепты · " + recipeCount(n)
 	if page > 1 {
 		title += ", страница " + strconv.Itoa(page)
 	}
@@ -208,7 +290,7 @@ func chefList(r *http.Request, base string, data map[string]any) (pageBase, bool
 		entries = append(entries, map[string]any{"@type": "ListItem", "position": idx + lo + 1, "name": v.Title, "url": base + v.Path})
 	}
 	ld, _ := json.Marshal(map[string]any{"@context": "https://schema.org", "@type": "ItemList", "name": title, "numberOfItems": n, "itemListElement": entries})
-	return pageBase{Title: title + " · Рацион", Description: "Блюда из блога «Нефтяник на кухне». Найдите рецепт по продукту, составьте список покупок и откройте оригинал у шефа Марата.", Canonical: canonical, NoIndex: filtered, JSONLD: template.JS(ld)}, true
+	return pageBase{Title: title + " · Рацион", Description: "Поиск по названию и продуктам. Список ингредиентов и пошаговое приготовление.", Canonical: canonical, NoIndex: true, JSONLD: template.JS(ld)}, true
 }
 func chefDetail(d chefDish, base string, data map[string]any) pageBase {
 	data["Dish"] = d
@@ -220,13 +302,8 @@ func chefDetail(d chefDish, base string, data map[string]any) pageBase {
 		}
 	}
 	data["Related"] = related
-	for _, c := range chefSections {
-		if c.Label == d.Category {
-			data["CategoryURL"] = chefURL("", c.Key, 1)
-		}
-	}
 	canonical := base + d.Path
-	desc := d.Title + ". Рецепт шефа Марата в изложении «Рациона». Состав, пошаговое приготовление и ссылка на публикацию автора."
+	desc := d.Title + ". " + d.Summary() + ". Пошаговый рецепт и список продуктов для покупки."
 	steps := make([]map[string]any, 0, len(d.Steps))
 	for i, x := range d.Steps {
 		steps = append(steps, map[string]any{"@type": "HowToStep", "position": i + 1, "text": x})
@@ -234,10 +311,10 @@ func chefDetail(d chefDish, base string, data map[string]any) pageBase {
 	recipe := map[string]any{"@type": "Recipe", "url": canonical, "name": d.Title, "inLanguage": "ru", "description": desc,
 		"author":    map[string]string{"@type": "Person", "name": "Шеф Марат", "url": chefProfile},
 		"publisher": map[string]string{"@type": "Organization", "name": "Рацион", "url": base},
-		"isBasedOn": d.Source, "recipeCategory": d.Category, "recipeIngredient": d.Ingredients, "recipeInstructions": steps}
-	crumbs := [][2]string{{"Рацион", base + "/"}, {"Рецепты", base + "/recipes"}, {chefLabel, base + chefPath}, {d.Title, ""}}
+		"image":     base + d.Image(), "isBasedOn": d.Source, "recipeCategory": d.Category, "recipeIngredient": d.Ingredients, "recipeInstructions": steps}
+	crumbs := [][2]string{{"Рацион", base + "/"}, {"Рецепты", base + "/recipes"}, {d.Title, ""}}
 	ld, _ := json.Marshal(map[string]any{"@context": "https://schema.org", "@graph": []any{recipe, breadcrumbLD(crumbs)}})
-	return pageBase{Title: d.Title + " · Шеф Марат · Рацион", Description: desc, Canonical: canonical, OGType: "article", JSONLD: template.JS(ld)}
+	return pageBase{Title: d.Title + " — пошаговый рецепт · Рацион", Description: desc, Canonical: canonical, OGType: "article", OGImage: base + strings.TrimSuffix(d.Image(), ".webp") + ".jpg", OGImageType: "image/jpeg", JSONLD: template.JS(ld)}
 }
 func (s *Server) chefPage(w http.ResponseWriter, r *http.Request) {
 	pl, ok := s.stableLocale(r)
@@ -246,7 +323,7 @@ func (s *Server) chefPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	base := s.baseURL(r)
-	data := map[string]any{"L": pl.L, "Country": pl.Country, "P": pl.P, "NavRecipes": true, "Profile": chefProfile, "Hub": chefPath}
+	data := map[string]any{"L": pl.L, "Country": pl.Country, "P": pl.P, "NavRecipes": true, "Hub": chefPath}
 	var meta pageBase
 	if slug := r.PathValue("slug"); slug != "" {
 		id, found := chefs.bySlug[slug]
@@ -262,7 +339,9 @@ func (s *Server) chefPage(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	meta.OGImage = brandOG(base, pl.L)
+	if meta.OGImage == "" {
+		meta.OGImage = brandOG(base, pl.L)
+	}
 	meta.User = currentUser(r) != nil
 	data["Base"] = meta
 	var buf bytes.Buffer

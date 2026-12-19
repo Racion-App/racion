@@ -1,5 +1,14 @@
 [
  {
+  "version": "1.86",
+  "date": "2026-12-19",
+  "title": {"ru": "Новые блюда в каталоге", "en": "More recipes in the catalogue"},
+  "items": {
+   "ru": ["В общем поиске теперь есть ещё 310 рецептов с изображениями готовых блюд. Открой карточку, отметь, что уже есть дома, и скопируй оставшиеся продукты в список покупок."],
+   "en": ["The Russian catalogue now includes 310 more recipes with images of the finished dishes. Tick off the ingredients you already have and copy the rest into your shopping list."]
+  }
+ },
+ {
   "version": "1.85",
   "date": "2026-12-19",
   "title": {"ru": "Рецепты шефа Марата", "en": "Chef Marat’s recipes"},

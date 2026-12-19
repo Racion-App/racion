@@ -117,11 +117,10 @@ func (srv *Server) pageList() []service.Page {
 	for _, g := range recipeSelections {
 		parents[g.Parent] = true
 	}
-	localized("/collections", i18n.RU, []any{s.selectionIndex(), discoveryLinks, chefBanner("")})
-	localized("/recipes", i18n.RU, []any{discoveryLinks, kitchenRoot, kitchenChat, chefBanner("")})
-	localized(chefPath, i18n.RU, chefs.recipes)
+	localized("/collections", i18n.RU, []any{s.selectionIndex(), discoveryLinks})
+	localized("/recipes", i18n.RU, []any{discoveryLinks, kitchenRoot, kitchenChat, chefs.recipes})
 	for _, dish := range chefs.recipes {
-		localized(dish.Path, i18n.RU, dish)
+		localized(dish.Path, i18n.RU, []any{dish, dish.Image()})
 	}
 	productSync(cat, hashes, localized)
 	for _, entry := range kitchenPages() {

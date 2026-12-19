@@ -33,7 +33,6 @@ var pageTpl = template.Must(template.New("").Funcs(template.FuncMap{
 	"ogLocale":       ogLocale,
 	"showcaseNav":    showcaseNav,
 	"discoveryLinks": func() []recipeMenuLink { return discoveryLinks },
-	"chefBanner":     chefBanner,
 	"metrika":        func() string { return metrikaID },
 	"lower":          strings.ToLower,
 	"countries": func(l i18n.Lang) []countryChoice {
@@ -219,6 +218,7 @@ type recipeCard struct {
 	AddedLabel   string
 	Have         string // «есть 3 из 5 · докупить: лук, сметана» — при фильтре «есть дома»
 	Jar          bool   // банка: вместо приёма пищи объём, вместо ккал срок, без кнопки «В стол»
+	Guide        bool   `json:"-"` // пошаговый рецепт без пересчёта порций
 
 	SelectionLabel string // Дополнительная подпись в тематических подборках
 }
@@ -426,10 +426,14 @@ func (s *Server) recipesPage(w http.ResponseWriter, r *http.Request) {
 			pool = append(pool, rc)
 		}
 	}
+	var scores map[string]int
 	have := active["have"]
 	switch {
 	case q != "":
-		pool = s.svc.Catalog.Search(q, pool, pl.L)
+		if pl.L == i18n.RU {
+			scores = make(map[string]int)
+		}
+		pool = s.svc.Catalog.SearchWithScores(q, pool, pl.L, scores)
 	case len(have) > 0:
 		// сначала то, для чего всё уже есть, потом — где в дело идёт больше своих продуктов и меньше докупать
 		type score struct{ used, missing int }
@@ -462,6 +466,11 @@ func (s *Server) recipesPage(w http.ResponseWriter, r *http.Request) {
 		}
 		all = append(all, c)
 	}
+	regular := len(all)
+	if pl.L == i18n.RU {
+		all = withChefRecipes(all, q, active, scores)
+	}
+	mixed := len(all) > regular
 	total := len(all)
 	pages := (total + perPage - 1) / perPage
 	if pages == 0 {
@@ -647,6 +656,9 @@ func (s *Server) recipesPage(w http.ResponseWriter, r *http.Request) {
 	}
 	// вторая и дальше страницы каталога — с номером, иначе у всех один заголовок
 	metaDesc := i18n.T(pl.L, "catalog.meta", total, i18n.Plural(pl.L, total, "catalog.recipe"))
+	if mixed {
+		metaDesc = recipeCount(total) + ". Найдите блюдо по названию или продукту. Откройте пошаговый рецепт или выберите блюда с расчётом порций для меню на неделю."
+	}
 	cocktailCategory := pl.L == i18n.RU && activeCount == 1 && active.Has("slot", "cocktail") && q == ""
 	const cocktailHeading = "Рецепты коктейлей в домашних условиях"
 	batchCategory := pl.L == i18n.RU && len(active) == 1 && len(active["tag"]) == 1 && active.Has("tag", "batch") && q == ""
@@ -688,7 +700,7 @@ func (s *Server) recipesPage(w http.ResponseWriter, r *http.Request) {
 		"NavRecipes": true, "SlotTabs": slotTabs, "SectionTitle": sectionTitle,
 		"Viewer":  currentUser(r),
 		"Filters": views, "ActiveCount": activeCount, "Q": q, "ResetHref": link(service.ActiveFilters{}, 1),
-		"Items": all[lo:hi], "Total": total, "Page": page, "Pages": pages,
+		"Items": all[lo:hi], "Total": total, "Page": page, "Pages": pages, "Mixed": mixed,
 		"Prev": "", "Next": "",
 	}
 	if cocktailCategory {
