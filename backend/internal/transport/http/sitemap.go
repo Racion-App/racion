@@ -37,7 +37,6 @@ func (srv *Server) sitemapLang(w http.ResponseWriter, r *http.Request) {
 	s.catalog = srv.svc.Catalog.Base()
 	base := s.baseURL(r)
 	p := prefix(l)
-	community, _ := s.svc.Moderation.Approved(r.Context(), 500)
 	curated := s.svc.Collections.Curated(r.Context())
 	var b strings.Builder
 	b.WriteString(`<?xml version="1.0" encoding="UTF-8"?>` + "\n" + `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">` + "\n")
@@ -47,10 +46,16 @@ func (srv *Server) sitemapLang(w http.ResponseWriter, r *http.Request) {
 			fmt.Fprintf(&b, "<lastmod>%s</lastmod>", t.Format("2006-01-02"))
 		}
 	}
-	// url пишет страницу с версиями на всех языках; path — без языкового префикса
-	url := func(path, freq, prio string) {
+	// В карту и hreflang попадают только версии с собственным текстом.
+	localizedURL := func(path, freq, prio string, contentLang func(i18n.Lang) i18n.Lang) {
+		if contentLang != nil && contentLang(l) != l {
+			return
+		}
 		fmt.Fprintf(&b, "<url><loc>%s%s%s</loc>", base, p, path)
 		for _, al := range i18n.Langs {
+			if contentLang != nil && contentLang(al) != al {
+				continue
+			}
 			fmt.Fprintf(&b, `<xhtml:link rel="alternate" hreflang="%s" href="%s%s%s"/>`, al, base, prefix(al), path)
 		}
 		fmt.Fprintf(&b, `<xhtml:link rel="alternate" hreflang="x-default" href="%s%s"/>`, base, path)
@@ -62,6 +67,7 @@ func (srv *Server) sitemapLang(w http.ResponseWriter, r *http.Request) {
 		}
 		fmt.Fprintf(&b, "<changefreq>%s</changefreq><priority>%s</priority></url>\n", freq, prio)
 	}
+	url := func(path, freq, prio string) { localizedURL(path, freq, prio, nil) }
 	// главная: у каждого языка своя оболочка (/en, /de) со своим head, поэтому она в карте с альтернативами
 	fmt.Fprintf(&b, "<url><loc>%s%s</loc>", base, homePath(l))
 	for _, al := range i18n.Langs {
@@ -88,7 +94,7 @@ func (srv *Server) sitemapLang(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	for _, col := range curated {
-		url("/collection/"+col.Slug, "weekly", "0.7")
+		localizedURL("/collection/"+col.Slug, "weekly", "0.7", collectionContentLang(col))
 	}
 	if l == i18n.RU {
 		fmt.Fprintf(&b, "<url><loc>%s/products</loc>", base)
@@ -175,7 +181,8 @@ func (srv *Server) sitemapLang(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	for _, rc := range s.catalog.Recipes {
-		if rc.Hidden || !hasLang(rc, l) {
+		// В том числе одобренные пользовательские рецепты имеют noindex в recipePage.
+		if rc.Hidden || rc.Own || !hasLang(rc, l) {
 			continue
 		}
 		// hreflang — только языки, на которых у рецепта есть текст
@@ -193,10 +200,7 @@ func (srv *Server) sitemapLang(w http.ResponseWriter, r *http.Request) {
 		}
 		b.WriteString("<changefreq>monthly</changefreq><priority>0.7</priority></url>\n")
 	}
-	for _, rc := range community {
-		url("/recipe/"+rc.ID, "monthly", "0.5")
-	}
-	url("/developers", "monthly", "0.5")
+	localizedURL("/developers", "monthly", "0.5", devContentLang)
 	url("/features", "monthly", "0.8")
 	if l == i18n.RU {
 		url(partnershipPath, "monthly", "0.5")
@@ -252,7 +256,7 @@ func (s *Server) robots(w http.ResponseWriter, r *http.Request) {
 
 // Параметры, которые не меняют страницу: шаг квиза и возраст ребёнка из ссылок детских подборок (/?s=2&kid=12…),
 // метка установленного приложения и метки кампаний. Яндекс заводил такие ссылки в поиск отдельными копиями главной.
-const yandexCleanParams = "Clean-param: s&kid&collection&source&utm_source&utm_medium&utm_campaign&utm_content&utm_term\n"
+const yandexCleanParams = "Clean-param: s&kid&collection&source&utm_source&utm_medium&utm_campaign&utm_content&utm_term&WebAppStartParam&hl\n"
 
 // yandexOpenLangs — языки, которые Яндекс видит. Остальные переводы он массово выкидывает из поиска как
 // «некачественные» (в октябре 2026 — 63 из 67 исключений, чешские страницы) и тратит на них обход, а людей

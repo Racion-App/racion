@@ -249,18 +249,19 @@ func jarShelf(l i18n.Lang, r planner.Recipe) string {
 }
 
 type pageBase struct {
-	Title       string
-	Description string
-	Canonical   string
-	OGImage     string
-	OGImageType string
-	OGType      string // article для рецепта и подборки, website для остального
-	OGWide      bool   // картинка 1200×630 (брендовая), иначе фото блюда 768×512
-	JSONLD      template.JS
-	Alternates  []altLink // hreflang
-	NoIndex     bool      // свой рецепт пользователя: поисковикам не показываем
-	User        bool      // есть сессия: иконка кабинета в шапке подсвечена, как в приложении
-	NoTracking  bool      // на страницах с контактами не подключаем внешние скрипты
+	Title           string
+	Description     string
+	Canonical       string
+	OGImage         string
+	OGImageType     string
+	OGType          string // article для рецепта и подборки, website для остального
+	OGWide          bool   // картинка 1200×630 (брендовая), иначе фото блюда 768×512
+	JSONLD          template.JS
+	Alternates      []altLink // hreflang
+	LanguageOptions []altLink // если интерфейс переведён шире, чем основной текст
+	NoIndex         bool      // свой рецепт пользователя: поисковикам не показываем
+	User            bool      // есть сессия: иконка кабинета в шапке подсвечена, как в приложении
+	NoTracking      bool      // на страницах с контактами не подключаем внешние скрипты
 }
 
 type altLink struct {
@@ -269,6 +270,18 @@ type altLink struct {
 	Name    string // название языка на нём самом
 	English string
 	Flag    string
+}
+
+// contentVersions оставляет все языки в меню, но для поиска объединяет копии
+// с одним текстом. Правило выбора языка совпадает с правилом для карты сайта.
+func (s *Server) contentVersions(r *http.Request, path string, l i18n.Lang, contentLang func(i18n.Lang) i18n.Lang) pageBase {
+	base := pageBase{Canonical: s.baseURL(r) + prefix(contentLang(l)) + path, LanguageOptions: s.alternates(r, path)}
+	for _, alt := range base.LanguageOptions {
+		if lang := i18n.Lang(alt.Lang); contentLang(lang) == lang {
+			base.Alternates = append(base.Alternates, alt)
+		}
+	}
+	return base
 }
 
 func (s *Server) baseURL(r *http.Request) string {

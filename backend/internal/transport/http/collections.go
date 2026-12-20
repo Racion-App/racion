@@ -234,6 +234,20 @@ func (s *Server) adminDeleteCollection(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(204)
 }
 
+// У части подборок переведено лишь несколько версий. Порядок подстановки
+// совпадает с Collection.Localized. Учитываем и отдельный редакционный текст.
+func collectionContentLang(c domain.Collection) func(i18n.Lang) i18n.Lang {
+	return func(l i18n.Lang) i18n.Lang {
+		if l == i18n.RU || c.Names[string(l)] != "" || c.HasText(string(l)) {
+			return l
+		}
+		if c.Names["en"] != "" || c.HasText("en") {
+			return i18n.EN
+		}
+		return i18n.RU
+	}
+}
+
 // collectionPage — публичная подборка: /collection/{slug} и /{lang}/collection/{slug}.
 func (s *Server) collectionPage(w http.ResponseWriter, r *http.Request) {
 	pl, ok := s.localeFromPath(r)
@@ -416,11 +430,6 @@ func (s *Server) collectionPage(w http.ResponseWriter, r *http.Request) {
 			break
 		}
 	}
-	var alts []altLink
-	for _, l := range i18n.Langs {
-		m := i18n.Meta(l)
-		alts = append(alts, altLink{Lang: string(l), Href: base + prefix(l) + "/collection/" + col.Slug, Name: m.Name, English: m.English, Flag: m.Flag})
-	}
 	kidAges, kidExamples := kidAgeLinks(col.Slug, col.ID, pl)
 	// тексты подборок есть на русском и английском; на других языках заголовок — название подборки на этом
 	// языке, а не английский заголовок: иначе у испанской и португальской страниц он один и тот же
@@ -433,9 +442,14 @@ func (s *Server) collectionPage(w http.ResponseWriter, r *http.Request) {
 		colTitle = i18n.T(pl.L, "growth.budget.title")
 		description = i18n.T(pl.L, "growth.budget.description")
 	}
+	meta := s.contentVersions(r, "/collection/"+col.Slug, pl.L, collectionContentLang(col))
+	meta.User = currentUser(r) != nil
+	meta.Title, meta.Description = pageTitle(colTitle, col.Name)+" — "+i18n.T(pl.L, "page.brand"), description
+	meta.OGImage, meta.OGType, meta.OGWide = base+"/og/collection/"+col.Slug+".jpg?l="+string(pl.L), "article", true
+	meta.JSONLD = collectionLD(base, pl, col.Name, description, col.Slug, cards, text.FAQ)
 	data := map[string]any{
 		"KidAges": kidAges, "KidExamples": kidExamples,
-		"Base": pageBase{User: currentUser(r) != nil, Title: pageTitle(colTitle, col.Name) + " — " + i18n.T(pl.L, "page.brand"), Description: description, Canonical: base + pl.P + "/collection/" + col.Slug, OGImage: base + "/og/collection/" + col.Slug + ".jpg?l=" + string(pl.L), OGType: "article", OGWide: true, Alternates: alts, JSONLD: collectionLD(base, pl, col.Name, description, col.Slug, cards, text.FAQ)},
+		"Base": meta,
 		"L":    pl.L, "P": pl.P, "Country": pl.Country, "NavRecipes": true,
 		"Col": col, "Cards": cards, "Cover": cover, "PlanHref": "/?s=1&collection=" + col.ID, "Text": text, "Facts": facts, "Menus": menus, "Groups": groups, "Others": others, "OthersTotal": len(allCurated),
 	}

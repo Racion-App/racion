@@ -163,7 +163,7 @@
   "search" (t .L "select.search") "empty" (t .L "select.empty")
   "error" (t .L "api.offline") "retry" (t .L "offline.retry")
   "catalogHint" (t .L "preferences.catalogHint") "catalog" (t .L "preferences.catalog")
-  "languages" .Base.Alternates)}}</script>
+  "languages" (or .Base.LanguageOptions .Base.Alternates))}}</script>
 <script src="/preferences.js?v=187" defer></script>
 <div class="tablebar" data-table-bar hidden data-l-count="{{t .L "table.count" "{n}"}}">
   <span class="tablebar__count" data-table-count></span>

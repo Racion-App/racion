@@ -37,6 +37,7 @@
         <a class="chef__jump" href="#ingredients">К ингредиентам ↑</a>
       </section>
     </div>
+    {{template "kitchen-guides" $.KitchenGuides}}
     <p class="chef__credit">По рецепту <a href="{{.Source}}" target="_blank" rel="noopener noreferrer">шефа Марата {{template "sc-icon" "ArrowUpRight"}}</a> · Иллюстрация создана с помощью ИИ</p>
   </article>
   <script defer src="/chef.js?v=185"></script>

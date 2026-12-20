@@ -7,6 +7,13 @@ import (
 	"racion/internal/planner"
 )
 
+func devContentLang(l i18n.Lang) i18n.Lang {
+	if l == i18n.RU || l == "uk" || l == "kk" {
+		return i18n.RU
+	}
+	return i18n.EN
+}
+
 // devPage — /developers: страница для тех, кто хочет встроить «Рацион» в своё приложение или ассистента.
 // Машиночитаемое описание лежит в /openapi.json, здесь то же самое человеческими словами: ключ не нужен,
 // какие лимиты, откуда берутся цены, как подключить MCP.
@@ -16,7 +23,7 @@ func (s *Server) devPage(w http.ResponseWriter, r *http.Request) {
 	t := devTextsEN
 	// юридические и технические страницы у нас двуязычные: понятный английский лучше машинного
 	// перевода на двенадцать языков
-	if pl.L == i18n.RU || pl.L == "uk" || pl.L == "kk" {
+	if devContentLang(pl.L) == i18n.RU {
 		t = devTextsRU
 	}
 	email := legalEmail
@@ -25,10 +32,12 @@ func (s *Server) devPage(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "public, max-age=3600")
+	meta := s.contentVersions(r, "/developers", pl.L, devContentLang)
+	meta.User, meta.Title, meta.Description = currentUser(r) != nil, t.Title+" — "+i18n.T(pl.L, "page.brand"), t.Lead
+	meta.OGImage, meta.OGWide = brandOG(base, pl.L), true
 	_ = pageTpl.ExecuteTemplate(w, "developers.html", map[string]any{
-		"Base": pageBase{User: currentUser(r) != nil, Title: t.Title + " — " + i18n.T(pl.L, "page.brand"), Description: t.Lead,
-			Canonical: base + pl.P + "/developers", OGImage: brandOG(base, pl.L), OGWide: true, Alternates: s.alternates(r, "/developers")},
-		"L": pl.L, "P": pl.P, "Country": pl.Country,
+		"Base": meta,
+		"L":    pl.L, "P": pl.P, "Country": pl.Country,
 		"Title": t.Title, "Lead": t.Lead, "T": t, "BaseURL": base, "Email": email,
 		"Recipes": len(s.catalog.Recipes), "Countries": len(planner.Countries), "QuotaHour": apiHourQuota, "QuotaDay": apiDayQuota,
 	})

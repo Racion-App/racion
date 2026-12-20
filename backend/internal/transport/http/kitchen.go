@@ -190,6 +190,7 @@ func (s *Server) kitchenPage(w http.ResponseWriter, r *http.Request) {
 		"L":    pl.L, "P": pl.P, "Country": pl.Country, "Entry": e, "Groups": groups, "Count": len(kitchenArticles), "Cards": cards, "Measures": e.measures(), "LessonCalc": kitchenMath[e.Slug], "Examples": examples, "Jars": selection.Jars, "Notes": e.Note(), "Related": selection.Related, "Source": e.Source(), "IngredientName": s.catalog.Ingredients[e.Ingredient].Name,
 	}
 	data["Products"] = productLinks(s.catalog, e.Ingredient)
+	data["ExtraDishes"] = cookingLinks[e.path()]
 	name := "kitchen.html"
 	if chat {
 		name = "kitchen_chat.html"
