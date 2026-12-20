@@ -1,5 +1,14 @@
 [
  {
+  "version": "1.88",
+  "date": "2026-12-20",
+  "title": {"ru": "От продукта к рецепту и подсказкам", "en": "From ingredients to recipes and cooking tips"},
+  "items": {
+   "ru": ["В подборках по продуктам появились рецепты шефа Марата и советы из энциклопедии. Из рецепта можно перейти к нужному приёму, а из статьи выбрать блюдо для практики.", "Если страница по старой ссылке пропала, с неё можно сразу перейти к рецептам или на главную."],
+   "en": ["Ingredient collections now link to recipes by Chef Marat and tips from the kitchen guide. Open a technique from a recipe, or pick a dish to try it out.", "If an old link no longer works, you can go straight to the recipe catalogue or the home page."]
+  }
+ },
+ {
   "version": "1.87",
   "date": "2026-12-19",
   "title": {"ru": "Язык, регион и цены в одном месте", "en": "Language, region and prices in one place"},

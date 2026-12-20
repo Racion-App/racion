@@ -18,6 +18,7 @@
   </div>
 </header>
 
+{{template "kitchen-guides" .KitchenGuides}}
 {{range .Groups}}
 <section class="rpage__section colgroup" aria-labelledby="g-{{.Key}}">
   <div class="rpage__section-head">
@@ -35,6 +36,13 @@
   </div>
   <div class="rgrid rgrid--tight">{{range .Cards}}{{template "card" .}}{{end}}</div>
 </section>
+{{end}}
+
+{{with .ExtraDishes}}
+<nav class="food-guides rpage__section" aria-labelledby="more-dishes">
+  <h2 id="more-dishes">Ещё рецепты</h2>
+  <div>{{range .}}<a href="{{.Href}}">{{.Label}} →</a>{{end}}</div>
+</nav>
 {{end}}
 
 {{if .FAQ}}

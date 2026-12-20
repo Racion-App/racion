@@ -82,6 +82,7 @@
     {{else if eq .Entry.Kind "swap"}}<p>Пропорции взяты из справочника замен «Рациона». Учитывайте способ приготовления и состав продуктов.</p>{{end}}
     {{if .Source.Href}}<a href="{{.Source.Href}}" rel="noopener noreferrer" target="_blank">{{.Source.Label}} ↗</a>{{end}}
    </section>
+   {{with .ExtraDishes}}<nav class="kitchen-explain cook-related" aria-labelledby="try-recipes"><h2 id="try-recipes">Рецепты по теме</h2>{{range .}}<a href="{{.Href}}">{{.Label}} <span>→</span></a>{{end}}</nav>{{end}}
    {{if .Related}}<nav class="kitchen-explain cook-related" aria-label="Связанные статьи"><h2>Ещё для этих блюд</h2>{{range .Related}}<a href="/kitchen/{{.Slug}}">{{.Title}} <span>→</span></a>{{end}}</nav>{{end}}
    {{range .Products}}<a class="food-link" href="{{.Href}}">{{.Label}} · Калории, цена и хранение →</a>{{end}}
    <a class="cook-ask" href="/assistant?guide={{$article}}">Спросить помощника об этом продукте <span>↗</span></a>
@@ -141,3 +142,7 @@
 </div>
 <script src="/kitchen.js?v=showcase17" defer></script>
 {{template "foot" .}}
+
+{{define "kitchen-guides"}}
+{{with .}}<nav class="kitchen-links cook-recipe-links" aria-label="Из кулинарной энциклопедии">{{range .}}<a href="{{.Href}}">{{.Label}} →</a>{{end}}</nav>{{end}}
+{{end}}

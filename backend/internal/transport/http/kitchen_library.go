@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -271,9 +272,19 @@ func kitchenEvidence(cat *planner.Catalog, e kitchenEntry) (out guideEvidence) {
 			break
 		}
 	}
-	// Один разбор каждого сопутствующего продукта, даже если его используют в разных разделах.
+	// Сначала приёмы, подобранные к статье, затем общие продукты из примеров.
+	// Статьи из своего раздела уже показаны под рецептами.
+	var tips []kitchenEntry
+	for _, slug := range kitchenNext[e.Slug] {
+		if tip, ok := kitchenBySlug[slug]; ok {
+			tips = append(tips, tip)
+		}
+	}
 	for _, other := range kitchenArticles {
-		if other.Ingredient == e.Ingredient || shared[other.Ingredient] == 0 || other.IsLesson() {
+		if slices.Contains(kitchenNext[e.Slug], other.Slug) {
+			continue
+		}
+		if other.Kind == e.Kind || other.Ingredient == e.Ingredient || shared[other.Ingredient] == 0 || other.IsLesson() {
 			continue
 		}
 		out.Related = append(out.Related, other)
@@ -281,6 +292,7 @@ func kitchenEvidence(cat *planner.Catalog, e kitchenEntry) (out guideEvidence) {
 	sort.SliceStable(out.Related, func(i, j int) bool {
 		return shared[out.Related[i].Ingredient] > shared[out.Related[j].Ingredient]
 	})
+	out.Related = append(tips, out.Related...)
 	if len(out.Related) > 3 {
 		out.Related = out.Related[:3]
 	}
@@ -393,6 +405,24 @@ var kitchenFocus = map[string][]string{
 	"ground-beef": {"котлеты в аэрогриле"}, "ground-chicken": {"куриные котлеты", "котлеты из курицы"}, "beef": {"гуляш", "тушеная говядина"}, "turkey": {"индейка в сливочном"},
 	"chicken-breast": {"куриная грудка на сковороде"}, "chicken-thigh": {"куриные бедра"}, "salmon": {"лосось в духовке", "запеченный лосось"}, "shrimp": {"паста с креветками"},
 	"basil": {"песто"}, "mint": {"лимонад"}, "parsley": {"зеленый соус"}, "mustard": {"горчичная заправка"}, "ginger": {"имбирная заправка"}, "dill": {"картофель с укропом"},
+	"oven-potato": {"картофель дольками", "картофельные дольки"}, "mushroom-caps": {"фаршированные шампиньоны", "шампиньоны с начинкой"},
+	"mandoline": {"салат из капусты", "капустный салат"}, "cabbage-young": {"тушеная капуста", "щи из свежей капусты"},
+	"peppers-sweet": {"фаршированный перец", "перцы с начинкой", "фаршированные перцы"}, "tomato-pulp": {"томатный соус", "в томатном соусе"},
+	"zucchini-type": {"из кабачков", "кабачковые"}, "pumpkin-type": {"тыквенный суп", "суп из тыквы", "тыквенный пирог"},
+	"cucumber-peeled": {"салат из огурцов", "салат с огурцом", "дзадзики"}, "beet-cut": {"винегрет", "салат из свеклы"},
+	"apple-type": {"запеченные яблоки", "печеные яблоки", "яблочное пюре", "сушеные яблоки"}, "pear-ripe": {"грушей", "груши с", "из груш"},
+	"banana-type": {"банановый хлеб", "коктейль с бананом", "жареные бананы"}, "avocado-type": {"с авокадо", "из авокадо"},
+	"milk-choice": {"на молоке", "молочная каша", "молочный соус"}, "oats-water": {"овсянка на воде", "овсяная каша на воде"},
+	"oat-type": {"овсяная каша", "овсянка", "из овсяных хлопьев"}, "buckwheat-milk": {"гречка на молоке", "гречневая каша на молоке"},
+	"pasta-salad": {"салат с макаронами", "салат из макарон"}, "portion-pasta": {"паста с ", "паста болоньезе", "макароны с "},
+	"portion-pizza": {"пицца", "тесто для пиццы"}, "cumin": {"плов"}, "soup-pumpkin": {"тыквенный суп", "суп из тыквы"},
+	"sauce-mushroom": {"грибной соус", "грибном соусе"}, "sour-cream-type": {"сметанный соус", "в сметане", "сметанный крем"},
+	"fritters-fluffy": {"оладьи на кефире"}, "pancake-edge": {"тонкие блины", "блины на молоке"}, "syrniki-pan": {"сырники на сковороде"},
+	"waffle-iron": {"вафли", "вафельнице"}, "cookie-ginger": {"имбирное печенье"}, "dough-short": {"песочное печенье"},
+	"cocoa-type": {"какао", "шоколадный бисквит", "шоколадная глазурь"}, "chocolate-type": {"шоколадное печенье", "шоколадный кекс", "брауни"},
+	"dough-soda": {"пирог на кефире", "оладьи на кефире"}, "breadcrumbs": {"в сухарях", "в панировке"}, "salad-cucumber": {"битые огурцы"},
+	"drink-ginger": {"имбирный чай", "чай с имбирем"}, "drink-berry": {"брусничный морс", "морс из брусники"},
+	"drink-sea": {"облепиховый", "из облепихи"}, "drink-mocktail": {"мохито"}, "tea-spiced": {"пряный чай", "чай масала"},
 }
 
 func (e kitchenEntry) matches(title string) bool {
@@ -408,26 +438,26 @@ func kitchenRecipeLinks(r planner.Recipe) []recipeMenuLink {
 	if r.Own || r.Hidden || r.IsJar() || strings.HasPrefix(r.ID, "wean_") {
 		return nil
 	}
-	title := service.Norm(r.Title)
 	var links []recipeMenuLink
-	for _, e := range kitchenArticles {
-		if !e.matches(title) {
-			continue
-		}
+	add := func(e kitchenEntry) {
 		for _, ri := range r.Ingredients {
 			if ri.IngredientID == e.Ingredient && ri.Amount > 0 {
 				links = append(links, recipeMenuLink{e.Title, e.path()})
-				break
+				return
 			}
 		}
 	}
 	for _, lesson := range kitchenRecipeGuides[r.ID] {
+		add(lesson)
 		if len(links) >= 3 {
-			break
+			return links
 		}
-		for _, ri := range r.Ingredients {
-			if ri.IngredientID == lesson.Ingredient && ri.Amount > 0 {
-				links = append(links, recipeMenuLink{lesson.Title, lesson.path()})
+	}
+	title := service.Norm(r.Title)
+	for _, e := range kitchenArticles {
+		if e.matches(title) && e.Note().Recipe != r.ID {
+			add(e)
+			if len(links) >= 3 {
 				break
 			}
 		}

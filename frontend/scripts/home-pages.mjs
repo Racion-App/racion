@@ -13,7 +13,7 @@ import path from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { ArrowRight, Blocks, BookOpen, CalendarDays, ChevronDown, Heart, Info, Languages, LayoutGrid,
-  LayoutList, ListOrdered, MonitorSmartphone, ReceiptText, Sparkles, UserRound } from "lucide-react";
+  LayoutList, ListOrdered, MonitorSmartphone, ReceiptText, SearchX, Sparkles, UserRound } from "lucide-react";
 
 const dist = path.resolve("dist");
 const seo = JSON.parse(fs.readFileSync(path.resolve("home-seo.json"), "utf8"));
@@ -52,6 +52,7 @@ function toolInfo(lang, id) {
 }
 
 const SHELL_KEYS = ["brand", "brand.home", "nav.recipes", "nav.services", "coll.public.title", "account.profile", "studio.week", "studio.fav",
+  "page.404.title", "page.404.text", "page.foot.recipes", "page.err.home",
   "quiz.region", "quiz.stores.all", "next", "quiz.promise", "quiz.trust", "taste.title", "taste.hook", "fit.name", "fit.hook", "quiz.q1", "quiz.q1.hint", "quiz.q1.hint.RU", "quiz.country",
   "features.title", "features.home", "features.all", ...FEATURES.map((n) => `features.${n}.t`)];
 const shellFile = path.resolve("home-shell.json");
@@ -243,12 +244,51 @@ function render(lang, withShell) {
   return html;
 }
 
-// В приглашении есть адрес стола и имена гостей. Для него собираем отдельную
-// оболочку без сторонних счётчиков, включая пиксели для браузеров без JS.
+// Личный экран не должен выглядеть как ещё одна копия главной до старта React.
+function privatePage(html, lang) {
+  return html
+    .replace("<head>", '<head>\n    <meta name="robots" content="noindex,nofollow" />')
+    .replace(/<title>[^<]*<\/title>/, `<title>${esc(texts[lang].brand)}</title>`)
+    .replace(/<link rel="(?:canonical|alternate)"[^>]*>\s*/g, "")
+    .replace(/<meta (?:name="description"|name="twitter:[^"]+"|property="og:[^"]+")[^>]*>\s*/g, "")
+    .replace(/<script type="application\/ld\+json">[\s\S]*?<\/script>/, "")
+    .replace(/<noscript>\s*<main class="prerender">[\s\S]*?<\/main>\s*<\/noscript>/, "");
+}
+
+// Неизвестный адрес. Тот же экран, что в pages/NotFound.tsx, работает и без JS.
+function notFoundPage(lang) {
+  const t = texts[lang];
+  const p = lang === "ru" ? "" : "/" + lang;
+  return `<!doctype html>
+<html lang="${lang}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,follow">
+  <title>404 · ${esc(t["page.404.title"])} · ${esc(t.brand)}</title>
+  <link rel="stylesheet" href="/assets/app.css">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+</head>
+<body>
+  <main class="state errpage">
+    <div class="state__box">
+      <span class="errpage__icon" aria-hidden="true">${icon(SearchX, 28)}</span>
+      <span class="errpage__code num">404</span>
+      <h1 class="h2">${esc(t["page.404.title"])}</h1>
+      <p>${esc(t["page.404.text"])}</p>
+      <div class="errpage__actions">
+        <a class="btn btn-primary" href="${p}/recipes">${esc(t["page.foot.recipes"])}</a>
+        <a class="btn btn-soft" href="${p || "/"}">${esc(t["page.err.home"])}</a>
+      </div>
+    </div>
+  </main>
+</body>
+</html>`;
+}
+
+// В приглашении есть адрес стола и имена гостей. Убираем и счётчики, и пиксели без JS.
 function sharedTable(html) {
-  return withoutCounters(html)
-    .replace('content="same-origin"', 'content="no-referrer"')
-    .replace("<head>", '<head>\n    <meta name="robots" content="noindex,nofollow" />');
+  return withoutCounters(html).replace('content="same-origin"', 'content="no-referrer"');
 }
 
 // Публичный фитнес тоже исключаем из вебвизора, независимо от настроек индексации.
@@ -298,9 +338,11 @@ for (const lang of langs) {
   const dir = lang === "ru" ? dist : path.join(dist, lang);
   fs.mkdirSync(path.join(dir, "potluck"), { recursive: true });
   const app = render(lang, false);
+  fs.writeFileSync(path.join(dir, "404.html"), notFoundPage(lang));
+  const personal = privatePage(app, lang);
   if (lang === "ru") {
-    fs.writeFileSync(path.join(dist, "index.html"), app);
-    fs.writeFileSync(path.join(dist, "shared-table.html"), sharedTable(app));
+    fs.writeFileSync(path.join(dist, "index.html"), personal);
+    fs.writeFileSync(path.join(dist, "shared-table.html"), sharedTable(personal));
     fs.writeFileSync(path.join(dist, "home.html"), render(lang, true));
   } else {
     fs.writeFileSync(path.join(dir, "index.html"), render(lang, true));
@@ -309,6 +351,6 @@ for (const lang of langs) {
     const file = id === "potluck" ? "potluck/new.html" : id + ".html";
     fs.writeFileSync(path.join(dir, file), toolPage(app, lang, id));
   }
-  if (trainingLangs.includes(lang)) fs.writeFileSync(path.join(dir, "progress.html"), sharedTable(app));
+  if (trainingLangs.includes(lang)) fs.writeFileSync(path.join(dir, "progress.html"), sharedTable(personal));
 }
 console.log("home pages:", langs.join(" "), "| страж", guardHash);

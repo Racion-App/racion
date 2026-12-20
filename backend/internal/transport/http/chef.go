@@ -294,6 +294,7 @@ func chefList(r *http.Request, base string, data map[string]any) (pageBase, bool
 }
 func chefDetail(d chefDish, base string, data map[string]any) pageBase {
 	data["Dish"] = d
+	data["KitchenGuides"] = cookingLinks[d.Path]
 	var related []chefDish
 	for offset := 1; offset < len(chefs.recipes) && len(related) < 3; offset++ {
 		v := chefs.recipes[(chefs.bySlug[d.Slug]+offset)%len(chefs.recipes)]

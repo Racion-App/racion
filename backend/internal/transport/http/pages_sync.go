@@ -120,7 +120,11 @@ func (srv *Server) pageList() []service.Page {
 	localized("/collections", i18n.RU, []any{s.selectionIndex(), discoveryLinks})
 	localized("/recipes", i18n.RU, []any{discoveryLinks, kitchenRoot, kitchenChat, chefs.recipes})
 	for _, dish := range chefs.recipes {
-		localized(dish.Path, i18n.RU, []any{dish, dish.Image()})
+		version := []any{dish, dish.Image()}
+		if guides := cookingLinks[dish.Path]; len(guides) > 0 {
+			version = append(version, guides)
+		}
+		localized(dish.Path, i18n.RU, version)
 	}
 	productSync(cat, hashes, localized)
 	for _, entry := range kitchenPages() {
@@ -133,6 +137,9 @@ func (srv *Server) pageList() []service.Page {
 				linked = append(linked, hashes[ex.ID])
 			}
 			data := []any{entry, entry.Photo(), entry.Note(), entry.Source(), ev, linked}
+			if dishes := cookingLinks[entry.path()]; len(dishes) > 0 {
+				data = append(data, dishes)
+			}
 			if links := productLinks(cat, entry.Ingredient); len(links) > 0 {
 				data = append(data, links)
 			}
@@ -180,6 +187,12 @@ func (srv *Server) pageList() []service.Page {
 			ingredients = append(ingredients, topic, len(recipes), s.topicIngredientImage(topic), s.topicCover(topic, recipes))
 			if l == i18n.RU {
 				version = append(version, ingredientGuideIntro[topic.Slug], s.selectionsForTopic(topic.Slug))
+				if guides := topicGuides(topic); len(guides) > 0 {
+					version = append(version, guides)
+				}
+				if dishes := cookingLinks["/recipes/from/"+topic.Slug]; len(dishes) > 0 {
+					version = append(version, dishes)
+				}
 				if links := productLinks(cat, topic.IDs...); len(links) > 0 {
 					version = append(version, links)
 				}
