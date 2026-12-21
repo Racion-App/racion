@@ -1,5 +1,14 @@
 [
  {
+  "version": "1.89",
+  "date": "2026-12-21",
+  "title": {"ru": "Доставка продуктов через Купер", "en": "Grocery delivery with Kuper"},
+  "items": {
+   "ru": ["В списке покупок и корзине в России появилась карточка Купера. Нажми «Выбрать магазин», чтобы посмотреть, кто доставляет по твоему адресу. Список продуктов остаётся в «Рационе».", "Карточку можно скрыть на сутки. Она исчезнет сразу в обоих местах."],
+   "en": ["In Russia, you can now open Kuper from your shopping list or cart to see which stores deliver to your address. Your grocery list stays in Racion.", "Hide the card for 24 hours and it disappears from both places."]
+  }
+ },
+ {
   "version": "1.88",
   "date": "2026-12-20",
   "title": {"ru": "От продукта к рецепту и подсказкам", "en": "From ingredients to recipes and cooking tips"},

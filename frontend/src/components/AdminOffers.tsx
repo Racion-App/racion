@@ -1,14 +1,14 @@
 import { SuggestInput } from "./SuggestInput";
 import { useEffect, useState, type FormEvent } from "react";
-import { ExternalLink, Plus, Trash2 } from "lucide-react";
-import { api, ApiError } from "../lib/api";
-import type { Offer } from "../lib/types";
+import { ExternalLink, Plus, Truck, Trash2 } from "lucide-react";
+import { api, ApiError, kuperLinkErid } from "../lib/api";
+import type { Meta, Offer } from "../lib/types";
 import { AList, ARow } from "./AdminList";
 import { useConfirm } from "./Confirm";
 import { OfferCard } from "./OfferCard";
+import { kuperDraft, KuperCard } from "./KuperCard";
 import { PhotoField } from "./PhotoField";
 import { useT } from "../i18n";
-import type { Meta } from "../lib/types";
 
 // Рекламные предложения: конкретный товар или акция магазина. Показываются одним блоком там, где уместны:
 // у корзины (промокод на первый заказ), в рецепте (техника или продукт из рецепта), над списком покупок.
@@ -18,22 +18,36 @@ const EMPTY: Offer = { id: "", country: "RU", regions: [], place: "cart", match:
 const PLACES = ["cart", "recipe", "plan"] as const;
 
 export function AdminOffers({ onToast }: { onToast: (s: string) => void }) {
-  const { t } = useT();
+  const { t, lang } = useT();
+  const ru = lang === "ru";
   const confirm = useConfirm();
   const [list, setList] = useState<Offer[] | null>(null);
   const [editing, setEditing] = useState<Offer | "new" | null>(null);
-  const load = () => api.adminOffers().then(setList).catch((e: Error) => onToast(e.message));
+  const load = () => api.adminOffers().then(rows => setList(rows ?? [])).catch((e: Error) => onToast(e.message));
   useEffect(() => {
     void load();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (editing) {
-    return <OfferForm initial={editing === "new" ? null : editing} onSaved={() => { setEditing(null); onToast(t("admin.partners.saved")); void load(); }} onCancel={() => setEditing(null)} />;
+  const kuper = list?.find(o => o.id === kuperDraft.id);
+  const onSaved = (saved: Offer) => {
+    setList(rows => [saved, ...(rows ?? []).filter(o => o.id !== saved.id)]);
+    setEditing(null);
+    onToast(t("admin.partners.saved"));
+    void load();
+  };
+  const onCancel = () => setEditing(null);
+  if (editing && editing !== "new" && editing.id === kuperDraft.id) {
+    return <KuperForm initial={editing} onSaved={onSaved} onCancel={onCancel} />;
   }
+  if (editing) return <OfferForm initial={editing === "new" ? null : editing} onSaved={onSaved} onCancel={onCancel} />;
   return (
     <section className="admin__section">
-      <div className="admin__row">
-        <p className="admin__hint">{t("admin.offers.lead")}</p>
+      <p className="admin__hint">{t("admin.offers.lead")}</p>
+      <div className="ownform__actions">
+        <button type="button" className="btn btn-soft" disabled={!list} onClick={() => setEditing(kuper ?? { ...kuperDraft, active: false })}>
+          <Truck size={16} aria-hidden />
+          {kuper ? (ru ? "Настроить Купер" : "Edit Kuper") : (ru ? "Добавить Купер" : "Add Kuper")}
+        </button>
         <button type="button" className="btn btn-primary" onClick={() => setEditing("new")}>
           <Plus size={16} aria-hidden /> {t("admin.offers.add")}
         </button>
@@ -47,17 +61,17 @@ export function AdminOffers({ onToast }: { onToast: (s: string) => void }) {
               <>
                 <span className={`fi fi-${o.country.toLowerCase()}`} aria-hidden /> {o.title}
                 <span className="badge">{t("admin.offers.place." + o.place)}</span>
-                {o.regions.length > 0 && <span className="badge badge--moderator">{t("admin.offers.regions.n", { n: o.regions.length })}</span>}
+                {o.regions?.length > 0 && <span className="badge badge--moderator">{t("admin.offers.regions.n", { n: o.regions.length })}</span>}
                 {!o.active && <span className="badge badge--muted">{t("admin.coll.draft")}</span>}
               </>
             }
             meta={[o.promo && `${t("offer.promo")} ${o.promo}`, o.endsAt && `${t("admin.offers.until")} ${o.endsAt}`, o.url.replace(/^https:\/\//, "")].filter(Boolean).join(" · ")}
             onClick={() => setEditing(o)}
-            right={
+            right={o.url && o.id !== kuperDraft.id && (
               <a className="alist__id" href={o.url} target="_blank" rel="noopener nofollow" aria-label={o.title}>
                 <ExternalLink size={16} aria-hidden />
               </a>
-            }
+            )}
             actions={
               <button
                 type="button"
@@ -83,8 +97,89 @@ export function AdminOffers({ onToast }: { onToast: (s: string) => void }) {
   );
 }
 
+function KuperForm({ initial, onSaved, onCancel }: { initial: Offer; onSaved: (o: Offer) => void; onCancel: () => void }) {
+  const { t, lang } = useT();
+  const ru = lang === "ru";
+  const [o, setO] = useState<Offer>(() => ({ ...kuperDraft, url: initial.url, erid: initial.erid, active: initial.active }));
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const url = o.url.trim();
+  const erid = o.erid.trim();
+  const fromLink = kuperLinkErid(url);
+  const set = (patch: Partial<Pick<Offer, "url" | "erid" | "active">>) => {
+    setError("");
+    setO({ ...o, ...patch });
+  };
+  let issue = "";
+  if (o.active || url || erid) {
+    if (!url || fromLink === null) {
+      issue = ru ? "Вставьте готовую партнёрскую HTTPS-ссылку из кабинета Купера." : "Paste the final HTTPS tracking link from your Kuper dashboard.";
+    } else if (!fromLink) {
+      issue = ru ? "В ссылке нужен один параметр erid из 8–64 латинских букв и цифр." : "The link needs a single erid parameter with 8–64 letters (A–Z, a–z) or digits.";
+    } else if (erid !== fromLink) {
+      issue = ru ? "ERID должен совпадать с параметром erid в ссылке." : "The ERID must match the erid parameter in the link.";
+    }
+  }
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (issue || saving) return;
+    setSaving(true);
+    setError("");
+    try {
+      onSaved(await api.adminSaveOffer({ ...o, url, erid }));
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : String(err));
+    } finally {
+      setSaving(false);
+    }
+  };
+  return (
+    <form className="ownform" onSubmit={submit}>
+      <h2 className="ownform__title">{ru ? "Доставка Купера" : "Kuper delivery"}</h2>
+      <div className="ownform__actions">
+        <a className="admin__ext" href="https://cpa.kuper.ru/request-ord" target="_blank" rel="noopener noreferrer">
+          {ru ? "Запросить ERID" : "Request an ERID"} <ExternalLink size={14} aria-hidden />
+        </a>
+        <a className="admin__ext" href="https://cpa.kuper.ru/offers/ac5ff6f6-741e-4214-b798-98367c737318/menu/links" target="_blank" rel="noopener noreferrer">
+          {ru ? "Ссылки Купера" : "Kuper tracking links"} <ExternalLink size={14} aria-hidden />
+        </a>
+      </div>
+      <label className="auth__field">
+        <span>{ru ? "Партнёрская ссылка" : "Tracking link"}</span>
+        <input className="form-control" value={o.url} placeholder="https://…" inputMode="url" autoComplete="off" spellCheck={false}
+          disabled={saving} aria-invalid={!!issue && !fromLink}
+          onChange={e => set({ url: e.target.value, erid: kuperLinkErid(e.target.value.trim()) || "" })} />
+      </label>
+      <label className="auth__field">
+        <span>ERID</span>
+        <input className="form-control" value={o.erid} maxLength={64} autoComplete="off" spellCheck={false}
+          disabled={saving} aria-invalid={!!issue && !!fromLink} onChange={e => set({ erid: e.target.value })} />
+        <span className="quiz__hint">{ru ? "ERID подставится из ссылки. Для черновика можно оставить оба поля пустыми." : "ERID fills in from the link. You can leave both fields blank for a draft."}</span>
+      </label>
+      <button type="button" className="switch switch--big" role="switch" disabled={saving} aria-checked={o.active} onClick={() => set({ active: !o.active })}>
+        <span className="switch__text">
+          {ru ? "Активная карточка" : "Active card"}
+          <small>{ru ? "Появится в России, если выбран режим «Только Купер» или «Все»." : "Visible in Russia when ad visibility is set to Kuper only or All."}</small>
+        </span>
+        <span className="switch__track" aria-hidden><span className="switch__knob" /></span>
+      </button>
+      {(issue || error) && <p className="error-inline" role="alert">{issue || error}</p>}
+      <div className="auth__field">
+        <span>{t("admin.offers.preview")}</span>
+        <KuperCard offer={o} placement="preview" />
+      </div>
+      <div className="ownform__actions">
+        <button type="submit" className="btn btn-primary" disabled={saving || !!issue}>
+          {o.active ? t("admin.partners.save") : (ru ? "Сохранить черновик" : "Save draft")}
+        </button>
+        <button type="button" className="btn btn-soft" disabled={saving} onClick={onCancel}>{t("cancel")}</button>
+      </div>
+    </form>
+  );
+}
+
 function OfferForm({ initial, onSaved, onCancel }: { initial: Offer | null; onSaved: (o: Offer) => void; onCancel: () => void }) {
-  const { t } = useT();
+  const { t, lang } = useT();
   const [o, setO] = useState<Offer>(initial ?? EMPTY);
   const [meta, setMeta] = useState<Meta | null>(null);
   useEffect(() => {
@@ -100,8 +195,10 @@ function OfferForm({ initial, onSaved, onCancel }: { initial: Offer | null; onSa
   const hits = q ? regions.filter((r) => r.kind !== "rf" && !o.regions.includes(r.code) && r.name.toLowerCase().includes(q)).slice(0, 8) : [];
   const [matchText, setMatchText] = useState(() => (o.match ?? []).join(", "));
   const matchOptions = [...(meta?.equipment ?? []), ...(meta?.ingredients ?? [])];
+  const reserved = o.id.trim().toLowerCase() === kuperDraft.id;
   const submit = async (e: FormEvent) => {
     e.preventDefault();
+    if (reserved || saving) return;
     setError(null);
     setSaving(true);
     try {
@@ -119,7 +216,8 @@ function OfferForm({ initial, onSaved, onCancel }: { initial: Offer | null; onSa
       <div className="ownform__grid">
         <label className="auth__field">
           <span>ID</span>
-          <input className="form-control" value={o.id} onChange={(e) => set({ id: e.target.value })} pattern="[a-z0-9][a-z0-9_-]{1,63}" placeholder="ru_5ka_first" required disabled={!!initial} />
+          <input className="form-control" value={o.id} onChange={(e) => set({ id: e.target.value })} aria-invalid={reserved} pattern="[a-z0-9][a-z0-9_-]{1,63}" placeholder="ru_5ka_first" required disabled={!!initial} />
+          {reserved && <span className="error-inline" role="alert">{lang === "ru" ? "Этот ID занят. Для Купера откройте отдельную форму в списке предложений." : "This ID is reserved. Use the Kuper form in the offers list."}</span>}
         </label>
         <label className="auth__field">
           <span>{t("quiz.q1")}</span>
@@ -225,7 +323,7 @@ function OfferForm({ initial, onSaved, onCancel }: { initial: Offer | null; onSa
           <span className="switch__track" aria-hidden><span className="switch__knob" /></span>
         </button>
       </div>
-      {o.title && o.url && (
+      {!reserved && o.title && o.url && (
         <div className="auth__field">
           <span>{t("admin.offers.preview")}</span>
           <OfferCard offer={o} />
@@ -233,7 +331,7 @@ function OfferForm({ initial, onSaved, onCancel }: { initial: Offer | null; onSa
       )}
       {error && <p className="error-inline">{error}</p>}
       <div className="ownform__actions">
-        <button type="submit" className="btn btn-primary" disabled={saving}>{t("admin.partners.save")}</button>
+        <button type="submit" className="btn btn-primary" disabled={saving || reserved}>{t("admin.partners.save")}</button>
         <button type="button" className="btn btn-soft" onClick={onCancel}>{t("cancel")}</button>
       </div>
     </form>

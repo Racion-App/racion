@@ -74,22 +74,23 @@ func (s *Server) adminDeletePartner(w http.ResponseWriter, r *http.Request) {
 // Рекламные предложения для контекста: place=cart|recipe|plan, country, region (код Росстата из плана;
 // без него — регион по IP), match — id техники и продуктов страницы через запятую.
 func (s *Server) offers(w http.ResponseWriter, r *http.Request) {
+	mode := s.svc.Ads.Mode(r.Context())
+	w.Header().Set("Cache-Control", "private, max-age=60")
+	if !mode.Enabled && !mode.KuperOnly {
+		writeJSON(w, 200, []domain.Offer{})
+		return
+	}
 	q := r.URL.Query()
 	country := strings.ToUpper(q.Get("country"))
 	if len(country) != 2 {
 		pl, _ := s.localeFromPath(r)
 		country = pl.Country.Code
 	}
-	oq := service.OfferQuery{Country: country, Place: q.Get("place"), Region: q.Get("region")}
+	oq := service.OfferQuery{Country: country, Place: q.Get("place"), Region: q.Get("region"), KuperOnly: mode.KuperOnly}
 	if m := strings.TrimSpace(q.Get("match")); m != "" {
 		oq.Match = strings.Split(m, ",")
 	}
 	s.fillRegion(r, &oq)
-	w.Header().Set("Cache-Control", "private, max-age=60")
-	if !s.svc.Ads.Enabled(r.Context()) {
-		writeJSON(w, 200, []domain.Offer{})
-		return
-	}
 	writeJSON(w, 200, s.svc.Offers.Pick(r.Context(), oq, 1))
 }
 
@@ -152,22 +153,20 @@ func (s *Server) adminDeleteOffer(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(204)
 }
 
-// Общий выключатель рекламы: GET → {enabled}, PUT {enabled} — только с правом partners.
+// Старый запрос с одним полем enabled продолжает включать и выключать всю рекламу.
 func (s *Server) adminAds(w http.ResponseWriter, r *http.Request) {
 	if s.requirePerm(w, r, service.PermPartners) == nil {
 		return
 	}
 	if r.Method == http.MethodPut {
-		var in struct {
-			Enabled bool `json:"enabled"`
-		}
+		var in service.AdsMode
 		if !decode(w, r, 1<<10, &in) {
 			return
 		}
-		if err := s.svc.Ads.SetEnabled(r.Context(), in.Enabled); err != nil {
+		if err := s.svc.Ads.SetMode(r.Context(), in); err != nil {
 			s.fail(w, r, err)
 			return
 		}
 	}
-	writeJSON(w, 200, map[string]bool{"enabled": s.svc.Ads.Enabled(r.Context())})
+	writeJSON(w, 200, s.svc.Ads.Mode(r.Context()))
 }

@@ -4,6 +4,25 @@ import { getLang, tStatic } from "../i18n";
 import { dinnerText } from "../i18n/dinner";
 import type { SwapContext, SwapOption, TasteSignal } from "./types";
 
+export type AdsSettings = { enabled: boolean; kuperOnly: boolean };
+
+// Повторяет validateKuperOffer на сервере. null — неверный URL, "" — ошибка
+// маркировки. Сохраняем исходную ссылку, не меняя порядок и кодировку параметров.
+export function kuperLinkErid(raw: string): string | null {
+  try {
+    if (!/^https:\/\/[a-z0-9.-]+(?::\d+)?(?:[/?#]|$)/i.test(raw) || /[\s\\]/.test(raw) || /[{}\r\n]/.test(decodeURIComponent(raw))) return null;
+    const url = new URL(raw);
+    const host = url.hostname.replace(/\.$/, "");
+    if (!/^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]([a-z0-9-]{0,61}[a-z0-9])?$/.test(host)
+      || /^(?:(?:www|m)\.)?kuper\.ru$/.test(host) || /(^|\.)cpa\.kuper\.ru$/.test(host)) return null;
+    const ids = [...url.searchParams].filter(([key]) => key.toLowerCase() === "erid");
+    if (url.search.includes(";") || ids.length !== 1 || ids[0][0] !== "erid" || !/^[a-zA-Z0-9]{8,64}$/.test(ids[0][1])) return "";
+    return ids[0][1];
+  } catch {
+    return null;
+  }
+}
+
 export class ApiError extends Error {
   status: number;
   constructor(status: number, message: string) {
@@ -197,8 +216,8 @@ export const api = {
     if (match?.length) q.set("match", match.join(","));
     return request<Offer[]>(`/api/offers?${q}`);
   },
-  adminAds: () => request<{ enabled: boolean }>("/api/admin/ads"),
-  adminSetAds: (enabled: boolean) => request<{ enabled: boolean }>("/api/admin/ads", { method: "PUT", body: JSON.stringify({ enabled }) }),
+  adminAds: () => request<AdsSettings>("/api/admin/ads"),
+  adminSetAds: (settings: AdsSettings) => request<AdsSettings>("/api/admin/ads", { method: "PUT", body: JSON.stringify(settings) }),
   adminOffers: () => request<Offer[]>("/api/admin/offers"),
   adminSaveOffer: (body: Offer) => request<Offer>("/api/admin/offers", { method: "POST", body: JSON.stringify(body) }),
   adminDeleteOffer: (id: string) => request<void>(`/api/admin/offers/${encodeURIComponent(id)}`, { method: "DELETE" }),

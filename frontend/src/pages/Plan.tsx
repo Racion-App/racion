@@ -4,6 +4,8 @@ import { AlertCircle, ArrowLeft, ArrowLeftRight, Baby, CalendarOff, CalendarPlus
 import { SiteFooter } from "../components/SiteFooter";
 import { InstallNudge } from "../components/InstallSheet";
 import { OfferCard, useOffer } from "../components/OfferCard";
+import { KuperCard, kuperDraft } from "../components/KuperCard";
+import { partnersHidden } from "../lib/partners";
 import { TopBar } from "../components/TopBar";
 import { MenuPoster } from "../components/MenuPoster";
 import { sharedDishIds } from "../lib/sharedWeek";
@@ -554,6 +556,8 @@ function PlanView({ id }: { id: string }) {
     for (const e of extras) if (!checked[`extra:${e.id}`]) out.push({ id: `extra:${e.id}`, name: e.name, qty: e.qty });
     return out;
   }, [plan, checked, extras, lang, supplies]);
+  const region = plan?.params.region || plan?.priceSource.regionCode;
+  const cartOffer = useOffer("cart", (storeMode || cartOpen) && cartItems.length ? plan?.country.code : undefined, region || undefined);
 
   // Едоки показываются, когда семья неоднородная: разные цели, доли или приёмы дома, или есть имена.
   const family = useMemo(() => {
@@ -611,8 +615,9 @@ function PlanView({ id }: { id: string }) {
 
   const dishCount = plan.days.reduce((n, d) => n + d.dishes.filter((x) => !x.leftover).length, 0);
   const canPlanNextWeek = !shared && !plan.occasion && !plan.basket && bought.n > 0 && plan.days.length > 0;
-  const region = plan.params.region || plan.priceSource.regionCode;
-  const delivery = localGroceryDelivery(plan.country.code, region);
+  const delivery = localGroceryDelivery(plan.country.code, region ?? "");
+  const offer = cartOffer?.id === kuperDraft.id && (delivery || lang !== "ru" || plan.country.code !== "RU" || partnersHidden()) ? null : cartOffer;
+  const kuper = storeMode && offer?.id === kuperDraft.id ? <KuperCard offer={offer} placement="list" /> : null;
 
   // меню только для детей: взрослых нет, семейных блюд нет — взрослые цифры (цель, ккал, минуты у плиты) не показываем
 
@@ -740,7 +745,7 @@ function PlanView({ id }: { id: string }) {
         onApply={recipeId => swap(picker.day, picker.dish.slot, recipeId)} />}
       <RecipeSheet recipeId={selectedRecipe?.id ?? null} portions={selectedRecipe?.portions ?? 1} country={plan.country.code} ingredientId={selectedRecipe?.ingredientId} onClose={() => selectRecipe(null)} />
       {user && <PlanChat planId={plan.id} open={chatOpen} onClose={() => setChatOpen(false)} onPlan={(p) => { setPlan(p); setToast(t("chat.applied")); }} />}
-      <CartSheet open={cartOpen} onClose={() => setCartOpen(false)} planId={plan.id} storeCart={!!plan.priceSource.store} storeCode={plan.store.code} storeName={plan.store.name} country={plan.country.code} region={region || undefined} delivery={delivery} items={cartItems} onToast={setToast} />
+      <CartSheet open={cartOpen} onClose={() => setCartOpen(false)} planId={plan.id} storeCart={!!plan.priceSource.store} storeCode={plan.store.code} storeName={plan.store.name} country={plan.country.code} offer={offer} delivery={delivery} items={cartItems} onToast={setToast} />
     </>
   );
   const offlineStatus = (!online || pending > 0) && (
@@ -764,7 +769,7 @@ function PlanView({ id }: { id: string }) {
   if (standardWeek && !details) {
     return (
       <>
-        <WeekWorkspace plan={plan} store={storeMode} onStore={setMode} shared={shared}
+        <WeekWorkspace plan={plan} store={storeMode} onStore={setMode} shared={shared} deliveryOffer={kuper}
           menuAction={startOwnWeek || story}
           purchase={purchase} boughtExtras={extras.filter(e => checked["extra:" + e.id]).length}
           extraCount={extras.length} additions={shoppingExtras} offlineStatus={offlineStatus}
@@ -1218,7 +1223,7 @@ function PlanView({ id }: { id: string }) {
               })}
             </div>
           )}
-          {planOffer && <OfferCard offer={planOffer} compact />}
+          {planOffer ? <OfferCard offer={planOffer} compact /> : kuper}
           {plan.shopping.map((g) => (
             <div className="list__group" key={g.category}>
               <div className="list__cat">
