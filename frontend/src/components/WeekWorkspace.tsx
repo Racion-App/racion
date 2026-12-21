@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { ArrowLeft, ArrowLeftRight, ArrowRight, CalendarDays, CalendarOff, ChartPie, Check, ChevronDown, ChevronRight, CircleCheckBig, LayoutGrid, PackageCheck, RefreshCw, Rows3, Search, Share2, ShoppingBasket, Sparkles, Store, ThumbsDown, Users } from "lucide-react";
 import { intlLocale, useT } from "../i18n";
@@ -21,6 +21,7 @@ type Props = {
   store: boolean;
   shared: boolean;
   menuAction?: ReactNode;
+  deliveryOffer?: ReactNode;
   onStore: (shop: boolean) => void;
   purchase: { hasBudget: boolean; used: number; leftover: number };
   onShare: () => void;
@@ -70,6 +71,14 @@ export function WeekWorkspace(props: Props) {
   const [busy, setBusy] = useState(false);
   const [query, search] = useState("");
   const [filter, setFilter] = useState<"all" | "left" | "cart">("all");
+  // На телефоне первыми остаются поиск и продукты, даже при медленном ответе с рекламой.
+  const [singleColumn, setSingleColumn] = useState(() => window.matchMedia("(max-width: 760px)").matches);
+  useEffect(() => {
+    const layout = window.matchMedia("(max-width: 760px)");
+    const changed = () => setSingleColumn(layout.matches);
+    layout.addEventListener("change", changed);
+    return () => layout.removeEventListener("change", changed);
+  }, []);
   const doneKey = "racion.cooked." + plan.id;
   const [cooked, setCooked] = useState<string[]>(() => readJSON(doneKey, []));
   const dishKey = (d: number, i: number) => {
@@ -198,17 +207,20 @@ export function WeekWorkspace(props: Props) {
           </div>
           <button type="button" className="wk-soft wk-desktop" onClick={() => show("departments")}><Rows3 size={18} />{t("week.departments")}</button>
           <button type="button" className="wk-primary wk-desktop" onClick={props.onCart}>{t("cart.button")}</button>
+          {!singleColumn && props.deliveryOffer}
         </aside>
         <div className="wk-items">
           <label className="wk-search"><Search size={18} aria-hidden /><input type="search" value={query} onChange={e => search(e.target.value)}
             aria-label={t("own.ingredients.search")} placeholder={t("own.ingredients.search")} /></label>
           <div className="wk-filters">{filters.map(([id, title]) =>
             <button type="button" key={id} aria-pressed={filter === id} onClick={() => setFilter(id)}>{title}</button>)}</div>
-          {visible.map(g => <section key={g.category} id={"wk-group-" + g.category} className="wk-group">
+          {visible.map((g, group) => <section key={g.category} id={"wk-group-" + g.category} className="wk-group">
             <h2>{g.label}</h2>
-            {g.items.map(it => <ShoppingItem key={it.ingredientId} plan={plan} item={it}
-              checked={!!checked[it.ingredientId]} onCheck={onCheck} onRecipe={onRecipe}
-              initialOpen={firstItem === it.ingredientId && store} />)}
+            {g.items.map((it, i) => <Fragment key={it.ingredientId}>
+              <ShoppingItem plan={plan} item={it} checked={!!checked[it.ingredientId]} onCheck={onCheck} onRecipe={onRecipe}
+                initialOpen={firstItem === it.ingredientId && store} />
+              {singleColumn && !q && filter === "all" && group === 0 && i === Math.min(1, g.items.length - 1) && props.deliveryOffer}
+            </Fragment>)}
           </section>)}
           {!visible.length && <div className="wk-group">
             <h2>{!q && filter === "left" && count === n ? t("cart.empty") : t("catalog.empty")}</h2>

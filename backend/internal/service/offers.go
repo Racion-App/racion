@@ -35,11 +35,12 @@ func NewOffers(repo OfferRepo) *Offers { return &Offers{repo: repo} }
 // OfferQuery — контекст показа: страна обязательна; Region и его родитель (город → область) — чтобы
 // региональная акция совпала и по городу, и по области; Match — техника и продукты страницы.
 type OfferQuery struct {
-	Country string
-	Region  string
-	Parent  string
-	Place   string
-	Match   []string
+	Country   string
+	Region    string
+	Parent    string
+	Place     string
+	Match     []string
+	KuperOnly bool // выставляется сервером, фильтруем до сортировки и лимита
 }
 
 func (o *Offers) all(ctx context.Context) ([]domain.Offer, error) {
@@ -73,6 +74,12 @@ func (o *Offers) Pick(ctx context.Context, q OfferQuery, limit int) []domain.Off
 	out := []domain.Offer{}
 	for _, x := range list {
 		if !x.Active || x.Country != q.Country || x.Place != q.Place {
+			continue
+		}
+		if q.KuperOnly && x.ID != kuperOfferID {
+			continue
+		}
+		if x.ID == kuperOfferID && validateKuperOffer(x) != nil {
 			continue
 		}
 		if x.StartsAt != nil && *x.StartsAt > today || x.EndsAt != nil && *x.EndsAt < today {
@@ -143,7 +150,11 @@ func (o *Offers) Save(ctx context.Context, x domain.Offer) (domain.Offer, error)
 	case len([]rune(x.Body)) > 300:
 		return x, &domain.ValidationError{Key: "admin.offers.err.body"}
 	}
-	if u, err := url.Parse(x.URL); err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" {
+	if x.ID == kuperOfferID {
+		if err := validateKuperOffer(x); err != nil {
+			return x, err
+		}
+	} else if u, err := url.Parse(x.URL); err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" {
 		return x, &domain.ValidationError{Key: "admin.offers.err.url"}
 	}
 	if x.Image != "" {
@@ -158,7 +169,7 @@ func (o *Offers) Save(ctx context.Context, x domain.Offer) (domain.Offer, error)
 			}
 		}
 	}
-	if x.Affiliate && x.Country == "RU" && x.Erid == "" {
+	if x.ID != kuperOfferID && x.Affiliate && x.Country == "RU" && x.Erid == "" {
 		return x, &domain.ValidationError{Key: "admin.offers.err.erid"}
 	}
 	if err := o.repo.Upsert(ctx, x); err != nil {

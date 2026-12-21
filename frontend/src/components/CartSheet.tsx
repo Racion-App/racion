@@ -4,9 +4,10 @@ import { Sheet } from "./Sheet";
 import { cartTargets, searchURL, type CartTarget } from "../lib/cart";
 import { track } from "../lib/analytics";
 import { api } from "../lib/api";
-import type { StoreCart } from "../lib/types";
+import type { Offer, StoreCart } from "../lib/types";
 import { partnersFor } from "../lib/partners";
-import { OfferCard, useOffer } from "./OfferCard";
+import { OfferCard } from "./OfferCard";
+import { KuperCard, kuperDraft } from "./KuperCard";
 import { useT } from "../i18n";
 
 // «Собрать корзину»: выбор магазина или доставки, список ещё не купленного со ссылками на поиск
@@ -15,7 +16,7 @@ import { useT } from "../i18n";
 
 type Item = { id: string; name: string; qty: string };
 
-export function CartSheet({ open, onClose, planId, storeCart, storeCode, storeName, country, region, delivery, items, onToast }: { open: boolean; onClose: () => void; planId: string; storeCart: boolean; storeCode: string; storeName: string; country: string; region?: string; delivery?: CartTarget; items: Item[]; onToast: (s: string) => void }) {
+export function CartSheet({ open, onClose, planId, storeCart, storeCode, storeName, country, offer, delivery, items, onToast }: { open: boolean; onClose: () => void; planId: string; storeCart: boolean; storeCode: string; storeName: string; country: string; offer: Offer | null; delivery?: CartTarget; items: Item[]; onToast: (s: string) => void }) {
   const { t } = useT();
   // корзина сети ссылкой: только продукты из списка, свои позиции («молоко для кофе») сеть не знает
   const ids = useMemo(() => items.filter((i) => !i.id.startsWith("extra:")).map((i) => i.id), [items]);
@@ -41,7 +42,6 @@ export function CartSheet({ open, onClose, planId, storeCart, storeCode, storeNa
       setBusy(false);
     }
   };
-  const offer = useOffer("cart", open ? country : undefined, region);
   const [extra, setExtra] = useState<CartTarget[]>([]);
   useEffect(() => {
     if (!open) return;
@@ -98,6 +98,7 @@ export function CartSheet({ open, onClose, planId, storeCart, storeCode, storeNa
           {err && <p className="error-inline" role="alert">{err}</p>}
         </section>
       )}
+      {open && offer?.id === kuperDraft.id && <KuperCard offer={offer} placement="cart" />}
       {targets.length > 0 && (
         <div className="segmented cart__targets" role="radiogroup" aria-label={t("cart.where")}>
           {targets.map((x) => (
@@ -113,7 +114,7 @@ export function CartSheet({ open, onClose, planId, storeCart, storeCode, storeNa
           {t("offer.open")} · {target.name} <ExternalLink size={14} aria-hidden />
         </a>
       )}
-      {offer && <OfferCard offer={offer} compact />}
+      {open && offer && offer.id !== kuperDraft.id && <OfferCard offer={offer} compact />}
       <ul className="cart__list">
         {items.map((i) => (
           <li key={i.id} className="cart__item">

@@ -9,17 +9,20 @@ import { useT } from "../i18n";
 // Подпись «Реклама» и erid обязательны для партнёрских (закон о рекламе РФ). Одно предложение на место.
 
 export function useOffer(place: Offer["place"], country: string | undefined, region?: string, match?: string[]) {
-  const [offer, setOffer] = useState<Offer | null>(null);
-  const key = (match ?? []).join(",");
+  const [result, setResult] = useState<{ key: string; offer: Offer } | null>(null);
+  const key = JSON.stringify([place, country, region, match ?? []]);
   useEffect(() => {
+    setResult(null);
     if (!country) return;
     let alive = true;
-    api.offers(place, country, region, match).then((list) => alive && setOffer(list[0] ?? null)).catch(() => undefined);
+    api.offers(place, country, region, match).then((list) => {
+      if (alive && list?.[0]) setResult({ key, offer: list[0] });
+    }).catch(() => undefined);
     return () => {
       alive = false;
     };
   }, [place, country, region, key]); // eslint-disable-line react-hooks/exhaustive-deps
-  return offer;
+  return result?.key === key ? result.offer : null;
 }
 
 export function OfferCard({ offer, compact }: { offer: Offer; compact?: boolean }) {
