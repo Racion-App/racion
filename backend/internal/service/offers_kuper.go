@@ -11,7 +11,7 @@ import (
 const kuperOfferID = "kuper-b2c"
 
 var (
-	kuperErid = regexp.MustCompile(`^[a-zA-Z0-9]{8,40}$`)
+	kuperErid = regexp.MustCompile(`^[a-zA-Z0-9]{8,64}$`)
 	kuperHost = regexp.MustCompile(`^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]([a-z0-9-]{0,61}[a-z0-9])?$`)
 )
 

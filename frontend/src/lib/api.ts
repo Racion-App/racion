@@ -16,7 +16,7 @@ export function kuperLinkErid(raw: string): string | null {
     if (!/^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]([a-z0-9-]{0,61}[a-z0-9])?$/.test(host)
       || /^(?:(?:www|m)\.)?kuper\.ru$/.test(host) || /(^|\.)cpa\.kuper\.ru$/.test(host)) return null;
     const ids = [...url.searchParams].filter(([key]) => key.toLowerCase() === "erid");
-    if (url.search.includes(";") || ids.length !== 1 || ids[0][0] !== "erid" || !/^[a-zA-Z0-9]{8,40}$/.test(ids[0][1])) return "";
+    if (url.search.includes(";") || ids.length !== 1 || ids[0][0] !== "erid" || !/^[a-zA-Z0-9]{8,64}$/.test(ids[0][1])) return "";
     return ids[0][1];
   } catch {
     return null;

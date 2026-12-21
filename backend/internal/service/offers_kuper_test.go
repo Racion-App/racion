@@ -63,6 +63,34 @@ func TestKuperDraftAndActivation(t *testing.T) {
 	}
 }
 
+func TestKuperEridLength(t *testing.T) {
+	for _, tc := range []struct {
+		length int
+		valid  bool
+	}{{7, false}, {8, true}, {46, true}, {64, true}, {65, false}} {
+		x := kuperFixture()
+		erid := "Test42" + strings.Repeat("x", tc.length-6)
+		x.URL = strings.Replace(x.URL, x.Erid, erid, 1)
+		x.Erid = erid
+		s := NewOffers(&kuperTestRepo{})
+		_, err := s.Save(t.Context(), x)
+		if !tc.valid {
+			if err == nil {
+				t.Errorf("accepted ERID of length %d", tc.length)
+			}
+			continue
+		}
+		if err != nil {
+			t.Errorf("ERID of length %d: %v", tc.length, err)
+			continue
+		}
+		got := s.Pick(t.Context(), OfferQuery{Country: "RU", Place: "cart", KuperOnly: true}, 1)
+		if len(got) != 1 || got[0].Erid != erid || got[0].URL != x.URL {
+			t.Errorf("ERID of length %d or its link changed", tc.length)
+		}
+	}
+}
+
 func TestKuperRejectsInvalidCampaigns(t *testing.T) {
 	for name, change := range map[string]func(*domain.Offer){
 		"country":              func(x *domain.Offer) { x.Country = "BY" },

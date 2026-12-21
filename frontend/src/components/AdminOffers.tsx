@@ -115,7 +115,7 @@ function KuperForm({ initial, onSaved, onCancel }: { initial: Offer; onSaved: (o
     if (!url || fromLink === null) {
       issue = ru ? "Вставьте готовую партнёрскую HTTPS-ссылку из кабинета Купера." : "Paste the final HTTPS tracking link from your Kuper dashboard.";
     } else if (!fromLink) {
-      issue = ru ? "В ссылке нужен один параметр erid из 8–40 латинских букв и цифр." : "The link needs a single erid parameter with 8–40 letters (A–Z, a–z) or digits.";
+      issue = ru ? "В ссылке нужен один параметр erid из 8–64 латинских букв и цифр." : "The link needs a single erid parameter with 8–64 letters (A–Z, a–z) or digits.";
     } else if (erid !== fromLink) {
       issue = ru ? "ERID должен совпадать с параметром erid в ссылке." : "The ERID must match the erid parameter in the link.";
     }
@@ -152,7 +152,7 @@ function KuperForm({ initial, onSaved, onCancel }: { initial: Offer; onSaved: (o
       </label>
       <label className="auth__field">
         <span>ERID</span>
-        <input className="form-control" value={o.erid} maxLength={40} autoComplete="off" spellCheck={false}
+        <input className="form-control" value={o.erid} maxLength={64} autoComplete="off" spellCheck={false}
           disabled={saving} aria-invalid={!!issue && !!fromLink} onChange={e => set({ erid: e.target.value })} />
         <span className="quiz__hint">{ru ? "ERID подставится из ссылки. Для черновика можно оставить оба поля пустыми." : "ERID fills in from the link. You can leave both fields blank for a draft."}</span>
       </label>
