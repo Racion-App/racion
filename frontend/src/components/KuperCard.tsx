@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ArrowUpRight, ChevronDown, X } from "lucide-react";
 import { track } from "../lib/analytics";
 import { kuperLinkErid } from "../lib/api";
@@ -25,6 +25,17 @@ function isReady(offer: Offer) {
   return kuperLinkErid(offer.url) === offer.erid;
 }
 
+function rendered(el: HTMLElement | null | undefined) {
+  if (!el?.offsetWidth || !el.offsetHeight) return false;
+  const style = getComputedStyle(el);
+  return style.visibility === "visible" && style.opacity !== "0";
+}
+
+function contentParts(card: HTMLElement) {
+  const action = card.querySelector("a");
+  return [action, action?.querySelector("img"), action?.querySelector("strong"), action?.querySelector("b")];
+}
+
 export function KuperCard({ offer, placement }: { offer: Offer; placement: Placement }) {
   const preview = placement === "preview";
   const [hidden, setHidden] = useState(() => !preview && readJSON(hideKey, 0) > Date.now());
@@ -33,6 +44,23 @@ export function KuperCard({ offer, placement }: { offer: Offer; placement: Place
   const shown = useRef(false);
   const visible = preview || (!hidden && isReady(offer));
   const id = offer.id;
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || !visible || preview) return;
+    // Ссылка может исчезнуть уже после загрузки. Убираем и обрамление,
+    // но не запоминаем это как отказ пользователя от рекламы на сутки.
+    const parts = contentParts(el);
+    const check = () => {
+      if (rendered(el) && !parts.every(rendered)) setHidden(true);
+    };
+    check();
+    if (!("ResizeObserver" in window)) return;
+    const observer = new ResizeObserver(check);
+    // Закрытый диалог корзины до showModal() не имеет размеров.
+    observer.observe(el);
+    parts.forEach(part => { if (part) observer.observe(part); });
+    return () => observer.disconnect();
+  }, [visible, preview]);
   useEffect(() => {
     if (preview || hidden) return;
     // У списка и открытой поверх него корзины одна настройка показа.
@@ -51,7 +79,11 @@ export function KuperCard({ offer, placement }: { offer: Offer; placement: Place
       if (!inView || shown.current || document.hidden) return;
       timer = window.setTimeout(() => {
         const dialog = document.querySelector("dialog[open]");
-        if (document.hidden || (dialog && !el.closest("dialog[open]"))) return;
+        if (document.hidden || (dialog && !el.closest("dialog[open]")) || !rendered(el)) return;
+        if (!contentParts(el).every(rendered)) {
+          setHidden(true);
+          return;
+        }
         shown.current = true;
         observer.disconnect();
         track("offer_view", { id, placement });

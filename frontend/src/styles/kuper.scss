@@ -93,7 +93,14 @@
     p { margin: 0; color: var(--muted); font-size: inherit; }
     b { display: block; color: var(--leaf); font-weight: 650; }
   }
-  &__id { display: block; margin: -1px 12px 9px; color: var(--muted); font-size: 11px; overflow-wrap: anywhere; }
+  &__id {
+    display: block;
+    margin: -1px 12px 9px;
+    color: var(--muted);
+    font-size: 11px;
+    word-break: break-all;
+    text-wrap: balance;
+  }
   @media (hover: hover) {
     button.kuper__hide:hover { background: var(--edge); }
     a.kuper__action[href]:hover b { background: #0c4624; }
