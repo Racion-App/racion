@@ -32,7 +32,7 @@
       {{if not .KidAges}}<a class="btn btn-primary btn-lg" href="{{.PlanHref}}"{{if ne .Col.Slug "cocktails"}} data-plan-entry="collection"{{end}}>{{if .PlanLabel}}{{.PlanLabel}}{{else}}{{t .L "coll.week"}}{{end}}</a>{{end}}
       <button type="button" class="btn btn-soft btn-lg" data-share-page aria-label="{{t .L "social.share"}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" x2="12" y1="2" y2="15"/></svg> {{t .L "social.share"}}</button>
     </div>
-    {{if eq .Col.Slug "cocktails"}}<nav class="jarnav" aria-label="{{.Col.Name}}">{{range .Groups}}<a class="chip chip--sm" href="#g-{{.Key}}">{{.Title}} <span class="num">{{len .Cards}}</span></a>{{end}}</nav>{{end}}
+    {{if eq .Col.Slug "cocktails" "everyday-plates"}}<nav class="jarnav" aria-label="{{.Col.Name}}">{{range .Groups}}<a class="chip chip--sm" href="#g-{{.Key}}">{{.Title}} <span class="num">{{len .Cards}}</span></a>{{end}}</nav>{{end}}
     {{with .Selections}}{{template "selection-links" .}}{{end}}
     {{if .Starters}}<p class="agesec__lead"><a href="#quick-party">{{.QuickMenu.Title}}</a></p>{{end}}
     {{if .Text.Intro}}<div class="coltext">{{range .Text.Intro}}<p>{{.}}</p>{{end}}</div>{{end}}
