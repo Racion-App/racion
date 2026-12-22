@@ -2,6 +2,7 @@ import { useState } from "react";
 import { ArrowRight, ChefHat, ChevronRight, Clock3, Flame } from "lucide-react";
 import { useT } from "../i18n";
 import { approx } from "../lib/format";
+import { priceHintKey } from "../lib/preferences";
 import type { Country, Meta } from "../lib/types";
 import { Welcome } from "./Welcome";
 import { Sheet } from "./Sheet";
@@ -64,7 +65,7 @@ function Example({ sample, country }: { sample: Sample; country: Country }) {
               : <div key={meal.slot} className="home-week__meal">{row}</div>;
           })}
         </div>
-        <p>{t(country.code === "RU" ? "quiz.q1.hint.RU" : "quiz.q1.hint")}</p>
+        <p>{t(priceHintKey(country.code))}</p>
         <button type="button" className="btn btn-primary" onClick={() => {
           show(false);
           requestAnimationFrame(() => document.getElementById("home-planner")?.scrollIntoView({ block: "start" }));

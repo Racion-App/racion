@@ -54,7 +54,7 @@ function toolInfo(lang, id) {
 
 const SHELL_KEYS = ["brand", "brand.home", "nav.recipes", "nav.services", "coll.public.title", "account.profile", "studio.week", "studio.fav",
   "page.404.title", "page.404.text", "page.foot.recipes", "page.err.home",
-  "quiz.region", "quiz.stores.all", "next", "quiz.promise", "quiz.trust", "taste.title", "taste.hook", "fit.name", "fit.hook", "quiz.q1", "quiz.q1.hint", "quiz.q1.hint.RU", "quiz.country",
+  "quiz.region", "quiz.stores.all", "next", "quiz.promise", "quiz.trust", "taste.title", "taste.hook", "fit.name", "fit.hook", "quiz.q1", "quiz.q1.hint", "quiz.q1.hint.RU", "quiz.q1.hint.JP", "quiz.country",
   "features.title", "features.home", "features.all", ...FEATURES.map((n) => `features.${n}.t`)];
 const shellFile = path.resolve("home-shell.json");
 const localesDir = path.resolve("../backend/locales");
@@ -156,9 +156,10 @@ function shell(lang) {
   const navTitle = lang === "ru" ? "Сервисы Рациона" : t["nav.services"];
   const links = services.filter(s => s.title || lang === "ru").map(({ route, title, ruTitle, hint, ruHint }) =>
     `<a href="${p}/${route}" data-service="${route}"><span class="service-icon"><svg width="23" height="23" viewBox="0 0 24 24" fill="${route === "taste" ? "currentColor" : "none"}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[route]}"/></svg></span><b>${esc(title ? t[title] : ruTitle)}</b><small>${esc(lang === "ru" ? ruHint : t[hint])}</small><span class="service-arrow">${CHEVRON}</span></a>`).join("");
-  const hint = t.country === "RU" ? t["quiz.q1.hint.RU"] : t["quiz.q1.hint"];
+  const hint = t["quiz.q1.hint." + t.country] ?? t["quiz.q1.hint"];
   const progress = Array.from({ length: 7 }, (_, i) => (i === 0 ? '<span class="is-current"></span>' : "<span></span>")).join("");
-  const tiles = '<div class="skeleton"></div>'.repeat(6);
+  const estimate = t.country === "JP";
+  const tiles = '<div class="skeleton"></div>'.repeat(estimate ? 1 : 6);
   const field = label => `<div class="quiz__group"><span class="quiz__label">${esc(label)}</span><div class="apple-select__trigger skeleton"></div></div>`;
   return `<div id="homeshell" class="showcase quiz-site">
     <div class="shell quiz-shell quiz-shell--home">
@@ -179,8 +180,8 @@ function shell(lang) {
             <section class="quiz__step home-store">
               <h2 class="quiz__title">${esc(t["quiz.q1"])}</h2>
               <div class="home-location">${field(t["quiz.country"])}${t.country === "RU" ? field(t["quiz.region"]) : ""}</div>
-              <div class="tiles" id="quiz-stores">${tiles}</div>
-              <button class="btn quiz__store-toggle" disabled>${esc(t["quiz.stores.all"])}${icon(ChevronDown, 16)}</button>
+              <div class="tiles${estimate ? " tiles--estimate" : ""}" id="quiz-stores">${tiles}</div>
+              ${estimate ? "" : `<button class="btn quiz__store-toggle" disabled>${esc(t["quiz.stores.all"])}${icon(ChevronDown, 16)}</button>`}
               <p class="quiz__hint">${esc(hint)}</p>
             </section>
           </div>
@@ -314,10 +315,8 @@ function sharedTable(html) {
 function withoutCounters(html) {
   const page = html
     .replace("<head>", '<head>\n    <meta name="referrer" content="same-origin" />\n    <meta name="private-table" content="1" />')
-    .replace(/<!-- Google Tag Manager[^>]*-->[\s\S]*?<!-- End Google Tag Manager[^>]*-->/g, "")
-    .replace(/<!-- Yandex\.Metrika counter -->[\s\S]*?<!-- \/Yandex\.Metrika counter -->/, "")
-    .replace(/<noscript><div><img src="https:\/\/mc\.yandex\.ru\/watch\/[^"]+"[^>]*><\/div><\/noscript>/, "");
-  if (!page.includes('name="private-table"') || /googletagmanager\.com|mc\.yandex\.ru/.test(page)) {
+    .replace(/<script src="\/(?:ga4|consent)\.js[^"]*" defer><\/script>/g, "");
+  if (!page.includes('name="private-table"') || /googletagmanager\.com|mc\.yandex\.ru|\/(?:ga4|consent)\.js/.test(page)) {
     throw new Error("home-pages: проверьте счётчики на странице приглашения");
   }
   return page;

@@ -2,7 +2,7 @@ import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { ArrowLeft, ArrowLeftRight, ArrowRight, CalendarDays, CalendarOff, ChartPie, Check, ChevronDown, ChevronRight, CircleCheckBig, LayoutGrid, PackageCheck, RefreshCw, Rows3, Search, Share2, ShoppingBasket, Sparkles, Store, ThumbsDown, Users } from "lucide-react";
 import { intlLocale, localizedPath, useT } from "../i18n";
-import { approx, minutes, money, people, qty, weekRange } from "../lib/format";
+import { approx, minutes, money, people, priceSourceLabel, qty, weekRange } from "../lib/format";
 import { readJSON, writeJSON } from "../lib/storage";
 import { type Dish, type Plan } from "../lib/types";
 import { RegionComparison } from "./RegionComparison";
@@ -95,6 +95,7 @@ export function WeekWorkspace(props: Props) {
     try { await action(); } finally { setBusy(false); }
   };
   const { days, country, totals } = plan;
+  const cartLabel = t(plan.store.code === "jp_average" ? "list.title" : "cart.button");
   const chosen = days[choice.day].dishes[choice.index];
   const range = new Intl.DateTimeFormat(intlLocale(lang), { day: "numeric", month: "long" })
     .formatRange?.(new Date(days[0].date + "T12:00:00"), new Date(days[6].date + "T12:00:00")) ?? weekRange(days[0].date, lang);
@@ -206,7 +207,7 @@ export function WeekWorkspace(props: Props) {
             <small>{t("week.remaining")} · {approx(leftCost, country, lang)}</small>
           </div>
           <button type="button" className="wk-soft wk-desktop" onClick={() => show("departments")}><Rows3 size={18} />{t("week.departments")}</button>
-          <button type="button" className="wk-primary wk-desktop" onClick={() => props.onCart("status")}>{t("cart.button")}</button>
+          <button type="button" className="wk-primary wk-desktop" onClick={() => props.onCart("status")}>{cartLabel}</button>
           {!singleColumn && props.deliveryOffer}
         </aside>
         <div className="wk-items">
@@ -234,7 +235,7 @@ export function WeekWorkspace(props: Props) {
       <div className="wk-jump">
         <button type="button" onClick={() => onStore(false)}><ArrowLeft size={19} aria-hidden />{t("week.menu")}</button>
         <button type="button" className="wk-primary" onClick={() => props.onCart("mobile_bar")}>
-          <ShoppingBasket size={19} aria-hidden />{t("cart.button")}
+          <ShoppingBasket size={19} aria-hidden />{cartLabel}
         </button>
         <button type="button" onClick={() => show("departments")}><Rows3 size={19} aria-hidden />{t("week.departments")}</button>
       </div>
@@ -277,6 +278,7 @@ export function WeekWorkspace(props: Props) {
             {panel === "summary" && <>
               <div className="wk-budget">
                 <small>{plan.store.name} · {range}</small>{sum}
+                {country.code === "JP" && <small>{priceSourceLabel(plan.priceSource)}</small>}
                 {purchase.hasBudget && <progress max={plan.budget.targetWeek} value={total} />}
               </div>
               <div className="wk-stat">{t("totals.used")}<b>{price(purchase.used)}</b></div>

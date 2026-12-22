@@ -88,6 +88,17 @@ func foodBasis(i planner.Ingredient) float64 {
 func foodValue(x float64) string {
 	return strings.ReplaceAll(strconv.FormatFloat(math.Round(x*100)/100, 'f', -1, 64), ".", ",")
 }
+
+func foodPrice(c planner.Country, value float64) string {
+	if c.Code == "JP" {
+		if value > 0 && c.RoundMoney(value) == 0 {
+			return "< " + c.Money(1)
+		}
+		return c.Money(value)
+	}
+	return foodValue(value) + " " + c.Symbol
+}
+
 func tileFor(i planner.Ingredient) productTile {
 	_, detail := productNotes[i.ID]
 	return productTile{i.ID, i.Name, productPath(i.ID), i.Image, i.Category, guideQty(foodBasis(i), i.Unit), foodValue(i.Kcal), detail}
@@ -217,6 +228,12 @@ func (s *Server) productPage(w http.ResponseWriter, r *http.Request) {
 		ref := "Оценка по каталогу «Рациона»"
 		if official {
 			ref = "Расчёт по справочным ценам страны"
+			if pl.Country.Code == "JP" {
+				ref = i18n.T(pl.L, "price.jp")
+				if period := cat.LocalPrices("JP").PeriodLabel(pl.L); period != "" {
+					ref += ", " + period
+				}
+			}
 			if pl.Country.Code == "RU" {
 				ref = "Оценка по данным Росстата"
 				if period := cat.PriceBook().PeriodLabel(pl.L); period != "" {
@@ -231,8 +248,8 @@ func (s *Server) productPage(w http.ResponseWriter, r *http.Request) {
 		}
 		d["Product"], d["Tile"], d["Cards"], d["Source"] = p, tile, cards, productSource(i)
 		d["Unit"], d["Amount"], d["Pack"], d["Price"], d["Reference"] = unit, amount, guideQty(i.Pack, i.Unit), price, ref
-		d["PackPrice"] = foodValue(price) + " " + pl.Country.Symbol
-		d["AmountPrice"] = foodValue(amount*price/i.Pack) + " " + pl.Country.Symbol
+		d["PackPrice"] = foodPrice(pl.Country, price)
+		d["AmountPrice"] = foodPrice(pl.Country, amount*price/i.Pack)
 		d["Portion"] = strings.ReplaceAll(strconv.FormatFloat(p.Note.Portion, 'f', -1, 64), ".", ",")
 		d["Values"] = []string{foodValue(i.Kcal), foodValue(i.Protein), foodValue(i.Fat), foodValue(i.Carb)}
 		b.NoIndex = !tile.Detailed
@@ -266,6 +283,7 @@ func (s *Server) productPage(w http.ResponseWriter, r *http.Request) {
 		s.errorPage(w, r, http.StatusInternalServerError)
 		return
 	}
+	rememberCountry(w, r)
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "private, no-cache")
 	_, _ = buf.WriteTo(w)

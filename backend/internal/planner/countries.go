@@ -5,7 +5,7 @@ import "math"
 // Country — страна с валютой, магазинами и ориентиром бюджета.
 // Цены: Россия — Росстат по регионам; Беларусь, Казахстан, США — свои официальные источники;
 // Европа — ориентир Германии × разница уровня цен страны (Eurostat PLI) × месячный HICP группы товара × курс;
-// Британия — средние цены ONS (январь 2025) × CPI группы. Ручные ориентиры — запасной вариант.
+// Британия — средние цены ONS (январь 2025) × CPI группы. Япония — розничные цены и оценка по группам продуктов.
 type Country struct {
 	Code        string     `json:"code"`
 	Currency    string     `json:"currency"` // ISO 4217
@@ -55,6 +55,8 @@ var Countries = []Country{
 	{Code: "SE", Currency: "SEK", Symbol: "kr", Decimals: 0, Scale: 0.21, Presets: [4]float64{45, 70, 110, 210}, Default: 70, Locale: "sv-SE", PriceLevels: [3]float64{10, 20, 35}, DecSep: ",", ThouSep: " ", Eurostat: "SE", Sort: 24},
 	{Code: "NO", Currency: "NOK", Symbol: "kr", Decimals: 0, Scale: 0.26, Presets: [4]float64{55, 85, 130, 255}, Default: 85, Locale: "nb-NO", PriceLevels: [3]float64{12, 24, 40}, DecSep: ",", ThouSep: " ", Eurostat: "NO", Sort: 25},
 	{Code: "CH", Currency: "CHF", Symbol: "CHF", Decimals: 2, Scale: 0.028, Presets: [4]float64{6, 9, 15, 27}, Default: 9, Locale: "de-CH", PriceLevels: [3]float64{1.5, 3, 5}, SymbolBefore: true, DecSep: ".", ThouSep: "’", Eurostat: "CH", Sort: 26},
+	// Резервный коэффициент — медиана соотношений цен 69 продуктов из japan_prices.go и базовых цен.
+	{Code: "JP", Currency: "JPY", Symbol: "¥", Decimals: 0, Scale: 3.005, Presets: [4]float64{1000, 1400, 1800, 2300}, Default: 1400, Locale: "ja-JP", PriceLevels: [3]float64{150, 300, 500}, SymbolBefore: true, DecSep: ".", ThouSep: ",", Sort: 27},
 }
 
 var countryBy = func() map[string]Country {

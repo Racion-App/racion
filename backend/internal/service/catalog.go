@@ -53,6 +53,7 @@ type SampleDish struct {
 type sampleEntry struct {
 	mu     sync.Mutex
 	cat    *planner.Catalog
+	store  planner.Store
 	base   Sample
 	days   []planner.Day
 	byLang map[i18n.Lang]*Sample
@@ -81,6 +82,7 @@ func (c *Catalog) Sample(country planner.Country, lang i18n.Lang) *Sample {
 	}
 
 	s := e.base
+	s.Store = e.store.Localized(lang).Name
 	s.Days = make([]SampleDay, 0, len(e.days))
 	for _, d := range e.days {
 		day := SampleDay{Label: planner.DayLabel(lang, d.Index), Dishes: make([]SampleDish, 0, len(d.Dishes))}
@@ -110,7 +112,8 @@ func (e *sampleEntry) build(cat *planner.Catalog, country planner.Country, lang 
 		Country: country.Code, Store: store.Code, Lang: string(lang), Adults: 2,
 		Slots: []string{"breakfast", "lunch", "dinner"}, Equipment: []string{"stove", "oven", "microwave"},
 	})
-	e.base = Sample{Country: country.Code, Items: plan.Totals.Items, Cost: plan.Totals.Cost, Store: store.Name}
+	e.store = store
+	e.base = Sample{Country: country.Code, Items: plan.Totals.Items, Cost: plan.Totals.Cost}
 	e.days = plan.Days
 	e.byLang = make(map[i18n.Lang]*Sample)
 }
@@ -256,8 +259,7 @@ func (c *Catalog) Meta(lang i18n.Lang, country planner.Country, geoCountry strin
 	}
 	m.Stores = make([]planner.Store, 0, len(c.catalog.Load().StoreList))
 	for _, st := range c.catalog.Load().StoreList {
-		st.Note = planner.StoreKindLabel(lang, st.Kind)
-		m.Stores = append(m.Stores, st)
+		m.Stores = append(m.Stores, st.Localized(lang))
 	}
 	for _, p := range excludePresets {
 		label := i18n.T(lang, "tag."+p.ID)

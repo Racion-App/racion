@@ -13,6 +13,11 @@ type shoppingText struct {
 }
 
 var shoppingLabels = map[i18n.Lang]shoppingText{
+	"ja": {
+		"買い物の合計金額の目安", "家にある食材にチェックを入れてください",
+		"元のレシピの分量で計算しています。量り売りの食材は必要な分だけ、その他はパック単位で計算します。価格や内容量はお店によって異なります。",
+		"残り", "チェックを外す", "すべて家にあります", "残りの食材で作れる料理",
+	},
 	i18n.RU: {
 		"Сумма в магазине", "Отметьте, что уже есть дома",
 		"Считаем по исходному рецепту. Продукты на вес берём по граммам, остальные — целыми упаковками. Цены и фасовка могут отличаться.",
@@ -80,6 +85,9 @@ func shoppingFor(cat *planner.Catalog, lines []ingredientLine, related []recipeC
 			return nil
 		}
 		item := shoppingLine(pl.L, line, ing)
+		if pl.Country.Code == "JP" {
+			item.Cost = pl.Country.RoundMoney(item.Cost)
+		}
 		if !item.Loose {
 			remainder := math.Ceil(item.Amount/item.Pack-1e-9)*item.Pack - item.Amount
 			for i := range related {

@@ -280,7 +280,7 @@ func (c *Catalog) BuildOccasionWithSeed(o Occasion, p Params, guests int, seed i
 	}
 	c.finish(&plan)
 	plan.Warnings = occasionWarnings(plan, lang) // недельные предупреждения («ужин: 6 вариантов») к столу не относятся
-	plan.Budget = Budget{Mode: "week", Value: plan.Totals.Cost, PerDay: plan.Totals.Cost / float64(guestVisits), TargetWeek: plan.Totals.Cost}
+	plan.Budget = Budget{Mode: "week", Value: plan.Totals.Cost, PerDay: pr.round(plan.Totals.Cost / float64(guestVisits)), TargetWeek: plan.Totals.Cost}
 	return plan, nil
 }
 

@@ -29,8 +29,8 @@ type Ingredient struct {
 	RosstatItem   int                `json:"rosstatItem"`   // код товара Росстата, 0 — нет соответствия
 	RosstatFactor float64            `json:"rosstatFactor"` // множитель к цене Росстата (филе дороже тушки и т.п.)
 	RosstatNote   string             `json:"rosstatNote"`
-	Names         map[string]string  `json:"names,omitempty"`  // название на en/de; ru — в Name
-	Prices        map[string]float64 `json:"prices,omitempty"` // ручная цена упаковки по странам (BY, KZ, DE, US) в местной валюте
+	Names         map[string]string  `json:"names,omitempty"`  // переводы названия; ru — в Name
+	Prices        map[string]float64 `json:"prices,omitempty"` // ориентиры цены упаковки в местной валюте
 	Image         string             `json:"image,omitempty"`  // картинка для подсказки при наведении
 	Tier          string             `json:"tier,omitempty"`   // где продаётся: "" везде, super — супермаркеты и крупнее, premium — гипермаркеты, оптовики, премиум-сети
 }
@@ -184,6 +184,18 @@ type Store struct {
 	PriceIndex float64  `json:"priceIndex"`
 	Note       string   `json:"note"` // подпись на языке плана
 	Sort       int      `json:"sort"`
+}
+
+// Localized переводит подпись магазина. У ориентира без конкретной сети
+// переводим и название, сохраняя исходные данные в каталоге.
+func (s Store) Localized(l i18n.Lang) Store {
+	if s.Code == japanAverageStore {
+		s.Name = i18n.T(l, "store.jp_average")
+		s.Note = i18n.T(l, "price.estimate")
+	} else {
+		s.Note = StoreKindLabel(l, s.Kind)
+	}
+	return s
 }
 
 // Catalog — вся база в памяти. Она маленькая, планировщик работает без запросов к БД.

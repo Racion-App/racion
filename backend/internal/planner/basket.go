@@ -90,7 +90,7 @@ func (c *Catalog) BuildBasket(items []BasketItem, p Params, guests int) (Plan, e
 		Occasion: &OccasionInfo{ID: "", Title: i18n.T(lang, "basket.title"), Guests: guests},
 	}
 	c.finish(&plan)
-	plan.Budget = Budget{Mode: "week", Value: plan.Totals.Cost, PerDay: plan.Totals.Cost / float64(guests), TargetWeek: plan.Totals.Cost}
+	plan.Budget = Budget{Mode: "week", Value: plan.Totals.Cost, PerDay: pr.round(plan.Totals.Cost / float64(guests)), TargetWeek: plan.Totals.Cost}
 	plan.Totals.KcalPerDay = math.Round(plan.Days[0].Kcal)
 	return plan, nil
 }

@@ -10,7 +10,8 @@ export function LangButton({ footer }: { footer?: boolean } = {}) {
   const symbol = currencySymbol(country);
   const config = {
     lang, country, name, title, language: t("lang"), prices: t("catalog.prices"), region: t("quiz.region"),
-    all: t("quiz.region.all"), hint: t("country.hint"), save: t("save"), back: t("back"), close: t("close"),
+    all: t("quiz.region.all"), hint: t("country.hint"), hintJP: t("quiz.q1.hint.JP"),
+    save: t("save"), back: t("back"), close: t("close"),
     search: t("select.search"), empty: t("select.empty"), error: t("api.offline"), retry: t("offline.retry"),
     languages: locales().map(l => ({ code: l.code, label: l.name, note: l.english, flag: l.flag })),
   };

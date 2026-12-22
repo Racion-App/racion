@@ -3,7 +3,7 @@
 // (/api/plans/{id} и их отметки), чтобы на кассе без сети список открывался и отмечался.
 // Отметки, сделанные офлайн, приложение копит в localStorage и досылает, когда сеть вернётся.
 const VERSION = "racion-v7";
-const SHELL = ["/", "/offline.html", "/theme.js", "/navigation.js", "/preferences.js?v=187", "/assets/app.js", "/assets/app.css", "/manifest.webmanifest", "/favicon.svg", "/fonts/InterVariable.woff2", "/fonts/JetBrainsMono-Medium.woff2", "/icons/icon-192.png", "/icons/icon-512.png", "/icons/badge-72.png"];
+const SHELL = ["/", "/offline.html", "/theme.js", "/navigation.js", "/preferences.js?v=193", "/assets/app.js", "/assets/app.css", "/manifest.webmanifest", "/favicon.svg", "/fonts/InterVariable.woff2", "/fonts/JetBrainsMono-Medium.woff2", "/icons/icon-192.png", "/icons/icon-512.png", "/icons/badge-72.png"];
 // маршруты приложения без сервера: их открывает SPA из кэша; остальное (рецепты, подборки) — страница «нет сети»
 const APP_RE = /^\/([a-z]{2}\/)?(plan\/|me|login|event\/|cook\/|$|\?)/;
 const PLAN_RE = /^\/api\/(plans\/[^/]+(\/checks|\/extras)?|recipes\/[^/]+(\/subs|\/stats)?|me(\/plans)?|locales(\/[a-z]{2})?|meta)(\?.*)?$/;

@@ -1,5 +1,14 @@
 [
  {
+  "version": "1.93",
+  "date": "2026-12-22",
+  "title": {"ru": "Цены в Японии и выбор аналитики", "en": "Prices in Japan and analytics preferences"},
+  "items": {
+   "ru": ["Выберите Японию в настройках страны, чтобы видеть бюджет и стоимость покупок в иенах. В рецепте указано, для скольких продуктов нашлись цены в статистике Японии. Остальные цены мы оценили.", "Теперь вы сами решаете, разрешить ли Google Аналитике и Яндекс Метрике собирать статистику. Изменить выбор можно в политике конфиденциальности."],
+   "en": ["Choose Japan in the country settings to see your budget and shopping costs in yen. Each recipe shows how many prices come from Japanese retail statistics. We estimated the rest.", "You can choose whether to allow Google Analytics and Yandex Metrica to collect statistics. You can change your choice on the privacy policy page."]
+  }
+ },
+ {
   "version": "1.92",
   "date": "2026-12-22",
   "title": {"ru": "От рецепта к меню на неделю", "en": "From one recipe to a weekly meal plan"},

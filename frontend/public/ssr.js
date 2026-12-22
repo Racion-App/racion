@@ -61,6 +61,7 @@ window.addEventListener("pageswap", function (event) {
         var loose=d.weight==='true', unit=d.measure;
         var bought=loose?(unit==='pcs'?Math.ceil(amount):amount):count*pack;
         var price=bought/pack*Number(d.price), rest=bought-amount;
+        if (info.symbol==='¥') price=Math.round(price);
         var done=row.querySelector('input').checked;
         if (done) marked++; else sum+=price;
         row.classList.toggle('is-stocked',done);
@@ -240,27 +241,15 @@ window.addEventListener("pageswap", function (event) {
     });
   }
 })();
-// Только факт перехода к рецепту. Строка поиска и введённые количества не передаются.
+// Только название цели, без поискового запроса, количеств и адреса страницы.
 document.addEventListener("click", function(event) {
+  if (event.defaultPrevented || !window.racionYmGoal) return;
   var link=event.target.closest('a[href^="/recipe/"]');
-  if (!link || event.defaultPrevented || !window.ym || document.cookie.indexOf("racion_analytics=0")>=0) return;
-  if (link.closest("[data-products]")) window.ym(112818312,"reachGoal","product_recipe");
-  else if (link.closest(".cookbook")) window.ym(112818312,"reachGoal","kitchen_recipe");
+  if (link && link.closest("[data-products]")) window.racionYmGoal("product_recipe");
+  else if (link && link.closest(".cookbook")) window.racionYmGoal("kitchen_recipe");
+  else if (event.target.closest(".social-channels [data-channel]")) window.racionYmGoal("social_open");
 });
-// Та же цель, что в SocialChannels.tsx. Переход на площадку не означает подписку.
-document.querySelectorAll(".social-channels [data-channel]").forEach(function(link){
-  link.addEventListener("click", function(){
-    if (window.ym && document.cookie.indexOf("racion_analytics=0") < 0) {
-      window.ym(112818312, "reachGoal", "social_open", {platform: link.dataset.channel, placement: "footer"});
-    }
-  });
-});
-// Метрика подключена inline в layout.html; живой каталог меняет адрес через pushState — сообщаем о просмотре
-(function(){
-  if(!window.ym)return;var id=112818312;
-  var push=history.pushState;history.pushState=function(){var r=push.apply(this,arguments);try{window.ym(id,"hit",location.href)}catch(e){}return r};
-})();
-// (тот же HTML), адрес меняется через pushState, «назад» работает. Фильтры остаются раскрытыми.
+// Каталог меняет адрес без перезагрузки. Фильтры остаются раскрытыми.
 (function(){
   var main=document.querySelector("main.pages");if(!main||!main.querySelector(".catside"))return;
   var busy=null,sideOpen=false;
@@ -287,6 +276,7 @@ document.querySelectorAll(".social-channels [data-channel]").forEach(function(li
       if(sideOpen)openSide(true);
       if(!scrollTo)window.scrollTo(0,Math.min(pageY,document.documentElement.scrollHeight-window.innerHeight));
       if(push)history.pushState({catalog:1},"",url);
+      window.dispatchEvent(new Event("racion:route-ready"));
       main.classList.remove("is-loading");busy=null;
       if(scrollTo){var el=main.querySelector(scrollTo);if(el)el.scrollIntoView({block:"start"})}
       if(haveFocus){haveFocus=false;var hi=main.querySelector(".havein input[role=combobox]");if(hi)hi.focus({preventScroll:true})}
@@ -332,7 +322,11 @@ document.querySelectorAll(".social-channels [data-channel]").forEach(function(li
   // ползунок цены: подпись меняется на ходу, запрос уходит при отпускании; крайнее правое = без ограничения
   // двойной ползунок цены «от — до»: бегунки не пересекаются, заливка между ними, подпись на ходу,
   // запрос при отпускании; крайние положения = без ограничения (параметры pmin/price снимаются)
-  function money(v,sym,dec){var s=dec>0?v.toFixed(dec).replace(".",","):String(Math.round(v));return sym==="$"||sym==="£"?sym+s:s+" "+sym}
+  function money(v,sym,dec){
+    if(sym==="¥")return sym+Math.round(v).toLocaleString("ja-JP");
+    var s=dec>0?v.toFixed(dec).replace(".",","):String(Math.round(v));
+    return sym==="$"||sym==="£"?sym+s:s+" "+sym
+  }
   function sliderState(box){
     var lo=box.querySelector("[data-price-min]"),hi=box.querySelector("[data-price-max]"),min=Number(box.dataset.min),max=Number(box.dataset.max);
     var a=Number(lo.value),b=Number(hi.value);if(a>b){var t=a;a=b;b=t;lo.value=a;hi.value=b}

@@ -360,6 +360,7 @@ type priceSlider struct {
 func rememberCountry(w http.ResponseWriter, r *http.Request) {
 	if cy, ok := countryValid(r.URL.Query().Get("country")); ok {
 		http.SetCookie(w, &http.Cookie{Name: "racion_country", Value: cy.Code, Path: "/", MaxAge: 365 * 24 * 3600, SameSite: http.SameSiteLaxMode})
+		http.SetCookie(w, &http.Cookie{Name: "racion_country_chosen", Value: "1", Path: "/", MaxAge: 365 * 24 * 3600, SameSite: http.SameSiteLaxMode})
 	}
 }
 
@@ -944,8 +945,8 @@ func (s *Server) llmsFeatures(w io.Writer, base string) {
 		}
 		fmt.Fprintf(w, "- [%s](%s)\n\n", i18n.T(l, "features.all"), page)
 	}
-	section(i18n.EN, "Features", base+"/en/features", "Supermarket chains of 22 countries")
-	section(i18n.RU, "По-русски: что умеет Рацион", base+"/features", s.storeNames("RU"))
+	section(i18n.EN, "Features", base+"/en/features", fmt.Sprintf("Grocery prices in %d countries", len(planner.Countries)))
+	section(i18n.RU, "По-русски: что умеет Рацион", base+"/features", s.storeNames("RU", i18n.RU))
 }
 
 // llmsTxt — /llms.txt: краткое описание сайта для ассистентов и поисковых моделей (какие страницы читать, где API).
@@ -953,16 +954,16 @@ func (s *Server) llmsTxt(w http.ResponseWriter, r *http.Request) {
 	base := s.baseURL(r)
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	w.Header().Set("Cache-Control", "public, max-age=3600")
-	fmt.Fprint(w, `# Racion
+	fmt.Fprintf(w, `# Racion
 
-> Free weekly meal planner: seven questions (country and store, who eats, allergies, kitchen equipment, meals, budget) give seven days of dishes with real store prices and one shopping list rounded to packs. 15 languages, 22 countries, holiday tables, family weeks. No subscription.
+> Racion builds a free weekly menu and a shopping list with estimated grocery costs. Choose your household size, dietary needs, kitchen equipment and budget. Racion supports %d languages and estimates prices in %d countries.
 
-`)
+`, len(i18n.Langs), len(planner.Countries))
 	s.llmsFeatures(w, base)
 	fmt.Fprintf(w, `## Recipes
 
 - [Recipe catalog](%[1]s/recipes): server-rendered HTML, filters by meal, time, calories, price and equipment; every recipe page carries schema.org Recipe JSON-LD with ingredients per portion, steps, nutrition and estimated cost.
-- [English catalog](%[1]s/en/recipes), [German](%[1]s/de/recipes), [Spanish](%[1]s/es/recipes), [French](%[1]s/fr/recipes) — other languages follow the same pattern: /<code>/recipes.
+- [English catalog](%[1]s/en/recipes), [German](%[1]s/de/recipes), [Spanish](%[1]s/es/recipes), [French](%[1]s/fr/recipes), [Japanese](%[1]s/ja/recipes). Other languages follow the same /<code>/recipes pattern.
 - [Collections](%[1]s/collections): curated sets (holiday tables, quick dinners, dacha and grill) as schema.org ItemList.
 - [Winter preserves](%[1]s/en/preserves) and [quick pickles](%[1]s/en/quick-pickles): canning and fridge pickles where every recipe is one jar (0.25–3 l) with sterilizing time, jar price and shelf life; Russian at /preserves and /quick-pickles, German at /de/…. These jars never enter the weekly plan.
 - [Sitemap](%[1]s/sitemap.xml): all recipe and collection pages in every language.
@@ -974,7 +975,7 @@ func (s *Server) llmsTxt(w http.ResponseWriter, r *http.Request) {
 - "POST %[1]s/api/plans" is the point of the whole service: send who eats, where they shop and what they cannot have, get seven days of dishes and one shopping list rounded to whole packs with an estimated total. The response carries an id, and %[1]s/plan/<id> is the same plan as a page for a person — link to it rather than retelling the JSON.
 - "POST %[1]s/api/baskets" builds the same receipt from a list of recipe ids you choose yourself, each with its own number of servings.
 - "GET %[1]s/api/meta?country=RU" lists countries, stores with their price index, allergens and exclusion presets — everything needed to fill the parameters in.
-- Prices are estimates from national statistics (Rosstat, Eurostat, BLS) times a store index, never live shelf prices. Say so when you quote a figure.
+- Label grocery costs as estimates when quoting them. Where available, Racion uses national statistics and adjusts prices for the selected chain. In Japan, Racion uses median prices across cities from the Statistics Bureau's Retail Price Survey and estimates prices for other ingredients. Actual prices vary by store.
 
 ## Policies
 
@@ -999,8 +1000,10 @@ const legalUpdated = "2026-09-19"
 func (s *Server) legalPage(w http.ResponseWriter, r *http.Request) {
 	pl, _ := s.localeFromPath(r)
 	doc := "privacy"
+	updated := "2026-12-22"
 	if strings.HasSuffix(r.URL.Path, "/terms") {
 		doc = "terms"
+		updated = legalUpdated
 	}
 	other, otherKey := "privacy", "legal.privacy"
 	if doc == "privacy" {
@@ -1020,7 +1023,7 @@ func (s *Server) legalPage(w http.ResponseWriter, r *http.Request) {
 	_ = pageTpl.ExecuteTemplate(w, "legal.html", map[string]any{
 		"Base": pageBase{User: currentUser(r) != nil, Title: title + " — " + i18n.T(pl.L, "page.brand"), Description: i18n.T(pl.L, "legal."+doc+".desc"), Canonical: base + pl.P + "/" + doc, OGImage: brandOG(base, pl.L), OGWide: true, Alternates: s.alternates(r, "/"+doc)},
 		"L":    pl.L, "P": pl.P, "Country": pl.Country,
-		"Title": title, "Doc": doc + "_" + textLang, "Updated": humanDate(pl.L, legalUpdated), "Other": other, "OtherTitle": i18n.T(pl.L, otherKey), "Email": email,
+		"Title": title, "Doc": doc + "_" + textLang, "Updated": humanDate(pl.L, updated), "Other": other, "OtherTitle": i18n.T(pl.L, otherKey), "Email": email,
 	})
 }
 
@@ -1032,7 +1035,7 @@ func (s *Server) ardManifest(w http.ResponseWriter, r *http.Request) {
 	entries := []map[string]any{
 		{
 			"identifier": "urn:air:" + host + ":site:recipes", "displayName": "Racion recipe catalog", "type": "text/html",
-			"url": base + "/recipes", "description": fmt.Sprintf("%d home recipes with ingredients per portion, steps, calories and macros, estimated cost in 22 countries; every page carries schema.org Recipe JSON-LD. 15 languages via /<lang>/recipes.", len(s.catalog.Recipes)),
+			"url": base + "/recipes", "description": fmt.Sprintf("%d recipes with ingredients per serving, instructions, nutrition and estimated costs in %d countries. Recipe pages include schema.org Recipe JSON-LD. Browse the catalog in %d languages at /<lang>/recipes.", s.visibleRecipes(), len(planner.Countries), len(i18n.Langs)),
 			"representativeQueries": []string{"weekly dinner recipes under 500 kcal", "what to cook with chicken and rice", "cheap family dinners with prices"},
 		},
 		{

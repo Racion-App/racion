@@ -1,0 +1,131 @@
+"""Проверка согласия без отправки статистики. Необязательный аргумент — локальная копия gtag.js."""
+from pathlib import Path
+import os
+import sys
+from urllib.parse import parse_qs, unquote, urlsplit
+
+from playwright.sync_api import sync_playwright
+
+STATIC = Path(__file__).resolve().parents[1] / 'public'
+ORIGIN = 'https://racion.app'
+TAG = 'G-ZEB40NL4XZ'
+PRIVATE = 'PRIVATE_CANARY'
+
+
+def run(browser, library, slow=True):
+    ctx = browser.new_context(locale='ru', service_workers='block', viewport={'width': 390, 'height': 850})
+    network, errors = [], []
+    held = []
+
+    def serve(route):
+        req = route.request
+        u = urlsplit(req.url)
+        if u.hostname == 'racion.app':
+            if req.resource_type == 'document':
+                meta = '<meta name="private-table" content="1">' if u.path.startswith('/potluck/') else ''
+                route.fulfill(content_type='text/html', body=f'''<!doctype html><meta charset="utf-8">
+<title>{PRIVATE}</title>{meta}<link rel="canonical" href="{ORIGIN}{u.path}">
+<script defer src="/ga4.js"></script><script defer src="/consent.js"></script>
+<button data-change-analytics>Change</button>''')
+            elif u.path in ('/ga4.js', '/consent.js'):
+                route.fulfill(path=STATIC / u.path[1:], content_type='application/javascript')
+            else:
+                route.fulfill(status=404)
+            return
+        network.append((req.url, req.post_data or '', req.headers.get('referer', '')))
+        if u.hostname == 'www.googletagmanager.com' and u.path == '/gtag/js':
+            held.append(route)
+        elif u.hostname == 'mc.yandex.ru' and u.path == '/metrika/tag.js':
+            route.fulfill(content_type='application/javascript', body='/* offline */')
+        else:
+            route.fulfill(status=204)
+
+    def tags():
+        return [urlsplit(url).hostname for url, _, _ in network if '/gtag/js' in url or '/metrika/tag.js' in url]
+
+    ctx.route('**/*', serve)
+    page = ctx.new_page()
+    page.on('pageerror', lambda e: errors.append(str(e)))
+    page.set_default_timeout(4000)
+    menu = ORIGIN + '/ja?s=3&dish=' + PRIVATE + '#' + PRIVATE
+    for legacy in (None, '0', '1'):
+        ctx.clear_cookies()
+        if legacy:
+            ctx.add_cookies([dict(url=ORIGIN, name='racion_analytics', value=legacy)])
+        page.goto('about:blank')
+        page.goto(menu, referer=ORIGIN + '/plan/' + PRIVATE)
+        assert page.locator('.consent').count() == int(legacy != '0'), (legacy, errors, page.evaluate('document.cookie'), page.url)
+        page.evaluate("racionGaEvent('quiz_step', {step:2})")
+        assert not network and page.evaluate('!window.ym && !window.dataLayer')
+        if not legacy:
+            page.locator('[data-c="0"]').click()
+            page.reload()
+            assert not page.locator('.consent').count() and not network
+    page.locator('[data-c="1"]').click()
+    page.wait_for_timeout(160)
+    assert sorted(tags()) == ['mc.yandex.ru', 'www.googletagmanager.com'], tags()
+    if not slow:
+        held.pop().fulfill(content_type='application/javascript', body=library)
+        page.wait_for_timeout(500)
+    page.evaluate("""token => {
+        const props = {source:'recipe', step:3, id:token, goal:token, age:token, store:token,
+                       recipePreferred:true, recipeIncluded:false, budgetValue:token};
+        window.dispatchEvent(new Event('racion:route-ready'));
+        for (const n of ['quiz_step','quiz_step','secret','plan_submit','plan_created']) racionGaEvent(n, props);
+        racionYmGoal('plan_created', props);
+        history.pushState(null, '', '/ja/plan/' + token);
+        window.dispatchEvent(new Event('racion:route-ready'));
+        racionGaEvent('plan_created', props);
+        racionYmGoal('secret');
+    }""", PRIVATE)
+    data = page.evaluate('dataLayer.filter(args=>args[0]).map(args=>Array.from(args))')
+    assert [a[1] for a in data if a[0] == 'event'] == ['page_view', 'quiz_step', 'plan_submit', 'plan_created']
+    assert data[-1][-1]['recipe_included'] == 0 and data[-1][-1]['recipe_priority'] == 1
+    assert PRIVATE not in str(data) and not page.evaluate('window["ga-disable-' + TAG + '"] || false')
+    ym = page.evaluate('ym.a.map(args=>Array.from(args))')
+    assert PRIVATE not in str(ym) and 'secret' not in str(ym)
+    assert ym[0][2]['webvisor'] is False and ym[0][2]['defer'] is True
+    assert [a[1] for a in ym] == ['init', 'hit', 'reachGoal']
+    if held:
+        held.pop().fulfill(content_type='application/javascript', body=library or '/* offline */')
+    if library:
+        page.wait_for_timeout(2500)
+        events = []
+        for url, post, ref in network:
+            for body in post.splitlines() or ['']:
+                args = parse_qs(urlsplit(url).query + '&' + body)
+                if 'en' in args:
+                    assert args.get('tid') == [TAG] and args.get('dl') == [ORIGIN + '/ja']
+                    events.extend(args['en'])
+        print('gtag events', events)
+        assert events.count('plan_created') == 1 and events.count('page_view') == 1
+    assert PRIVATE not in unquote(str(network)), [urlsplit(n[0]).path for n in network if PRIVATE in unquote(str(n))]
+    total = len(tags())
+    for path in ('/plan/' + PRIVATE, '/login', '/potluck/test', '/fitness', '/me', '/recipe/u_personal'):
+        page.goto(ORIGIN + path)
+        assert len(tags()) == total and page.evaluate('!window.ym && !window.dataLayer'), path
+    page.goto(ORIGIN + '/ja/recipe/test?x=' + PRIVATE, wait_until='domcontentloaded')
+    page.wait_for_timeout(160)
+    assert len(tags()) == total + 2
+    held.pop().fulfill(content_type='application/javascript', body='/* offline */')
+    assert page.evaluate('dataLayer.at(-1)[2].page_location') == ORIGIN + '/ja/recipe/test'
+    legal = ctx.new_page()
+    legal.goto(ORIGIN + '/privacy')
+    legal.locator('[data-change-analytics]').click()
+    with page.expect_event('load'):
+        legal.locator('[data-c="0"]').click()
+    assert page.evaluate('!window.ym && !window.dataLayer') and len(tags()) == total + 2
+    assert not errors, errors
+    ctx.close()
+    print('OK consent, legacy choices, opt-out across tabs, private routes and event fields, slow =', slow)
+
+
+if __name__ == '__main__':
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(channel=os.getenv('BROWSER_CHANNEL', 'chrome'),
+            args=['--disable-background-networking', '--host-resolver-rules=MAP * ~NOTFOUND'])
+        library = Path(sys.argv[1]).read_bytes() if len(sys.argv) > 1 else None
+        run(browser, library)
+        if library:
+            run(browser, library, slow=False)
+        browser.close()
