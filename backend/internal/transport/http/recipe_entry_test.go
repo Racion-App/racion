@@ -69,6 +69,12 @@ func TestRecipePlannerLinks(t *testing.T) {
 			if strings.Count(h, `class="rpage__plan"`) != 1 || strings.Contains(h, "&amp;dish=") != eligible {
 				t.Fatalf("%s: bad planner link", l)
 			}
+			if strings.Contains(h, `class="sr-plan-entry"`) != (l == "ja" && eligible) {
+				t.Fatalf("%s: unexpected second entry for eligible=%v", l, eligible)
+			}
+			if l == "ja" && eligible && strings.Count(h, `href="`+want+`"`) != 2 {
+				t.Fatal("both entry points must select the same dish")
+			}
 		}
 	}
 }

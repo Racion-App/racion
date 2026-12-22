@@ -13,7 +13,9 @@
         </button>
       </div>
       <div class="sr-about">
+        {{if .JapanAirfryer}}<div class="sr-meal-links">{{end}}
         <a class="sr-meal" href="{{.SlotHref}}">{{.SlotCrumb}}</a>
+        {{if .JapanAirfryer}}<a class="sr-airfryer" href="/ja/collection/airfryer">{{t .L "recipe.more.airfryer"}} <span aria-hidden="true">›</span></a></div>{{end}}
         <h1 class="rpage__title">{{.Title}}</h1>
         {{if .JarLabel}}
         <dl class="rpage__facts">
@@ -45,6 +47,12 @@
         <span data-table-label>{{t .L "table.add"}}</span>
         </button>{{end}}
           </div>
+      {{if and (eq .P "/ja") .PlanFromRecipe}}
+        <a class="sr-plan-entry" data-plan-entry="recipe" rel="nofollow" href="{{template "recipe-plan-url" .}}">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18M8 15l3 3 5-5"/></svg>
+          {{t .L "recipe.plan.action"}} <span aria-hidden="true">→</span>
+        </a>
+      {{end}}
       {{if .Author}}<span class="social__by">{{t .L "recipe.by" .Author}}</span>{{end}}
       {{if .R.Source}}<a class="social__by social__src" href="{{.R.Source}}" rel="nofollow noopener ugc" target="_blank">{{t .L "recipe.source" (host .R.Source)}}</a>{{end}}
       </div>
@@ -99,7 +107,7 @@
           </div>
       </details>
       {{end}}
-        <a class="rpage__plan" rel="nofollow" href="{{if .P}}{{.P}}{{else}}/{{end}}?s=1&amp;source=recipe{{if not .P}}&amp;lang=ru{{end}}{{if .PlanFromRecipe}}&amp;dish={{.R.ID}}{{end}}">
+        <a class="rpage__plan" data-plan-entry="recipe" rel="nofollow" href="{{template "recipe-plan-url" .}}">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18M8 15l3 3 5-5"/></svg>
           {{if .PlanFromRecipe}}<span>{{t .L "recipe.plan.title"}}<small>{{t .L "recipe.plan.hint"}}</small></span>
           {{else}}<span>{{t .L "page.foot.plan"}}<small>{{t .L "foot.tag"}}</small></span>{{end}}
@@ -333,3 +341,4 @@
   {{end}}
 </article>
 {{template "foot" .}}
+{{define "recipe-plan-url"}}{{if .P}}{{.P}}{{else}}/{{end}}?s=1&amp;source=recipe{{if not .P}}&amp;lang=ru{{end}}{{if .PlanFromRecipe}}&amp;dish={{.R.ID}}{{if .JapanAirfryer}}&amp;equipment=airfryer{{end}}{{end}}{{end}}

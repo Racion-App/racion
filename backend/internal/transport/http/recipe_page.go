@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -323,6 +324,9 @@ func (srv *Server) recipePage(w http.ResponseWriter, r *http.Request) {
 	kid := hasTag(rc, "kidmenu")
 	var related []recipeCard
 	for _, other := range relatedRecipes(s.catalog, rc, l) {
+		if l == "ja" && !hasLang(other, l) {
+			continue
+		}
 		related = append(related, s.card(other, pl))
 	}
 
@@ -558,6 +562,11 @@ func (srv *Server) recipePage(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
+	notes := rc.NotesFor(l)
+	if l == "ja" {
+		// В японской карточке показываем советы, когда они переведены.
+		notes = rc.Notes["ja"]
+	}
 	data := map[string]any{
 		"Nutrients":     recipeNutrients(s.catalog, rc, l),
 		"InCollections": inCols, "Topics": s.topicsFor(rc, l, pl.P),
@@ -566,12 +575,13 @@ func (srv *Server) recipePage(w http.ResponseWriter, r *http.Request) {
 			Alternates: s.recipeAlternates(r, rc), NoIndex: rc.Own || !hasLang(rc, l)},
 		"L": l, "P": pl.P, "Country": pl.Country,
 		"NavRecipes": true, "PlanFromRecipe": planner.CanPlanFromRecipe(rc),
-		"R": rc, "Title": tx.Title, "Description": tx.Description, "Kcal": kcal, "Protein": prot, "Fat": fat, "Carb": carb,
+		"JapanAirfryer": l == "ja" && !rc.Own && hasLang(rc, l) && slices.Contains(rc.Equipment, "airfryer"),
+		"R":             rc, "Title": tx.Title, "Description": tx.Description, "Kcal": kcal, "Protein": prot, "Fat": fat, "Carb": carb,
 		"Pct":    map[string]int{"Kcal": int(math.Round(kcal / 20)), "Protein": int(math.Round(prot / 0.75)), "Fat": int(math.Round(fat / 0.7)), "Carb": int(math.Round(carb / 2.6))},
 		"Per100": kcal / math.Max(grams, 1) * 100,
 		"Cost":   cost, "Priced": priced, "CostNote": costNote, "JapanSource": japanMatches > 0,
 		"JarLabel": jarLabel, "ShelfLabel": shelfLabel, "StoreNote": storeNote, "GlassML": s.catalog.GlassML(rc),
-		"Ings": ings, "Steps": steps, "Hint": hint, "Timing": timing, "Related": related, "Kid": kid, "Tags": tags, "Sides": sides, "SidesTitle": sidesTitle, "SideFor": sideFor, "Notes": notesPtr(rc.NotesFor(l)),
+		"Ings": ings, "Steps": steps, "Hint": hint, "Timing": timing, "Related": related, "Kid": kid, "Tags": tags, "Sides": sides, "SidesTitle": sidesTitle, "SideFor": sideFor, "Notes": notesPtr(notes),
 		"Equipment": eq, "Buy": buy, "Offer": offer, "SlotHref": slotHref, "SlotCrumb": slotCrumb, "AllLabel": allLabel, "Facts": facts,
 	}
 	if !rc.Own && !rc.Hidden && priced && cost > 0 && hasLang(rc, l) {

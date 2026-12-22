@@ -30,7 +30,7 @@ import { rememberNames } from "../lib/names";
 import { readDraft } from "../lib/draft";
 import { approx, money, weekRange } from "../lib/format";
 import { lastWeekSummary, nextWeekStart } from "../lib/weeks";
-import type { Child, Member, Meta, OccasionView, Params, PlanSummary } from "../lib/types";
+import type { Child, Member, Meta, OccasionView, Params, PlanSummary, Recipe } from "../lib/types";
 import { storesForRegion } from "../lib/types";
 import { useAuth } from "../lib/auth";
 import { memoryFor } from "../lib/tasteMemory";
@@ -133,12 +133,21 @@ export function Quiz() {
   const sharedDishes = sharedState?.sharedDishes ?? [];
   const useShared = sharedState?.useShared ?? false;
   const fromRecipe = sp.get("source") === "recipe" && sharedDishes.length === 1;
+  const dish = lang === "ja" && fromRecipe ? sharedDishes[0] : "";
+  const [picked, setPicked] = useState<Recipe>();
+  useEffect(() => {
+    if (!dish) return;
+    let active = true;
+    api.recipe(dish).then(r => { if (active && r.id === dish) setPicked(r); }).catch(() => {});
+    return () => { active = false; };
+  }, [dish]);
   const setUseShared = (checked: boolean) => setSp(sp, {
     replace: true, preventScrollReset: true, state: { sharedDishes, useShared: checked },
   });
   // При смене шага URL меняется. Сохраняем только известные точки входа.
   const [entry] = useState(() => {
     const source = sp.get("source");
+    if (source === "collection" || sp.get("collection")) return { source: "collection" };
     return source === "recipe" || source === "shared_plan" || source === "menu_card" ? { source } : {};
   });
   const [kidEntry] = useState(() => {
@@ -458,6 +467,7 @@ export function Quiz() {
     const d = user.defaults as Partial<Params>;
     setP((prev) => {
       const values = { ...prev, ...d, members: d.members?.length ? d.members : prev.members, wants: d.wants ?? [], have: d.have ?? prev.have ?? [], kids: d.kids ? grownKids(d.kids) : prev.kids };
+      if (entry.source === "collection") values.collection = prev.collection;
       const requested = prev.kids.find((k) => k.ageMonths === kidParam);
       if (requested && !values.kids.some((k) => k.ageMonths === kidParam)) values.kids = [...values.kids, requested];
       if (countryChosen || !validCountry(values.country)) {
@@ -505,6 +515,7 @@ export function Quiz() {
   useEffect(() => {
     if (!sp.has("kid") && !sp.has("weeklyBudget") && !sp.has("collection")) return;
     const next = new URLSearchParams(sp);
+    if (next.get("collection")) next.set("source", "collection");
     for (const key of ["kid", "weeklyBudget", "budgetCountry", "adults", "collection"]) next.delete(key);
     setSp(next, { replace: true, state: sharedState });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -657,9 +668,24 @@ export function Quiz() {
   const [sharedLabel, sharedHint] = fromRecipe
     ? [t("recipe.plan.prefer"), t("recipe.plan.hint")]
     : sharedWeekText(lang);
-  const sharedChoice = sharedDishes.length > 0 && (
+  const selectedRecipe = picked?.id === dish ? picked : undefined;
+  const suggestAirfryer = lang === "ja" && (
+    (fromRecipe && useShared && (selectedRecipe?.equipment?.includes("airfryer") ?? sp.get("equipment") === "airfryer")) ||
+    (entry.source === "collection" && !!p.collection && sp.get("equipment") === "airfryer")
+  );
+  const sharedChoice = (sharedDishes.length > 0 || suggestAirfryer) && (
     <div className="quiz-shared">
-      <Switch label={sharedLabel} sub={sharedHint} checked={useShared} onChange={setUseShared} />
+      {selectedRecipe && <div className="quiz-recipe">
+        {selectedRecipe.image && <img src={selectedRecipe.image} alt="" width="60" height="52" />}
+        <span>{selectedRecipe.title}</span>
+      </div>}
+      {sharedDishes.length > 0 && <Switch label={sharedLabel} sub={sharedHint} checked={useShared} onChange={setUseShared} />}
+      {suggestAirfryer && <div className={fromRecipe ? "quiz-appliance" : undefined}>
+        <Switch label={t("recipe.plan.airfryer")}
+          sub={fromRecipe && !p.equipment.includes("airfryer") ? t("recipe.plan.needsAppliance") : undefined}
+          checked={p.equipment.includes("airfryer")}
+          onChange={on => set({equipment: on ? [...new Set([...p.equipment, "airfryer"])] : p.equipment.filter(id => id !== "airfryer")})} />
+      </div>}
     </div>
   );
   const landing = home && showIntro;

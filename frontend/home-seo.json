@@ -432,32 +432,36 @@
   ]
  },
  "ja": {
-  "title": "1週間の献立と価格、買い物リスト — Racion",
-  "description": "7つの質問に答えると、1週間の献立、お店の価格、パック単位の買い物リストが手に入ります。無料、登録不要。",
+  "title": "1週間の献立と買い物リストを無料で作成｜Racion",
+  "description": "人数や予算に合わせて、1週間の献立と買い物リストを自動で作成。食材をパック単位で買うといくらかかるか、目安もわかります。登録不要で無料です。",
   "links": [
    {
     "href": "/ja/recipes",
-    "text": "レシピ"
+    "text": "レシピ一覧"
    },
    {
     "href": "/ja/collections",
-    "text": "何を作るか"
+    "text": "レシピ特集"
+   },
+   {
+    "href": "/ja/collection/airfryer",
+    "text": "エアフライヤーのレシピ"
    },
    {
     "href": "/ja/collection/dinner-ideas",
-    "text": "夕食に何を作るか"
-   },
-   {
-    "href": "/ja/collection/kids-dinner",
-    "text": "子どもの夕食に何を作るか"
-   },
-   {
-    "href": "/ja/collection/festive-table",
-    "text": "お祝いの食卓に何を作るか"
+    "text": "晩ごはんのレシピ"
    },
    {
     "href": "/ja/collection/budget-week",
-    "text": "安くておいしいものを何を作るか"
+    "text": "節約レシピ"
+   },
+   {
+    "href": "/ja/collection/kids-dinner",
+    "text": "子どもの晩ごはん"
+   },
+   {
+    "href": "/ja/collection/festive-table",
+    "text": "お祝いの日のごちそう"
    }
   ]
  }

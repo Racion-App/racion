@@ -22,7 +22,7 @@ export function ShowcaseHeader({ planner = false }: { planner?: boolean }) {
     <nav className="sc-tabs" aria-label={t("foot.nav")}>
       <a href={prefix + "/recipes"}><BookOpen aria-hidden />{t("nav.recipes")}</a>
       <a href={prefix + "/collections"}><LayoutGrid aria-hidden />{t("coll.public.title")}</a>
-      <Link to={home} aria-current={planner ? "page" : undefined}><CalendarDays aria-hidden />{t("studio.week")}</Link>
+      <Link to={home} aria-current={planner ? "page" : undefined}><CalendarDays aria-hidden />{t(lang === "ja" ? "week.menu" : "studio.week")}</Link>
       {planner ? <ServiceButton /> : <a href={prefix + "/features"} aria-current={service ? "location" : undefined}><Blocks aria-hidden />{t("nav.services")}</a>}
       <Link to={prefix + "/me"} aria-current={account ? "location" : undefined}><UserRound aria-hidden />{t("account.profile")}</Link>
     </nav>

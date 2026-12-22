@@ -4,6 +4,7 @@ import type { Country } from "../lib/types";
 import { useT } from "../i18n";
 import holidayLinks from "./holiday-links.json";
 import menus from "./home-menus.json";
+import { ja as japaneseHome } from "../../home-seo.json";
 import { track } from "../lib/analytics";
 
 // HomeFeatures — «Что умеет Рацион» под первым вопросом квиза: несколько строк чека с ценой «0»
@@ -32,6 +33,10 @@ export function HomeFeatures({ country }: { country?: Country }) {
       </nav>}
       {lang === "ru" && <nav className="jarnav" aria-label="К праздничному столу">
         {holidayLinks.map(({ href, label }) => <a className="chip" key={href} href={href}>{label}</a>)}
+      </nav>}
+      {lang === "ja" && <nav className="jarnav" aria-label={t("coll.public.title")}>
+        {japaneseHome.links.filter(link => link.href.startsWith("/ja/collection/")).map(({ href, text }) =>
+          <a className="chip" key={href} href={href}>{text}</a>)}
       </nav>}
       <section className="feat feat--home" aria-labelledby="feat-home">
         <h2 className="feat__rtitle" id="feat-home">{t("features.title")}</h2>
