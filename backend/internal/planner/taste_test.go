@@ -127,7 +127,7 @@ func TestTasteDeckAndWeek(t *testing.T) {
 func TestTasteWeekEligibleOnly(t *testing.T) {
 	for _, r := range []Recipe{{Hidden: true}, {Own: true}, {Tags: []string{"festive"}}, {Tags: []string{"filling"}}, {Tags: []string{"alcohol"}}, {Tags: []string{"sauce"}}, {Tags: []string{"bar"}}, {Jar: 1}} {
 		r.Image, r.Slot = "photo", "dinner"
-		if tasteRecipe(r) {
+		if CanPlanFromRecipe(r) {
 			t.Fatal(r)
 		}
 	}

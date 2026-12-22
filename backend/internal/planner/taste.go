@@ -24,7 +24,9 @@ type TasteCard struct {
 	Ingredients []string `json:"ingredients"`
 }
 
-func tasteRecipe(r Recipe) bool {
+// CanPlanFromRecipe проверяет, можно ли передать блюдо как пожелание к новой неделе.
+// Ограничения конкретной семьи проверяются при сборке меню.
+func CanPlanFromRecipe(r Recipe) bool {
 	return !r.Hidden && !r.Own && !r.IsJar() && !specialDish(r) &&
 		!isKidRecipe(r) && !IsSide(r) && r.Image != "" && slices.Contains(SlotOrder, r.Slot) &&
 		!slices.Contains(r.Tags, "bar") && !slices.Contains(r.Tags, "alcohol")
@@ -34,7 +36,7 @@ func (c *Catalog) TasteCards(ids []string, l i18n.Lang) []TasteCard {
 	cards := make([]TasteCard, 0, len(ids))
 	for _, id := range ids {
 		r, ok := c.RecipeByID[id]
-		if !ok || !tasteRecipe(r) {
+		if !ok || !CanPlanFromRecipe(r) {
 			continue
 		}
 		k, _, _, _ := c.Nutrition(r)
@@ -94,7 +96,7 @@ func (c *Catalog) TasteDeck(p Params, previous []string) []TasteCard {
 	}
 	ranks := map[string]int{}
 	for _, r := range c.Recipes {
-		if seen[r.ID] || portions[r.Slot] <= 0 || !slices.Contains(p.Slots, r.Slot) || !tasteRecipe(r) || !c.allowed(r, e) {
+		if seen[r.ID] || portions[r.Slot] <= 0 || !slices.Contains(p.Slots, r.Slot) || !CanPlanFromRecipe(r) || !c.allowed(r, e) {
 			continue
 		}
 		ranks[r.ID] = tasteRank(r, p)
@@ -148,7 +150,7 @@ func (c *Catalog) BuildFromShared(p Params, ids []string) Plan {
 	}
 	p.shared = make(map[string]bool, len(ids))
 	for _, id := range ids {
-		if r, ok := c.RecipeByID[id]; ok && tasteRecipe(r) && !slices.Contains(p.Meh, id) {
+		if r, ok := c.RecipeByID[id]; ok && CanPlanFromRecipe(r) && !slices.Contains(p.Meh, id) {
 			p.shared[id] = true
 		}
 	}

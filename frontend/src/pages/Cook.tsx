@@ -4,7 +4,7 @@ import { CookMode } from "../components/CookMode";
 import { api } from "../lib/api";
 import { readDraft } from "../lib/draft";
 import type { Recipe } from "../lib/types";
-import { useT } from "../i18n";
+import { localizedPath, useT } from "../i18n";
 
 // /cook/{id}: режим готовки для любого рецепта — со страницы рецепта (SSR) и по прямой ссылке,
 // не только из недели. Порции — взрослые из черновика квиза, иначе одна. Закрытие возвращает
@@ -28,14 +28,14 @@ export function Cook() {
   }, [id, lang]);
   const close = () => {
     if (window.history.length > 1 && document.referrer.includes(location.host)) nav(-1);
-    else location.assign(`/recipe/${encodeURIComponent(id)}`);
+    else location.assign(localizedPath(lang, `/recipe/${encodeURIComponent(id)}`));
   };
   if (error) {
     return (
       <div className="state">
         <div className="state__box">
           <h2>{t("page.404.title")}</h2>
-          <a className="btn btn-primary" href="/recipes">{t("page.foot.recipes")}</a>
+          <a className="btn btn-primary" href={localizedPath(lang, "/recipes")}>{t("page.foot.recipes")}</a>
         </div>
       </div>
     );

@@ -11,6 +11,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"racion/internal/i18n"
 	"racion/internal/planner"
 )
 
@@ -67,11 +68,33 @@ type store struct {
 	Sort       int     `json:"sort"`
 }
 
-// ingredientI18n — переводы названия и ручные цены по странам (data/ingredients_i18n.json).
-type ingredientI18n struct {
-	En     string             `json:"en"`
-	De     string             `json:"de"`
-	Prices map[string]float64 `json:"prices"`
+// В ingredients_i18n.json переводы и объект prices лежат на одном уровне.
+type ingredientI18n map[string]json.RawMessage
+
+func (t ingredientI18n) namesAndPrices() (map[string]string, map[string]float64, error) {
+	names := map[string]string{}
+	for code, raw := range t {
+		if l, ok := i18n.Valid(code); !ok || l == i18n.RU {
+			continue // русское название берём из ingredients.json
+		}
+		var name string
+		if err := json.Unmarshal(raw, &name); err != nil {
+			return nil, nil, fmt.Errorf("%s: %w", code, err)
+		}
+		if name = strings.TrimSpace(name); name != "" {
+			names[code] = name
+		}
+	}
+	var prices map[string]float64
+	if raw := t["prices"]; raw != nil {
+		if err := json.Unmarshal(raw, &prices); err != nil {
+			return nil, nil, fmt.Errorf("prices: %w", err)
+		}
+	}
+	if prices == nil {
+		prices = map[string]float64{} // оба столбца JSONB NOT NULL
+	}
+	return names, prices, nil
 }
 
 // recipeI18n — перевод рецепта (data/recipes_i18n_<lang>.json: id → текст).
@@ -264,18 +287,9 @@ func Run(ctx context.Context, pool *pgxpool.Pool) error {
 			}
 			rNote = i.Rosstat.Note
 		}
-		names := map[string]string{}
-		prices := map[string]float64{}
-		if t, ok := ingI18n[i.ID]; ok {
-			if t.En != "" {
-				names["en"] = t.En
-			}
-			if t.De != "" {
-				names["de"] = t.De
-			}
-			for k, v := range t.Prices {
-				prices[k] = v
-			}
+		names, prices, err := ingI18n[i.ID].namesAndPrices()
+		if err != nil {
+			return fmt.Errorf("ingredients_i18n.json: %s: %w", i.ID, err)
 		}
 		if _, err := tx.Exec(ctx, `INSERT INTO ingredients (id, name, category, unit, pack, price, kcal, protein, fat, carb, allergens, perishable, pantry, loose, rosstat_item, rosstat_factor, rosstat_note, names, prices, tier)
 			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20)

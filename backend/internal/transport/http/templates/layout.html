@@ -108,9 +108,9 @@
 </nav>
 <footer class="sitefoot">
   <div class="sitefoot__top">
-    <a class="sitefoot__brand" href="/"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M14 8H8"/><path d="M16 12H8"/><path d="M13 16H8"/></svg>{{t .L "page.brand"}}</a>
+    <a class="sitefoot__brand" href="{{if .P}}{{.P}}{{else}}/{{end}}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M14 8H8"/><path d="M16 12H8"/><path d="M13 16H8"/></svg>{{t .L "page.brand"}}</a>
     <p class="sitefoot__tag">{{t .L "foot.tag"}}</p>
-    <a class="btn btn-primary sitefoot__cta" href="/">{{t .L "page.foot.plan"}}</a>
+    <a class="btn btn-primary sitefoot__cta" href="{{if .P}}{{.P}}{{else}}/{{end}}">{{t .L "page.foot.plan"}}</a>
   </div>
   <nav class="sitefoot__cols" aria-label="{{t .L "foot.nav"}}">
     <div class="sitefoot__col">
@@ -133,10 +133,10 @@
     </div>{{end}}
     <div class="sitefoot__col">
       <h3>{{t .L "foot.app"}}</h3>
-      <a href="/">{{t .L "page.foot.plan"}}</a>
-      <a href="/me">{{t .L "page.account"}}</a>
-      <a href="/me?tab=recipes">{{t .L "account.recipes"}}</a>
-      <a href="/me?tab=family">{{t .L "account.family"}}</a>
+      <a href="{{if .P}}{{.P}}{{else}}/{{end}}">{{t .L "page.foot.plan"}}</a>
+      <a href="{{.P}}/me">{{t .L "page.account"}}</a>
+      <a href="{{.P}}/me?tab=recipes">{{t .L "account.recipes"}}</a>
+      <a href="{{.P}}/me?tab=family">{{t .L "account.family"}}</a>
     </div>
     <div class="sitefoot__col">
       <h3>{{t .L "foot.about"}}</h3>

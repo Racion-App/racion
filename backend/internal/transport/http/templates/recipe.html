@@ -38,7 +38,7 @@
         </dl>
             {{end}}
             <div class="sr-start">
-          {{if .Steps}}<a class="btn btn-primary btn-sm social__cook" href="/cook/{{.R.ID}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3v18l13-9Z"/></svg> {{t .L "cook.open"}}</a>{{end}}
+          {{if .Steps}}<a class="btn btn-primary btn-sm social__cook" href="{{.P}}/cook/{{.R.ID}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3v18l13-9Z"/></svg> {{t .L "cook.open"}}</a>{{end}}
           {{if not .JarLabel}}<button type="button" class="social__btn" data-table-add="{{.R.ID}}" data-l-add="{{t .L "table.add"}}" data-l-added="{{t .L "table.added"}}" aria-pressed="false">
             <svg class="rcard__add-i i-plus" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
             <svg class="rcard__add-i i-check" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
@@ -67,7 +67,7 @@
           </div>
           {{end}}
           {{with .GlassML}}<p data-glass-ml="{{.}}" aria-live="polite">{{t $.L "feast.drink.glasses"}} <b data-glasses>1</b> · <b data-litres>{{.}}</b> <span data-volume-unit>{{t $.L "unit.ml"}}</span> · {{t $.L "feast.drink.jugs"}} <b data-jugs>1</b></p>{{end}}
-          <ol class="ings" data-subs-title="{{t .L "subs.title"}}" data-subs-back="{{t .L "subs.back"}}" data-kcal="{{t .L "kcal"}}" data-u-g="{{t .L "unit.g"}}" data-u-kg="{{t .L "unit.kg"}}" data-u-ml="{{t .L "unit.ml"}}" data-u-l="{{t .L "unit.l"}}" data-u-pcs="{{t .L "unit.pcs"}}" data-dec="{{if eq .L "en"}}.{{else}},{{end}}">
+          <ol class="ings" data-subs-title="{{t .L "subs.title"}}" data-subs-back="{{t .L "subs.back"}}" data-kcal="{{t .L "kcal"}}" data-u-g="{{t .L "unit.g"}}" data-u-kg="{{t .L "unit.kg"}}" data-u-ml="{{t .L "unit.ml"}}" data-u-l="{{t .L "unit.l"}}" data-u-pcs="{{t .L "unit.pcs"}}" data-dec="{{(langMeta .L).Decimal}}">
             {{range .Ings}}<li class="ings__row{{if .Pantry}} ings__row--pantry{{end}}" id="ing-{{.N}}">
               <span class="ings__n num">{{.N}}</span>
               <span class="ings__name">{{.Name}}{{if .Image}}<span class="pic"><button type="button" class="pic__btn" data-pic="{{.Image}}" aria-label="{{t $.L "ing.photo"}}" title="{{t $.L "ing.photo"}}" aria-expanded="false"><img class="pic__thumb" src="{{.Image}}" alt="" width="22" height="22" loading="lazy" decoding="async"></button></span>{{end}}<button type="button" class="ings__swap" data-sub="{{.ID}}" hidden aria-label="{{t $.L "subs.button"}}" title="{{t $.L "subs.button"}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 3 4 4-4 4"/><path d="M20 7H4"/><path d="m8 21-4-4 4-4"/><path d="M4 17h16"/></svg></button>{{if .PackNote}}<small>{{.PackNote}}</small>{{end}}{{if .Where}}<small class="ings__where">{{.Where}}</small>{{end}}</span>
@@ -99,6 +99,12 @@
           </div>
       </details>
       {{end}}
+        <a class="rpage__plan" rel="nofollow" href="{{if .P}}{{.P}}{{else}}/{{end}}?s=1&amp;source=recipe{{if not .P}}&amp;lang=ru{{end}}{{if .PlanFromRecipe}}&amp;dish={{.R.ID}}{{end}}">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18M8 15l3 3 5-5"/></svg>
+          {{if .PlanFromRecipe}}<span>{{t .L "recipe.plan.title"}}<small>{{t .L "recipe.plan.hint"}}</small></span>
+          {{else}}<span>{{t .L "page.foot.plan"}}<small>{{t .L "foot.tag"}}</small></span>{{end}}
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>
+        </a>
         </div>
         <div class="sr-method">
         <section class="rpage__section" aria-labelledby="steps">
@@ -141,11 +147,6 @@
         {{if .StoreNote}}<p class="rpage__store">{{.StoreNote}}</p>{{end}}
       {{if .Tags}}<div class="rpage__tags">{{range .Tags}}<a class="chip chip--sm" href="{{.Href}}">{{.Label}}</a>{{end}}</div>{{end}}
       {{with .CuisineLinks}}<nav class="cuisine-trail" aria-label="Больше рецептов этой кухни">{{range .}}<a href="{{.Href}}">{{.Label}}</a>{{end}}</nav>{{end}}
-        <a class="rpage__plan" href="{{.P}}/?s=1&amp;source=recipe">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18M8 15l3 3 5-5"/></svg>
-          <span>{{t .L "page.foot.plan"}}<small>{{t .L "foot.tag"}}</small></span>
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>
-      </a>
       </div>
     </div>
   </div>
@@ -218,7 +219,7 @@
             </div>
           </div>
         </dialog>
-        {{else}}<p class="comments__note">{{t .L "comment.nick"}} <a href="/me">{{t .L "social.tonick"}}</a></p>{{end}}
+        {{else}}<p class="comments__note">{{t .L "comment.nick"}} <a href="{{.P}}/me">{{t .L "social.tonick"}}</a></p>{{end}}
         {{else}}<p class="comments__note"><a href="{{.P}}/login">{{t .L "social.login"}}</a> {{t .L "social.login.tail"}}</p>{{end}}
         <ul class="comments__list" data-comments>
           {{range .Comments}}<li class="comment" data-id="{{.ID}}">
