@@ -746,7 +746,7 @@ func (s *Server) askKitchen(w http.ResponseWriter, r *http.Request) {
 	}
 	var stores []string
 	for _, store := range s.catalog.StoresOf(pl.Country.Code) {
-		stores = append(stores, store.Name)
+		stores = append(stores, store.Localized(pl.L).Name)
 	}
 	data, _ := json.Marshal(map[string]any{"магазины_для_плана": stores, "вопрос": in.Message, "история": in.History, "выбранные_данные": personal, "предыдущие_блюда": prev, "результаты_поиска": matches, "разделы": a.links, "валюта": pl.Country.Symbol})
 	if s.cloud != nil {

@@ -1,6 +1,6 @@
 import type { Lang } from "../i18n";
 import { decimalSep, intlLocale, pluralKey, tStatic, localeMeta } from "../i18n";
-import type { Country } from "./types";
+import type { Country, Plan } from "./types";
 
 // Сумма в валюте страны плана: «1 234 ₽», «12,50 Br», «1 500 ₸», «12,50 €», «$12.50».
 export function money(v: number, c: Country | undefined, lang?: Lang): string {
@@ -14,6 +14,7 @@ export function money(v: number, c: Country | undefined, lang?: Lang): string {
   }
 }
 export const approx = (v: number, c: Country | undefined, lang?: Lang) => `≈ ${money(v, c, lang)}`;
+export const priceSourceLabel = ({ name, period }: Plan["priceSource"]) => [name, period].filter(Boolean).join(" · ");
 
 // В рецепте сохраняем дробные количества, как на странице /recipe.
 // Округление до упаковок применяется в списке покупок.

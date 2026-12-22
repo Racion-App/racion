@@ -125,6 +125,8 @@
     &.quiz__step { gap: 14px; }
     .quiz__title { font-size: clamp(23px, 2.05vw, 28px); }
     .tiles { gap: 9px; &:empty { display: none; } }
+    .tiles.tiles--estimate { grid-template-columns: minmax(0, 1fr); }
+    .tiles--estimate .tile__logo { height: auto; font-size: 15px; }
     .apple-select__display.is-placeholder { color: var(--sc-accent); }
     .tiles .skeleton { min-height: 81px; border-radius: 15px; }
     .tile {

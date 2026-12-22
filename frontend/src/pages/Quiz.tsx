@@ -1,4 +1,4 @@
-import { priceCountry, validCountry, type Preferences } from "../lib/preferences";
+import { currencySymbol, hasChosenCountry, priceCountry, priceHintKey, syncPriceCountry, validCountry, type Preferences } from "../lib/preferences";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { sharedWeekText } from "../i18n/sharedWeek";
@@ -24,8 +24,8 @@ import { cleanDinnerPrefs, cuisineEntry, dinnerGuests, familyDinnerPrefs, remove
 import { ReceiptLoader } from "../components/ReceiptLoader";
 import { HomePreview } from "../components/HomePreview";
 import { api } from "../lib/api";
-import { track, goal } from "../lib/analytics";
-import { readJSON, writeJSON } from "../lib/storage";
+import { track, goal, googleEvent } from "../lib/analytics";
+import { writeJSON } from "../lib/storage";
 import { rememberNames } from "../lib/names";
 import { readDraft } from "../lib/draft";
 import { approx, money, weekRange } from "../lib/format";
@@ -40,7 +40,6 @@ import { editAdult, editChild, presetKcal } from "../lib/familyEnergy";
 import { HomeFeatures } from "../components/HomeFeatures";
 
 const KEY = "racion.quiz.v4";
-const COUNTRY_KEY = "racion.country.chosen"; // страна выбрана вручную, по IP не переопределяем
 const REGION_KEY = "racion.region.chosen"; // регион выбрали или убрали сами: по IP больше не подставляем
 const PREFILL_KEY = "racion.quiz.prefilled"; // id аккаунта, чьи ответы уже подставлены в черновик
 const STEPS = 7;
@@ -392,22 +391,17 @@ export function Quiz() {
     }).catch(() => undefined);
   }, [user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Страна по IP подставляется один раз, пока человек не выбрал страну сам (флаг в localStorage).
+  // Проверяем выбор до первой записи автоопределённой страны в черновик и cookie.
+  const [countryChosen, setCountryChosen] = useState(hasChosenCountry);
   const geoApplied = useRef(false);
   useEffect(() => {
     if (!meta || geoApplied.current) return;
     geoApplied.current = true;
-    let chosen = false;
-    try {
-      chosen = localStorage.getItem(COUNTRY_KEY) === "1";
-    } catch {
-      // приватный режим
-    }
-    if (!chosen && !budgetEntry && validCountry(meta.geoCountry) && meta.geoCountry !== p.country) {
+    if (!countryChosen && !budgetEntry && validCountry(meta.geoCountry) && meta.geoCountry !== p.country) {
       setP((prev) => ({ ...prev, country: meta.geoCountry, store: "", region: "", budgetValue: 0 }));
       track("quiz_geo_country", { country: meta.geoCountry });
     }
-  }, [meta]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [meta, countryChosen]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Регион или город по IP: подставляем, пока поле пустое и человек его не трогал
   useEffect(() => {
@@ -425,6 +419,7 @@ export function Quiz() {
   useEffect(() => {
     function apply(e: Event) {
       const { country, region } = (e as CustomEvent<Preferences>).detail;
+      setCountryChosen(true);
       setStorePickerExpanded(false);
       originalBudget.current = null;
       setSubmitError(null);
@@ -438,9 +433,9 @@ export function Quiz() {
 
   // Страна для SSR-страниц рецептов (цены в валюте): та же cookie читает бэкенд.
   useEffect(() => {
-    document.cookie = `racion_country=${p.country};path=/;max-age=31536000;samesite=lax`;
+    syncPriceCountry(p.country, countryChosen);
     window.dispatchEvent(new Event("racion:market"));
-  }, [p.country]);
+  }, [p.country, countryChosen]);
 
   useEffect(() => {
     const b = beforePreset.current;
@@ -461,12 +456,11 @@ export function Quiz() {
     }
     if (done === user.id) return;
     const d = user.defaults as Partial<Params>;
-    const chosen = readJSON<number>(COUNTRY_KEY, 0) === 1;
     setP((prev) => {
       const values = { ...prev, ...d, members: d.members?.length ? d.members : prev.members, wants: d.wants ?? [], have: d.have ?? prev.have ?? [], kids: d.kids ? grownKids(d.kids) : prev.kids };
       const requested = prev.kids.find((k) => k.ageMonths === kidParam);
       if (requested && !values.kids.some((k) => k.ageMonths === kidParam)) values.kids = [...values.kids, requested];
-      if (chosen || !validCountry(values.country)) {
+      if (countryChosen || !validCountry(values.country)) {
         if (values.country !== prev.country) values.budgetValue = prev.budgetValue;
         Object.assign(values, { country: prev.country, store: prev.store, region: prev.region });
       }
@@ -485,6 +479,10 @@ export function Quiz() {
     if (!step) return;
     track("quiz_step", { step, mode: pro ? "pro" : "steps", ...entry });
     goal(`quiz_step_${step}`);
+    // При согласии в открытой анкете виден текущий шаг. Предыдущие не воспроизводим.
+    const reportCurrent = () => googleEvent("quiz_step", { step, ...entry });
+    window.addEventListener("racion:analytics-choice", reportCurrent);
+    return () => window.removeEventListener("racion:analytics-choice", reportCurrent);
   }, [step, entry, pro]);
 
   useLayoutEffect(() => {
@@ -559,10 +557,12 @@ export function Quiz() {
     track("quiz_store_picker_view", { variant: storePickerVariant });
   }, [hasMoreStores, storePickerVariant]);
   useEffect(() => {
-    if (meta && p.store && !stores.some((s) => s.code === p.store)) {
-      setP((prev) => prev.store === p.store ? { ...prev, store: "" } : prev);
+    if (meta && !stores.some(s => s.code === p.store)) {
+      // В Японии используется один ориентир цен, выбирать сеть не требуется.
+      const store = stores.length === 1 && stores[0].code === "jp_average" ? stores[0].code : "";
+      if (p.store !== store) setP(prev => prev.country === p.country && prev.store === p.store ? { ...prev, store } : prev);
     }
-  }, [meta, stores, p.store]);
+  }, [meta, stores, p.country, p.store]);
   // Семья: список едоков; adults и goal хранятся для совместимости и выводятся из списка.
   const setMembers = (members: Member[], removed?: number) => set({
     members, adults: members.length, goal: members[0]?.goal ?? p.goal, kcalTarget: personalTarget(members, p.kcalTarget),
@@ -613,7 +613,7 @@ export function Quiz() {
   const budgetLabel = t(weekly ? "quiz.budget.aria.week" : "quiz.budget.aria.day");
   const budgetMax = Math.min(budgetLimit, Math.ceil(Math.max(1, ...presets.map(b => b.value), rubles ? scaleBudget(2000) : 0, p.budgetValue)));
   const sliderValue = Math.min(budgetMax, Math.max(0, p.budgetValue));
-  const sliderStep = rubles ? (weekly ? 100 : 10) : country?.decimals ? 0.5 : 1;
+  const sliderStep = rubles || p.country === "JP" ? (weekly ? 100 : 10) : country?.decimals ? 0.5 : 1;
   const budgetText = String(p.budgetValue || budgetPlaceholder);
   const ru = lang === "ru";
   function changePeriod(mode: Params["budgetMode"]) {
@@ -691,7 +691,7 @@ export function Quiz() {
                 </button>
               </div>}
             </div>
-            <div id="quiz-stores" className="tiles" role="radiogroup" aria-label={t("quiz.store")}>
+            <div id="quiz-stores" className={"tiles" + (p.country === "JP" ? " tiles--estimate" : "")} role="radiogroup" aria-label={t("quiz.store")}>
               {meta
                 ? stores.map((s, index) => (
                     <button key={s.code} type="button" role="radio" aria-checked={p.store === s.code}
@@ -699,7 +699,7 @@ export function Quiz() {
                       onClick={() => set({ store: s.code })}>
                       {p.store === s.code && <span className="home-store__check"><Check size={12} strokeWidth={3} aria-hidden /></span>}
                       <span className="tile__logo">
-                        <StoreMark code={s.code} name={s.name} />
+                        {s.code === "jp_average" ? <strong aria-hidden>{s.name}</strong> : <StoreMark code={s.code} name={s.name} />}
                       </span>
                       <span>
                         <span className="visually-hidden">{s.name}</span>
@@ -707,9 +707,9 @@ export function Quiz() {
                       </span>
                     </button>
                   ))
-                : Array.from({ length: 6 }, (_, i) => <div key={i} className="skeleton" />)}
+                : Array.from({ length: p.country === "JP" ? 1 : 6 }, (_, i) => <div key={i} className="skeleton" />)}
             </div>
-            {(hasMoreStores || !meta) && (
+            {(hasMoreStores || (!meta && p.country !== "JP")) && (
               <button type="button" className="btn quiz__store-toggle" disabled={!meta} aria-controls="quiz-stores"
                 aria-expanded={storePickerExpanded} onClick={() => {
                   if (!storePickerExpanded) track("quiz_store_picker_expand");
@@ -718,7 +718,7 @@ export function Quiz() {
                 {t(storePickerExpanded ? "quiz.stores.fewer" : "quiz.stores.all")} <ChevronDown size={16} aria-hidden />
               </button>
             )}
-            {(!meta || country) && <p className="quiz__hint">{p.country === "RU" ? t("quiz.q1.hint.RU") : t("quiz.q1.hint")}</p>}
+            {(!meta || country) && <p className="quiz__hint">{t(priceHintKey(p.country))}</p>}
           </section>
         )}
 
@@ -792,25 +792,28 @@ export function Quiz() {
                   placeholder={budgetPlaceholder}
                   value={p.budgetValue || ""}
                   style={{ width: Math.max(1, budgetText.length) + 0.25 + "ch" }}
-                  onChange={e => set({ budgetValue: Number(e.target.value) || 0 })}
+                  onChange={e => {
+                    const value = Number(e.target.value) || 0;
+                    set({ budgetValue: p.country === "JP" ? Math.round(value) : value });
+                  }}
                   aria-label={budgetLabel}
                 />
                 <span className="money__unit" aria-hidden>
-                  {country?.symbol ?? "₽"} {ru ? (weekly ? "/ нед." : "/ день") : t(weekly ? "quiz.budget.unit.week" : "quiz.budget.unit.day")}
+                  {country?.symbol ?? currencySymbol(p.country)} {ru ? (weekly ? "/ нед." : "/ день") : t(weekly ? "quiz.budget.unit.week" : "quiz.budget.unit.day")}
                 </span>
               </label>
               <div className="quiz-budget-scale">
                 {invalidBudget ?
-                  <span id="budget-error" className="error-inline" role="alert">{copy.range} · {1 / precision} – {money(budgetLimit, country, lang)}</span> :
+                  <span id="budget-error" className="error-inline" role="alert">{copy.range} · {1 / precision} – {country ? money(budgetLimit, country, lang) : budgetLimit}</span> :
                   <span id="budget-converted" aria-live="polite">
-                    {p.budgetValue > 0
+                    {country && p.budgetValue > 0
                       ? weekly ? t("totals.budget.day", { v: approx(converted, country, lang) }) : approx(converted, country, lang) + " " + t("totals.budget.week")
                       : ru ? "Введи сумму или выбери вариант ниже" : t("quiz.budget.presets")}
                   </span>}
                 <input type="range" min={0} step={sliderValue % sliderStep ? 1 / precision : sliderStep}
                   max={budgetMax} value={sliderValue} onChange={e => set({ budgetValue: Number(e.target.value) })}
                   style={{ "--budget-position": (sliderValue / budgetMax * 100) + "%" } as CSSProperties}
-                  aria-label={budgetLabel} aria-valuetext={money(sliderValue, country, lang)} />
+                  aria-label={budgetLabel} aria-valuetext={country ? money(sliderValue, country, lang) : undefined} />
               </div>
               <div className={"quiz-budget-buttons" + (presets.some(b => b.label.length > 8) ? " quiz-budget-buttons--long" : "")}
                 role="group" aria-label={t("quiz.budget.presets")}>

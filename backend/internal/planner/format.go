@@ -11,6 +11,12 @@ import (
 
 // Money — сумма в валюте страны: «1 234 ₽», «12,50 Br», «1 500 ₸», «12,50 €», «$12.50», «£3.20», «45 kr».
 func (c Country) Money(v float64) string {
+	// В сохранённой неделе остаются код и валюта, но не правила форматирования.
+	if c.ThouSep == "" {
+		if format, ok := countryBy[c.Code]; ok {
+			c.ThouSep, c.DecSep, c.SymbolBefore = format.ThouSep, format.DecSep, format.SymbolBefore
+		}
+	}
 	v = c.RoundMoney(v)
 	neg := v < 0
 	if neg {

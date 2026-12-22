@@ -114,16 +114,16 @@ export function persistLang(l: Lang) {
   document.documentElement.lang = l;
 }
 
-// Страна по умолчанию для языка — из _meta локали; для ru/en/de известна и без сервера.
+// Страна по умолчанию для языка — из _meta локали. До загрузки справочника используем запасной код.
 export function langCountry(l: Lang): string {
-  return localeMeta(l)?.country ?? ({ ru: "RU", en: "US", de: "DE" } as Record<string, string>)[l] ?? "US";
+  return localeMeta(l)?.country ?? ({ ru: "RU", en: "US", de: "DE", ja: "JP" } as Record<string, string>)[l] ?? "US";
 }
 // Локаль Intl для чисел и дат: код языка + страна.
 export function intlLocale(l: Lang): string {
   return `${l}-${langCountry(l)}`;
 }
 export function decimalSep(l: Lang): string {
-  return localeMeta(l)?.decimal ?? (l === "en" ? "." : ",");
+  return localeMeta(l)?.decimal ?? (l === "en" || l === "ja" ? "." : ",");
 }
 
 // Сервер может быть недоступен секунды (перезапуск, обрыв): тогда берём кэш, а не показываем сырые ключи.

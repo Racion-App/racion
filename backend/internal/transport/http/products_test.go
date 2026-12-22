@@ -1,8 +1,14 @@
 package http
 
 import (
+	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
+
+	"go.uber.org/zap"
 
 	"racion/internal/i18n"
 	"racion/internal/planner"
@@ -17,6 +23,62 @@ func TestProductCalculations(t *testing.T) {
 		tile := tileFor(i)
 		if tile.Basis != row.label || foodBasis(i) != row.base || tile.Kcal != "25,5" {
 			t.Errorf("%s: %+v", row.unit, tile)
+		}
+	}
+}
+
+func TestProductJapan(t *testing.T) {
+	cat := planner.NewCatalog()
+	cat.Ingredients["milk"] = planner.Ingredient{ID: "milk", Name: "Молоко", Category: "dairy", Unit: "ml", Pack: 930, Price: 85}
+	cat.SetLocalPrices(&planner.LocalPrices{Country: "JP", Source: "price.jp", Period: time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC), Pack: map[string]float64{"milk": 247}})
+	s := &Server{catalog: cat, log: zap.NewNop()}
+	for _, tc := range []struct {
+		path, cookie, price string
+		remember            bool
+	}{
+		{"/products/milk?country=JP", "RU", "¥27", true},
+		{"/products/milk", "JP", "¥27", false},
+		{"/products/milk", "RU", "9,14 ₽", false},
+	} {
+		req := httptest.NewRequest(http.MethodGet, tc.path, nil)
+		req.SetPathValue("slug", "milk")
+		req.AddCookie(&http.Cookie{Name: "racion_country", Value: tc.cookie})
+		w := httptest.NewRecorder()
+		s.productPage(w, req)
+		body := w.Body.String()
+		if w.Code != 200 || !strings.Contains(body, "data-spend>≈ "+tc.price+"</b>") {
+			t.Errorf("%s cookie %s: status=%d, expected %s", tc.path, tc.cookie, w.Code, tc.price)
+		}
+		if tc.price == "¥27" && (!strings.Contains(body, `data-country="JP"`) || !strings.Contains(body, "¥247") || !strings.Contains(body, i18n.T("ru", "price.jp"))) {
+			t.Error("Japan product lacks calculator market, pack price or source")
+		}
+		cookies := strings.Join(w.Header().Values("Set-Cookie"), "|")
+		if strings.Contains(cookies, "racion_country=JP;") != tc.remember || strings.Contains(cookies, "racion_country_chosen=1;") != tc.remember {
+			t.Errorf("unexpected country cookies: %s", cookies)
+		}
+	}
+	if got := foodPrice(planner.CountryOf("JP"), .25); got != "< ¥1" {
+		t.Errorf("tiny portion: %q", got)
+	}
+}
+
+func TestCatalogMarketCounts(t *testing.T) {
+	s := &Server{catalog: planner.NewCatalog()}
+	s.catalog.Recipes = []planner.Recipe{{ID: "first"}, {ID: "second"}, {ID: "hidden", Hidden: true}}
+	for path, handler := range map[string]http.HandlerFunc{"/llms.txt": s.llmsTxt, "/.well-known/ard.json": s.ardManifest} {
+		w := httptest.NewRecorder()
+		handler(w, httptest.NewRequest(http.MethodGet, path, nil))
+		body := w.Body.String()
+		for _, required := range []string{fmt.Sprintf("%d languages", len(i18n.Langs)), fmt.Sprintf("%d countries", len(planner.Countries))} {
+			if !strings.Contains(body, required) {
+				t.Errorf("%s: missing %q", path, required)
+			}
+		}
+		if path == "/llms.txt" && (!strings.Contains(body, "/ja/recipes") || !strings.Contains(body, "Retail Price Survey") || strings.Contains(body, "real store prices")) {
+			t.Error("llms.txt missing Japanese catalog or incorrect pricing claim")
+		}
+		if path == "/.well-known/ard.json" && !strings.Contains(body, "2 recipes with ingredients") {
+			t.Error("hidden recipe included in catalog size")
 		}
 	}
 }

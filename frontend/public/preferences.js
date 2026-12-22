@@ -27,6 +27,7 @@
     remember("racion.lang", lang);
     cookie("racion_lang", lang);
     cookie("racion_country", country);
+    cookie("racion_country_chosen", "1");
   }
   function commit(cfg, settings, meta, languages, serverPage) {
     persist(settings, meta);
@@ -167,7 +168,7 @@
       if (country.hasRegions) {
         row("region",cfg.region,regions.find(r => r.code === settings.region)?.label || cfg.all,regions,icon("region"));
       }
-      body.replaceChildren(rows, el("p","pref-hint",cfg.hint));
+      body.replaceChildren(rows, el("p","pref-hint", country.code === "JP" && cfg.hintJP ? cfg.hintJP : cfg.hint));
       if (server && !cfg.languages?.length) {
         const note = el("p","pref-hint",cfg.catalogHint);
         body.prepend(note);

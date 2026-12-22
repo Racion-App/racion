@@ -26,7 +26,7 @@ import { planEnergy } from "../lib/planEnergy";
 import { planEnergyText } from "../i18n/planEnergy";
 import { PlanChat } from "../components/PlanChat";
 import { IngredientPic } from "../components/IngredientPic";
-import { approx, dateShort, minutes, money, people, qty, weekRange } from "../lib/format";
+import { approx, dateShort, minutes, money, people, priceSourceLabel, qty, weekRange } from "../lib/format";
 import { readJSON, writeJSON } from "../lib/storage";
 import { rememberNames, withNames } from "../lib/names";
 import { nextWeekStart } from "../lib/weeks";
@@ -954,7 +954,9 @@ function PlanView({ id }: { id: string }) {
           )}
           {story}
           <div className="receipt__source">
-            {official ? (
+            {plan.country.code === "JP" ? (
+              <span>{priceSourceLabel(plan.priceSource)}</span>
+            ) : official ? (
               <>
                 <span>
                   {t("plan.src.official", { source: plan.priceSource.name, region: plan.priceSource.region, period: plan.priceSource.period })}
@@ -1333,7 +1335,8 @@ function PlanView({ id }: { id: string }) {
             <span className="num">{t("totals.macros", { kcal: plan.totals.kcalPerDay, p: plan.totals.proteinPerDay, f: plan.totals.fatPerDay, c: plan.totals.carbPerDay })}</span>
           </div>
           <p className="totals__note">
-            {plan.store.priceIndex <= 0 ? null : plan.priceSource.store
+            {plan.country.code === "JP" ? priceSourceLabel(plan.priceSource)
+              : plan.store.priceIndex <= 0 ? null : plan.priceSource.store
               ? t("totals.note.store", {
                   store: plan.priceSource.store,
                   date: plan.priceSource.storeDate ?? "",
@@ -1378,7 +1381,7 @@ function PlanView({ id }: { id: string }) {
                 <Share2 size={20} aria-hidden />
               </button>
               <button type="button" className="btn btn-primary" onClick={() => { setCartOpen(true); track("cart_open_sheet", { place: "legacy" }); }}>
-                <ShoppingCart size={18} aria-hidden /> {t("cart.button")}
+                <ShoppingCart size={18} aria-hidden /> {t(plan.store.code === "jp_average" ? "list.title" : "cart.button")}
               </button>
             </>
           ) : (

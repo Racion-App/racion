@@ -41,6 +41,8 @@ function initials(name: string): string {
 }
 
 export function StoreMark({ code, name }: { code: string; name: string }) {
+  // Для среднего уровня цен нет торговой сети и логотипа.
+  if (code === "jp_average") return null;
   if (code === "chizhik") {
     return <img className="store-logo store-logo--chizhik" src="/logos/chizhik.png" alt="" aria-hidden="true" draggable={false} width={96} height={24} />;
   }

@@ -99,6 +99,7 @@ func loadCatalog(ctx context.Context, pool *pgxpool.Pool, prices *priceStore) (*
 		c.StoreList = append(c.StoreList, s)
 	}
 	rows.Close()
+	c.addJapanMarket()
 	sort.Slice(c.StoreList, func(i, j int) bool { return c.StoreList[i].Sort < c.StoreList[j].Sort })
 
 	// Живые цены других стран, если синхронизация уже была.

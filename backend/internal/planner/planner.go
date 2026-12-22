@@ -166,6 +166,9 @@ func (c *Catalog) Normalize(p Params) Params {
 	if p.BudgetValue < 0 || p.BudgetValue > 1_000_000 {
 		p.BudgetValue = 0
 	}
+	if p.Country == "JP" {
+		p.BudgetValue = math.Round(p.BudgetValue)
+	}
 	slots := make([]string, 0, 4)
 	for _, s := range SlotOrder {
 		if slices.Contains(p.Slots, s) {
@@ -865,7 +868,6 @@ func (c *Catalog) Localize(plan Plan, l i18n.Lang) Plan {
 	}
 	plan.KidsMenus = menus
 	plan.Goal.Label = GoalLabel(l, plan.Goal.Level)
-	plan.Store.Note = StoreKindLabel(l, plan.Store.Kind)
 	// Список покупок, предупреждения и источник цен проще пересчитать: числа те же, подписи новые.
 	plan.Shopping = nil // не заменяем подписи и ссылки на блюда в исходном плане
 	c.finish(&plan)
@@ -1123,7 +1125,6 @@ func (c *Catalog) buildWeek(p Params, seed int64, swaps int, picks map[string]bo
 		kidsMenus = c.addLunchbox(kidsMenus, i, k, p, pr, rand.New(rand.NewSource(kidSeed+int64(i)*131+int64(swaps)*7919)))
 	}
 
-	store.Note = StoreKindLabel(lang, store.Kind)
 	plan := Plan{
 		Params:       p,
 		Lang:         p.Lang,
@@ -1210,6 +1211,7 @@ func (c *Catalog) finish(plan *Plan) map[string]float64 {
 	}
 	pr := c.pricerFor(p)
 	lang := pr.lang
+	plan.Store = plan.Store.Localized(lang)
 	if plan.Occasion == nil {
 		c.syncSkippedBatches(plan, lang)
 	}
@@ -1501,7 +1503,7 @@ func (c *Catalog) finish(plan *Plan) map[string]float64 {
 		if r, ok := pr.pb.RegionBy[p.Region]; ok {
 			src.Region = r.Name
 		}
-	case pr.country.Code != "RU" && pr.local != nil:
+	case pr.country.Code != "RU" && pr.local != nil && (pr.country.Code != "JP" || rosstatCost > 0):
 		src.Name = i18n.T(lang, pr.local.Source)
 		src.Period = pr.local.PeriodLabel(lang)
 		src.Region = i18n.T(lang, "country."+pr.country.Code)

@@ -52,7 +52,7 @@ export function QuizOverview({ p, meta, country, stores, week, busy, open, missi
   if (p.buyPantry) foods.push(dinner.pantry);
   const styles = [...new Set(p.dinnerPrefs?.map(x => dinner.styles[x.style]).filter(Boolean))];
   const total = p.budgetValue * (p.budgetMode === "week" ? 1 : budgetMultiplier(p));
-  const price = total > 0 ? money(total, country, lang) + " " + t("totals.budget.week") : "";
+  const price = country && total > 0 ? money(total, country, lang) + " " + t("totals.budget.week") : "";
   const rows = [
     { key: 1, title: t("quiz.store"), icon: StoreIcon, value: [store?.name, meta?.regions.find(r => r.code === p.region)?.name].filter(Boolean).join(" · ") },
     { key: 2, title: t("plan.family"), icon: Users, value: family },

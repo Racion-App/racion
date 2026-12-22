@@ -10,7 +10,13 @@
     const values = [...calc.querySelectorAll('[data-val]')];
     const numbers = [d.energy, d.protein, d.fat, d.carbs].map(Number);
     const fmt = n => n.toLocaleString('ru-RU', {maximumFractionDigits: 2});
-    const cost = v => (v > 0 && v < .01 ? '< 0,01' : fmt(v)) + ' ' + d.currency;
+    const cost = v => {
+      if (d.country === 'JP') {
+        const yen = Math.round(v);
+        return v > 0 && yen === 0 ? '< ' + d.currency + '1' : d.currency + yen.toLocaleString('ja-JP');
+      }
+      return (v > 0 && v < .01 ? '< 0,01' : fmt(v)) + ' ' + d.currency;
+    };
     const quantity = (n, unit) => (n > 0 && n < .01 ? '< 0,01' : fmt(n)) + ' ' + unit;
     function recalc() {
       const raw = field.value.trim().replace(',', '.');

@@ -11,6 +11,7 @@ import (
 	"go.uber.org/zap"
 
 	"racion/internal/i18n"
+	"racion/internal/planner"
 )
 
 // featureCount — сколько строк в «чеке возможностей» (ключи features.N.t / features.N.d).
@@ -43,17 +44,27 @@ func publicTools(l i18n.Lang) []featureRow {
 func (s *Server) featuresPage(w http.ResponseWriter, r *http.Request) {
 	pl, _ := s.localeFromPath(r)
 	base := s.baseURL(r)
-	stores := s.storeNames(pl.Country.Code)
+	stores := s.storeNames(pl.Country.Code, pl.L)
+	japan := pl.Country.Code == "JP"
+	priceNote := i18n.T(pl.L, "price.jp") + ". " + i18n.T(pl.L, "quiz.q1.hint.JP")
 	rows := publicTools(pl.L)
 	for i := 1; i <= featureCount; i++ {
 		n := strconv.Itoa(i)
+		if japan && i == 2 {
+			rows = append(rows, featureRow{Title: stores, Text: priceNote})
+			continue
+		}
 		rows = append(rows, featureRow{Title: i18n.T(pl.L, "features."+n+".t"), Text: i18n.T(pl.L, "features."+n+".d", stores)})
 	}
 	type qa struct{ Q, A string }
 	faq := make([]qa, 0, 5)
 	for i := 1; i <= 5; i++ {
 		n := strconv.Itoa(i)
-		faq = append(faq, qa{Q: i18n.T(pl.L, "features.faq."+n+".q"), A: i18n.T(pl.L, "features.faq."+n+".a", stores)})
+		answer := i18n.T(pl.L, "features.faq."+n+".a", stores, len(planner.Countries))
+		if japan && i == 3 {
+			answer = priceNote
+		}
+		faq = append(faq, qa{Q: i18n.T(pl.L, "features.faq."+n+".q"), A: answer})
 	}
 	title := i18n.T(pl.L, "features.title")
 	desc := i18n.T(pl.L, "features.meta")
@@ -94,10 +105,10 @@ func (s *Server) featuresPage(w http.ResponseWriter, r *http.Request) {
 }
 
 // storeNames — сети страны через запятую в порядке каталога: «Пятёрочка, Магнит, …».
-func (s *Server) storeNames(country string) string {
+func (s *Server) storeNames(country string, lang i18n.Lang) string {
 	var names []string
 	for _, st := range s.catalog.StoresOf(country) {
-		names = append(names, st.Name)
+		names = append(names, st.Localized(lang).Name)
 	}
 	return strings.Join(names, ", ")
 }

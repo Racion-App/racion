@@ -58,7 +58,7 @@ for (const path of ["/login", "/me/", "/admin/recipes/test", "/table", "/cook/te
   assert.match(body, /name="robots" content="noindex/, path);
   assert.match(body, /src="\/assets\/app\.js"/, path);
   assert.doesNotMatch(body, /canonical|hreflang|application\/ld\+json|class="prerender"/, path);
-  if (/taste|potluck|fitness/.test(path)) assert.doesNotMatch(body, /googletagmanager|mc\.yandex/, path);
+  if (/taste|potluck|fitness/.test(path)) assert.doesNotMatch(body, /googletagmanager|mc\.yandex|\/(?:ga4|consent)\.js/, path);
 }
 for (const path of ["/fitness", "/fitness?workout=1", "/en/fitness?game=1"]) {
   assert.ok((await get(path, 200)).body.includes(`rel="canonical" href="https://racion.app${path}"`), path);

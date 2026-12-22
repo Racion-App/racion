@@ -49,7 +49,7 @@
    {{end}}
   </div>
   <aside class="food-cost">
-   <section class="food-block food-calc" data-food-calc data-base="{{.Amount}}" data-energy="{{$food.Kcal}}" data-protein="{{$food.Protein}}" data-fat="{{$food.Fat}}" data-carbs="{{$food.Carb}}" data-pack="{{$food.Pack}}" data-price="{{.Price}}" data-currency="{{.Country.Symbol}}" data-unit="{{.Unit}}">
+   <section class="food-block food-calc" data-food-calc data-base="{{.Amount}}" data-energy="{{$food.Kcal}}" data-protein="{{$food.Protein}}" data-fat="{{$food.Fat}}" data-carbs="{{$food.Carb}}" data-pack="{{$food.Pack}}" data-price="{{.Price}}" data-currency="{{.Country.Symbol}}" data-country="{{.Country.Code}}" data-unit="{{.Unit}}">
     <h2>Калории и БЖУ</h2>
     <div class="food-input" hidden>
      <label>Количество, {{.Unit}}<input class="ym-disable-keys" type="text" inputmode="decimal" maxlength="10" autocomplete="off" value="{{.Amount}}"></label>
@@ -83,5 +83,5 @@
  <div class="kitchen-links"><a href="/products">Все продукты →</a><a href="/kitchen">Кулинарная энциклопедия →</a></div>
 {{end}}
 </div>
-<script src="/products.js?v=showcase17" defer></script>
+<script src="/products.js?v=193" defer></script>
 {{template "foot" .}}

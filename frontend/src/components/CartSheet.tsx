@@ -72,10 +72,11 @@ export function CartSheet({ open, onClose, planId, storeCart, storeCode, storeNa
       onToast(t("cart.copy.fail"));
     }
   };
+  const title = t(storeCart || target ? "cart.title" : "list.title");
   return (
-    <Sheet open={open} onClose={onClose} title={t("cart.title")} closeLabel={t("close")}>
-      <h2>{t("cart.title")}</h2>
-      <p className="bsheet__lead">{t("cart.lead")}</p>
+    <Sheet open={open} onClose={onClose} title={title} closeLabel={t("close")}>
+      <h2>{title}</h2>
+      {(storeCart || target) && <p className="bsheet__lead">{t("cart.lead")}</p>}
       {storeCart && (
         <section className="cart__store" aria-label={t("cart.store.title", { store: storeName })}>
           <h3>{t("cart.store.title", { store: storeName })}</h3>
@@ -134,7 +135,7 @@ export function CartSheet({ open, onClose, planId, storeCart, storeCode, storeNa
         <button type="button" className={storeCart ? "btn btn-soft" : "btn btn-primary"} onClick={copy} disabled={items.length === 0}>
           <Copy size={16} aria-hidden /> {t("cart.copy")}
         </button>
-        {!websiteOnly && <span className="cart__hint">
+        {target && !websiteOnly && <span className="cart__hint">
           <ShoppingCart size={14} aria-hidden /> {t("cart.hint")}
         </span>}
       </div>

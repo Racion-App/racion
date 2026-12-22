@@ -243,6 +243,7 @@ func (srv *Server) recipePage(w http.ResponseWriter, r *http.Request) {
 	var ingNames []string
 	var grams float64
 	var dearest ingredientLine
+	var japanMatches, costLines int
 	for i, ri := range rc.Ingredients {
 		ing := s.catalog.Ingredients[ri.IngredientID]
 		pantry := ing.Pantry && !planner.JarBulk(rc, ri) && (!allHome || ri.Amount < 1)
@@ -251,6 +252,12 @@ func (srv *Server) recipePage(w http.ResponseWriter, r *http.Request) {
 		line.ToTaste = ing.Pantry && ri.Amount < 1
 		if priced && !pantry {
 			pack, official := s.catalog.IngredientPrice(ing, pl.Country.Code)
+			if pl.Country.Code == "JP" && ri.Amount > 0 {
+				costLines++
+				if official {
+					japanMatches++
+				}
+			}
 			line.Cost = ri.Amount * pack / ing.Pack
 			// подпись цены показываем для официальных источников и для ручных ориентиров других стран
 			if official || pl.Country.Code != "RU" {
@@ -264,7 +271,7 @@ func (srv *Server) recipePage(w http.ResponseWriter, r *http.Request) {
 				dearest = line
 			}
 		}
-		if lvl := planner.TierLevel(ing.Tier, pl.Country.Code); lvl > 0 {
+		if lvl := planner.TierLevel(ing.Tier, pl.Country.Code); lvl > 0 && pl.Country.Code != "JP" {
 			var names []string
 			for _, st := range s.catalog.StoresOf(pl.Country.Code) {
 				if planner.StoreLevel(st.Kind) >= lvl {
@@ -385,6 +392,11 @@ func (srv *Server) recipePage(w http.ResponseWriter, r *http.Request) {
 			period = ", " + pb.PeriodLabel(l)
 		}
 		costNote = i18n.T(l, "recipe.cost.note.ru", period)
+	case pl.Country.Code == "JP":
+		costNote = i18n.T(l, "quiz.q1.hint.JP")
+		if japanMatches > 0 && local != nil {
+			costNote += " " + i18n.T(l, "recipe.cost.jp", japanMatches, costLines, local.PeriodLabel(l))
+		}
 	case local != nil:
 		costNote = i18n.T(l, "recipe.cost.note", i18n.T(l, local.Source)+", "+local.PeriodLabel(l))
 	default:
@@ -557,7 +569,7 @@ func (srv *Server) recipePage(w http.ResponseWriter, r *http.Request) {
 		"R": rc, "Title": tx.Title, "Description": tx.Description, "Kcal": kcal, "Protein": prot, "Fat": fat, "Carb": carb,
 		"Pct":    map[string]int{"Kcal": int(math.Round(kcal / 20)), "Protein": int(math.Round(prot / 0.75)), "Fat": int(math.Round(fat / 0.7)), "Carb": int(math.Round(carb / 2.6))},
 		"Per100": kcal / math.Max(grams, 1) * 100,
-		"Cost":   cost, "Priced": priced, "CostNote": costNote,
+		"Cost":   cost, "Priced": priced, "CostNote": costNote, "JapanSource": japanMatches > 0,
 		"JarLabel": jarLabel, "ShelfLabel": shelfLabel, "StoreNote": storeNote, "GlassML": s.catalog.GlassML(rc),
 		"Ings": ings, "Steps": steps, "Hint": hint, "Timing": timing, "Related": related, "Kid": kid, "Tags": tags, "Sides": sides, "SidesTitle": sidesTitle, "SideFor": sideFor, "Notes": notesPtr(rc.NotesFor(l)),
 		"Equipment": eq, "Buy": buy, "Offer": offer, "SlotHref": slotHref, "SlotCrumb": slotCrumb, "AllLabel": allLabel, "Facts": facts,

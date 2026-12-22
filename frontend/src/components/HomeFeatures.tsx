@@ -13,7 +13,7 @@ const HOME_FEATURES = [2, 3, 4, 5, 7, 11];
 
 export function HomeFeatures({ country }: { country?: Country }) {
   const { t, lang } = useT();
-  const zero = money(0, country, lang);
+  const zero = country ? money(0, country, lang) : "0";
   const prefix = lang === "ru" ? "" : `/${lang}`;
   return (
     <>

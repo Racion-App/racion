@@ -15,7 +15,11 @@ func TestPriceCountryAcrossPages(t *testing.T) {
 		{"/recipes?country=PL", "DE", "PL"},
 		{"/collections?country=invalid", "DE", "DE"},
 		{"/pt/recipes", "", "PT"},
-		{"/ja/recipes", "bad", "RU"},
+		{"/ja/recipes", "bad", "JP"},
+		{"/ja/recipe/oatmeal_banana", "", "JP"},
+		{"/ja/recipe/oatmeal_banana", "IT", "IT"},
+		{"/recipes", "JP", "JP"},
+		{"/de/recipes?country=JP", "US", "JP"},
 		{"/en/collections", "", "US"},
 		{"/collections", "", "RU"},
 	} {

@@ -267,7 +267,7 @@
       <section class="panel" aria-labelledby="cost">
         <h2 id="cost" class="panel__title">{{t .L "recipe.cost"}}</h2>
         <p class="panel__big num">≈ {{money .Country .Cost}}<small>{{t .L "recipe.cost.portion"}}</small></p>
-        <p class="panel__sub">{{.CostNote}}</p>
+        <p class="panel__sub">{{.CostNote}}{{if .JapanSource}} <a href="https://www.e-stat.go.jp/stat-search/files?bunya_l=07&amp;layout=dataset&amp;page=1&amp;stat_infid=000040545258&amp;toukei=00200571" rel="noopener noreferrer" target="_blank">e-Stat · 総務省統計局「小売物価統計調査」</a>{{end}}</p>
       </section>
       {{end}}
 

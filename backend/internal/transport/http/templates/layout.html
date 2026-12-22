@@ -37,24 +37,10 @@
 <link rel="preload" href="/fonts/InterVariable.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/assets/app.css?v=187">
 <script async src="/navigation.js"></script>
-{{if not .Base.NoTracking}}
-<!-- Yandex.Metrika counter -->
-<script>if(location.hostname==="racion.app"&&document.cookie.indexOf("racion_analytics=0")<0){function later(f){var on=0;function run(){if(on)return;on=1;(window.requestIdleCallback||function(g){setTimeout(g,1)})(f)}function arm(){setTimeout(run,5000);["pointerdown","keydown","scroll","touchstart"].forEach(function(n){window.addEventListener(n,run,{once:true,passive:true})})}if(document.readyState==="complete")arm();else window.addEventListener("load",arm)}later(function(){(function(m,e,t,r,i,k,a){m[i]=m[i]||function(){(m[i].a=m[i].a||[]).push(arguments)};m[i].l=1*new Date();for(var j=0;j<document.scripts.length;j++){if(document.scripts[j].src===r){return;}}k=e.createElement(t),a=e.getElementsByTagName(t)[0],k.async=1,k.src=r,a.parentNode.insertBefore(k,a)})(window,document,"script","https://mc.yandex.ru/metrika/tag.js?id=112818312","ym");ym(112818312,"init",{webvisor:true,clickmap:true,accurateTrackBounce:true,trackLinks:true});});}</script>
-<!-- /Yandex.Metrika counter -->
-<!-- Google Tag Manager -->
-<script>if(location.hostname==="racion.app"&&document.cookie.indexOf("racion_analytics=0")<0){function later(f){function go(){(window.requestIdleCallback||function(g){setTimeout(g,800)})(f)}if(document.readyState==="complete")go();else window.addEventListener("load",go)}later(function(){(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({"gtm.start":new Date().getTime(),event:"gtm.js"});var f=d.getElementsByTagName(s)[0],j=d.createElement(s),dl=l!="dataLayer"?"&l="+l:"";j.async=true;j.src="https://www.googletagmanager.com/gtm.js?id="+i+dl;f.parentNode.insertBefore(j,f);})(window,document,"script","dataLayer","GTM-KFMJN8PF");});}</script>
-<!-- End Google Tag Manager -->
-{{end}}
 <script>try{var t=localStorage.getItem("racion.theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
 {{if .Base.JSONLD}}<script type="application/ld+json">{{.Base.JSONLD}}</script>{{end}}
 </head>
 <body class="showcase">
-{{if not .Base.NoTracking}}
-<!-- Google Tag Manager (noscript) -->
-<noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-KFMJN8PF" height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
-<!-- End Google Tag Manager (noscript) -->
-<noscript><div><img src="https://mc.yandex.ru/watch/112818312" style="position:absolute; left:-9999px;" alt="" /></div></noscript>
-{{end}}
 <div id="root">
 <div class="shell shell--wide">
 <header class="topbar sc-head">
@@ -159,21 +145,22 @@
   "lang" .L "country" .Country.Code "name" (langMeta .L).Name
   "title" (t .L "preferences.title") "language" (t .L "lang") "prices" (t .L "catalog.prices")
   "region" (t .L "quiz.region") "all" (t .L "quiz.region.all") "hint" (t .L "country.hint")
+  "hintJP" (t .L "quiz.q1.hint.JP")
   "save" (t .L "save") "back" (t .L "back") "close" (t .L "close")
   "search" (t .L "select.search") "empty" (t .L "select.empty")
   "error" (t .L "api.offline") "retry" (t .L "offline.retry")
   "catalogHint" (t .L "preferences.catalogHint") "catalog" (t .L "preferences.catalog")
   "languages" (or .Base.LanguageOptions .Base.Alternates))}}</script>
-<script src="/preferences.js?v=187" defer></script>
+<script src="/preferences.js?v=193" defer></script>
 <div class="tablebar" data-table-bar hidden data-l-count="{{t .L "table.count" "{n}"}}">
   <span class="tablebar__count" data-table-count></span>
   <a class="tablebar__go" href="{{.P}}/table">{{t .L "table.open"}}
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
   </a>
 </div>
-<script src="/ssr.js?v=187" defer></script>
+<script src="/ssr.js?v=193" defer></script>
 <script src="/table.js?v=161" defer></script>
-{{if not .Base.NoTracking}}<script src="/consent.js" defer></script>{{end}}
+{{if not .Base.NoTracking}}<script src="/ga4.js?v=193" defer></script><script src="/consent.js?v=193" defer></script>{{end}}
 </body>
 </html>
 {{end}}
