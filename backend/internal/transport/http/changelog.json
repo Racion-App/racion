@@ -1,5 +1,14 @@
 [
  {
+  "version": "1.98",
+  "date": "2026-12-22",
+  "title": {"ru": "100 блюд на каждый день", "en": "100 everyday recipes"},
+  "items": {
+   "ru": ["Добавили 88 рецептов. В подборке теперь по 25 завтраков, обедов, ужинов и перекусов. В начале страницы можно сразу перейти к нужному разделу.", "Для готовки на два дня попробуйте сырный суп с фрикадельками. Для быстрого перекуса соберите хлебцы с форелью и шпинатом. Все новые блюда участвуют в подборе меню на неделю."],
+   "en": ["We added 88 recipes. The collection now has 25 ideas each for breakfast, lunch, dinner and snacks. Use the links at the top to jump to a meal.", "Make cheese soup with chicken meatballs for two lunches, or top crispbreads with trout and spinach for a quick snack. The weekly planner can use all the new recipes."]
+  }
+ },
+ {
   "version": "1.97",
   "date": "2026-12-22",
   "title": {"ru": "12 новых блюд для меню на неделю", "en": "12 new recipes for your weekly menu"},
