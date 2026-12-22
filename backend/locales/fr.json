@@ -1977,6 +1977,7 @@
   "recipe.side.meat": "pour la viande",
   "recipe.side.poultry": "pour la volaille",
   "recipe.source": "Source : {host}",
+  "recipe.adaptedFrom": "D’après une vidéo de {channel}",
   "recipe.plan.title": "Préparer le menu de la semaine",
   "recipe.plan.hint": "Ce plat sera proposé en priorité s’il convient à votre budget et à votre alimentation.",
   "recipe.plan.prefer": "Privilégier cette recette",

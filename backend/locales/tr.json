@@ -1977,6 +1977,7 @@
   "recipe.side.meat": "ete",
   "recipe.side.poultry": "tavuğa",
   "recipe.source": "Kaynak: {host}",
+  "recipe.adaptedFrom": "{channel} kanalındaki videodan uyarlandı",
   "recipe.plan.title": "Haftalık menü oluştur",
   "recipe.plan.hint": "Bütçenize ve beslenme ihtiyaçlarınıza uygunsa bu yemeğe öncelik veririz.",
   "recipe.plan.prefer": "Bu tarife öncelik ver",

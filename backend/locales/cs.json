@@ -1991,6 +1991,7 @@
   "recipe.side.meat": "k masu",
   "recipe.side.poultry": "k drůbeži",
   "recipe.source": "Zdroj: {host}",
+  "recipe.adaptedFrom": "Podle videa · {channel}",
   "recipe.plan.title": "Sestavit jídelníček na týden",
   "recipe.plan.hint": "Dáme tomuto jídlu přednost, pokud vyhovuje vašemu rozpočtu a stravovacím omezením.",
   "recipe.plan.prefer": "Upřednostnit tento recept",

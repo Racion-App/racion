@@ -1978,6 +1978,7 @@
   "recipe.side.meat": "配肉类",
   "recipe.side.poultry": "配禽类",
   "recipe.source": "来源：{host}",
+  "recipe.adaptedFrom": "改编自 {channel} 的视频",
   "recipe.plan.title": "制定一周食谱",
   "recipe.plan.hint": "如果这道菜符合你的预算和饮食要求，我们会优先安排。",
   "recipe.plan.prefer": "优先考虑这道菜",

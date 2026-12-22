@@ -1991,6 +1991,7 @@
   "recipe.side.meat": "do mięsa",
   "recipe.side.poultry": "do drobiu",
   "recipe.source": "Źródło: {host}",
+  "recipe.adaptedFrom": "Na podstawie filmu z kanału {channel}",
   "recipe.plan.title": "Zaplanuj posiłki na tydzień",
   "recipe.plan.hint": "Damy temu daniu pierwszeństwo, jeśli mieści się w budżecie i pasuje do Twojej diety.",
   "recipe.plan.prefer": "Daj pierwszeństwo temu przepisowi",

@@ -1978,6 +1978,7 @@
   "recipe.side.meat": "para carne",
   "recipe.side.poultry": "para aves",
   "recipe.source": "Fonte: {host}",
+  "recipe.adaptedFrom": "Receita inspirada no vídeo de {channel}",
   "recipe.plan.title": "Criar o menu semanal",
   "recipe.plan.hint": "Damos prioridade a este prato se respeitar o seu orçamento e as suas restrições alimentares.",
   "recipe.plan.prefer": "Dar prioridade a esta receita",
