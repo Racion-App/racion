@@ -1,4 +1,4 @@
-import type { Country, Plan, Recipe, RecipePage } from "./api.js";
+import type { Country, Plan, Recipe, RecipePage, ShopItem } from "./api.js";
 import { BASE } from "./api.js";
 
 // Модель читает текст, а не JSON: каждый ответ — короткая сводка, по которой можно сразу говорить с человеком.
@@ -43,6 +43,22 @@ export function recipeText(r: Recipe, c: Country | undefined): string {
   ].join("\n");
 }
 
+function shoppingLine(i: ShopItem, c: Country): string {
+  const qty = (n: number) => `${n} ${i.unit}`;
+  const pack = (count: number, size: number) => count === 1 ? qty(size) : `${count} × ${qty(size)}`;
+  if (i.atHome) return `  ${i.name}: ${qty(i.needed)} already at home`;
+
+  const details: string[] = [];
+  if (i.parts?.length) details.push(i.parts.map(p => pack(p.count, p.size)).join(" + "));
+  else if (i.pieces && i.pieceWeight && i.buy < i.pieceWeight) details.push(`one whole piece ≈ ${qty(i.pieceWeight)}`);
+  else if (i.pieces) details.push(`≈ ${i.pieces} ${i.pieces === 1 ? "piece" : "pieces"}`);
+  else if (i.packs && i.packs > 1 && i.pack && i.unit !== "pcs") details.push(pack(i.packs, i.pack));
+  if (i.needed > 0 && (i.needed !== i.buy || i.home)) details.push(`recipes need ${qty(i.needed)}`);
+  if (i.home) details.push(`${qty(i.home)} at home`);
+  const note = details.length ? ` (${details.join(", ")})` : "";
+  return `  ${i.name}: ${qty(i.buy)}${note} — ${i.pantry ? "usually at home" : money(i.cost, c)}`;
+}
+
 export function planText(p: Plan, title: string): string {
   const c = p.country;
   const days = p.days
@@ -55,24 +71,22 @@ export function planText(p: Plan, title: string): string {
     .join("\n\n");
   const list = p.shopping
     .map((g) => {
-      const items = g.items
-        .map((i) => `  ${i.name}: ${round(i.buy)} ${i.unit}${i.needed < i.buy ? ` (recipes need ${round(i.needed)})` : ""}${i.pantry ? " — usually at home" : ` — ${money(i.cost, c)}`}`)
-        .join("\n");
+      const items = g.items.map(i => shoppingLine(i, c)).join("\n");
       return `${g.label ?? g.category}${g.cost ? ` — ${money(g.cost, c)}` : ""}\n${items}`;
     })
     .join("\n\n");
-  const leftover = p.totals.usedCost !== undefined ? `\nEaten during the plan: ${money(p.totals.usedCost, c)}. The difference stays as leftover packs for later.` : "";
+  const used = p.totals.usedCost !== undefined ? `\nIngredients used in the plan: ${money(p.totals.usedCost, c)}.` : "";
   const warn = p.warnings?.length ? `\n\nWarnings: ${p.warnings.join("; ")}` : "";
   return [
     `# ${title}`,
     `${p.store?.name ?? ""}${p.store?.name ? " · " : ""}${Math.round(p.totals.kcalPerDay)} kcal a day · ${p.totals.items} items on the list`,
-    `Groceries: about ${money(p.totals.cost, c)}.${leftover}`,
+    `Groceries: about ${money(p.totals.cost, c)}.${used}`,
     p.priceSource ? `Prices: ${[p.priceSource.name, p.priceSource.region, p.priceSource.period].filter(Boolean).join(", ")} — an estimate, not a shelf price.` : "",
     "",
     days,
     "",
     "## Shopping list",
-    "Amounts are what to buy, rounded up to whole packs.",
+    "Each line shows how much to buy. Piece counts for fresh produce are estimates.",
     "",
     list,
     warn,

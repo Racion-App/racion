@@ -45,6 +45,27 @@ func TestBuildStoreCartQuantities(t *testing.T) {
 	}
 }
 
+func TestStoreCartWholeVegetables(t *testing.T) {
+	sp := &planner.StorePrices{Store: "vkusvill", Items: map[string]planner.StoreItem{
+		"potato":      {XMLID: 1, Unit: "кг", Price: 50},
+		"cheese_hard": {XMLID: 2, Unit: "кг", Price: 1100},
+		"bell_pepper": {XMLID: 3, Unit: "шт", Pack: 500, Price: 180},
+	}}
+	plan := shopPlan(
+		planner.ShopItem{IngredientID: "potato", Needed: 1220, Home: 1000, Buy: 300, Pieces: 2},
+		planner.ShopItem{IngredientID: "cheese_hard", Needed: 203, Buy: 250},
+		planner.ShopItem{IngredientID: "bell_pepper", Needed: 490, Buy: 600, Pieces: 4},
+	)
+	items, _ := buildStoreCart(plan, sp, []string{"potato", "cheese_hard", "bell_pepper"})
+	q := map[int]float64{}
+	for _, it := range items {
+		q[it.XMLID] = it.Q
+	}
+	if q[1] != 0.30 || q[2] != 0.21 || q[3] != 1 {
+		t.Errorf("ожидали 300 г картофеля, 210 г сыра и пачку перца, получили %v", q)
+	}
+}
+
 // В ссылку влезает CartMax товаров: кладём самые дорогие, остальное — в «осталось».
 func TestBuildStoreCartKeepsMostExpensive(t *testing.T) {
 	sp := &planner.StorePrices{Store: "vkusvill", Items: map[string]planner.StoreItem{}}

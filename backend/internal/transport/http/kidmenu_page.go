@@ -116,7 +116,7 @@ func (s *Server) kidMenuPage(w http.ResponseWriter, r *http.Request, m kidMenuPr
 		if len(g.Items) > 0 {
 			group := feastGroup{Label: g.Label, Money: formatMoney(pl.Country, g.Cost)}
 			for _, item := range g.Items {
-				group.Items = append(group.Items, feastItem{item.Name, formatQty(l, item.Buy, item.Unit)})
+				group.Items = append(group.Items, feastItem{item.Name, item.ShoppingQuantity(l)})
 			}
 			groups = append(groups, group)
 		}

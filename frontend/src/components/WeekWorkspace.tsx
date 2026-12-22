@@ -2,7 +2,8 @@ import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { ArrowLeft, ArrowLeftRight, ArrowRight, CalendarDays, CalendarOff, ChartPie, Check, ChevronDown, ChevronRight, CircleCheckBig, LayoutGrid, PackageCheck, RefreshCw, Rows3, Search, Share2, ShoppingBasket, Sparkles, Store, ThumbsDown, Users } from "lucide-react";
 import { intlLocale, localizedPath, useT } from "../i18n";
-import { approx, minutes, money, people, priceSourceLabel, qty, weekRange } from "../lib/format";
+import { approx, minutes, money, people, priceSourceLabel, weekRange } from "../lib/format";
+import { shoppingAmounts } from "../lib/shoppingQuantity";
 import { readJSON, writeJSON } from "../lib/storage";
 import { type Dish, type Plan } from "../lib/types";
 import { RegionComparison } from "./RegionComparison";
@@ -300,7 +301,7 @@ export function WeekWorkspace(props: Props) {
                     onClick={() => onSupplies(take(it.ingredientId) ? supplies.filter(id => id !== it.ingredientId) : [...supplies, it.ingredientId])}>
                     <span>{take(it.ingredientId) && <Check size={16} aria-hidden />}</span>
                   </button>
-                  <span>{it.name}<small>{qty(it.buy, it.unit, lang)}</small></span><b>+ {price(it.cost)}</b>
+                  <span>{it.name}<small>{shoppingAmounts(it, plan, lang).text}</small></span><b>+ {price(it.cost)}</b>
                 </div>)}
               <div className="wk-footer"><button type="button" className="wk-primary" onClick={close}>{t("ok")} · {price(total)}</button></div>
             </>}

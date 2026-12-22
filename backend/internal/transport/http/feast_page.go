@@ -150,7 +150,7 @@ func (s *Server) feastViews(pl pageLocale) ([]feastView, planner.Plan) {
 				if it.Pantry {
 					continue // соль, масло и специи обычно дома, в цене стола их нет
 				}
-				fg.Items = append(fg.Items, feastItem{Name: it.Name, Qty: formatQty(l, it.Buy, it.Unit)})
+				fg.Items = append(fg.Items, feastItem{Name: it.Name, Qty: it.ShoppingQuantity(l)})
 			}
 			if len(fg.Items) > 0 {
 				fv.Groups = append(fv.Groups, fg)

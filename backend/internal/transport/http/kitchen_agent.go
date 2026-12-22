@@ -287,7 +287,7 @@ func (a *kitchenSession) list(plan planner.Plan, people int) *kitchenList {
 			if item.Buy <= 0 || item.AtHome || item.Pantry {
 				continue
 			}
-			list.Items = append(list.Items, kitchenItem{Image: item.Image, Product: item.Name, Quantity: formatQty(i18n.RU, item.Buy, item.Unit), Cost: formatMoney(plan.Country, item.Cost)})
+			list.Items = append(list.Items, kitchenItem{Image: item.Image, Product: item.Name, Quantity: item.ShoppingQuantity(i18n.RU), Cost: formatMoney(plan.Country, item.Cost)})
 		}
 	}
 	return list

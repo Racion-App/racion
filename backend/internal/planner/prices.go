@@ -291,11 +291,7 @@ func (c *Catalog) ListCost(items []ShopItem, country, store string) float64 {
 		}
 		pp, _ := pr.packPrice(ing)
 		// В чеке finish округляет каждую строку до точности валюты.
-		if ing.Loose {
-			sum += pr.round(it.Buy * pp / ing.Pack)
-		} else {
-			sum += pr.round(float64(max(it.Packs, 1)) * pp)
-		}
+		sum += pr.purchaseCost(ing, it.Buy, pp)
 	}
 	return pr.round(sum)
 }

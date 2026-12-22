@@ -207,6 +207,8 @@ export type ShopUse = {
   kid?: boolean;
 };
 
+export type ShopPack = { size: number; count: number };
+
 export type ShopItem = {
   ingredientId: string;
   name: string;
@@ -216,6 +218,11 @@ export type ShopItem = {
   buy: number;
   packs: number;
   pack: number;
+  parts?: ShopPack[];
+  suggestedPacks?: ShopPack[];
+  pieces?: number;
+  pieceWeight?: number;
+  byWeight?: boolean;
   loose: boolean;
   pantry: boolean;
   cost: number;
@@ -240,6 +247,7 @@ export type Plan = {
   portions: number;
   days: Day[];
   shopping: ShopGroup[];
+  shoppingVersion?: number;
   kidsMenus: { child: number; ageLabel: string; factor: number; note: string; norm?: string; weaning?: Weaning; days: { index: number; label: string; dishes: { slot: string; recipeId: string; title: string; timeMin: number; kcal: number; cost: number; factor?: number; kind?: "jars" | "shared" | "none" | "bedtime" | "away.kindergarten" | "away.school"; ref?: string; note?: string }[] }[] }[];
   totals: {
     cost: number;

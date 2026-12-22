@@ -74,13 +74,7 @@ func addedCost(pr pricer, ing Ingredient, before, add float64, have []string) fl
 	}
 	pack, _ := pr.packPrice(ing)
 	cost := func(n float64) float64 {
-		if n <= 1e-9 {
-			return 0
-		}
-		if ing.Loose {
-			return pr.round(roundUp(n, looseStep(ing)) * pack / ing.Pack)
-		}
-		return pr.round(max(1, math.Ceil(n/ing.Pack-1e-9)) * pack)
+		return pr.purchaseCost(ing, pr.purchaseFor(ing, n).buy, pack)
 	}
 	return cost(before+add) - cost(before)
 }

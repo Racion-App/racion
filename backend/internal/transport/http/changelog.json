@@ -1,5 +1,14 @@
 [
  {
+  "version": "1.96",
+  "date": "2026-12-22",
+  "title": {"ru": "Сколько уйдёт на неделю и сколько купить", "en": "What you’ll use and what to buy"},
+  "items": {
+   "ru": ["В списке покупок видно, сколько продукта нужно для всех блюд и сколько докупить с учётом домашних запасов. Для целых овощей и фруктов рядом с весом указано примерное количество штук.", "В России, если у магазина нет данных о фасовке, считаем твёрдый сыр на развес и подбираем упаковки томатной пасты по 50, 70 и 140 г. В сохранённых неделях прежние суммы остаются до изменения меню."],
+   "en": ["The shopping list shows how much each recipe plan uses and what to buy after counting what you have at home. For whole fruit and vegetables you’ll also see an estimated piece count.", "In Russia, when store pack sizes are unavailable, we estimate hard cheese by weight and combine 50, 70 and 140 g packs of tomato paste. Saved weeks keep their original totals until you edit the menu."]
+  }
+ },
+ {
   "version": "1.95",
   "date": "2026-12-22",
   "title": {"ru": "От рецепта к меню и покупкам на немецком и итальянском", "en": "From recipes to menus and shopping lists in German and Italian"},

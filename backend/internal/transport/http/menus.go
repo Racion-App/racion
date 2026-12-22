@@ -188,7 +188,7 @@ func (s *Server) menuPage(w http.ResponseWriter, r *http.Request) {
 		lines = append(lines, cl)
 		fg := feastGroup{Label: g.Label, Money: cl.Money}
 		for _, it := range g.Items {
-			fg.Items = append(fg.Items, feastItem{Name: it.Name, Qty: formatQty(l, it.Buy, it.Unit)})
+			fg.Items = append(fg.Items, feastItem{Name: it.Name, Qty: it.ShoppingQuantity(l)})
 		}
 		groups = append(groups, fg)
 	}

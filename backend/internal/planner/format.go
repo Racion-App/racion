@@ -86,3 +86,64 @@ func FormatQty(l i18n.Lang, v float64, unit string) string {
 		return fmt.Sprintf("%d %s", int(math.Round(v)), i18n.T(l, "unit.g"))
 	}
 }
+
+// В списке нужен точный вес. FormatQty для карточек округляет 1050 г до 1 кг.
+func shopQty(lang i18n.Lang, value float64, unit string) string {
+	if unit != "g" && unit != "ml" {
+		return FormatQty(lang, value, unit)
+	}
+	// Длинные дроби удобнее читать в исходной единице, например 1002,5 г.
+	if value >= 1000 && math.Mod(value, 10) == 0 {
+		value /= 1000
+		if unit == "g" {
+			unit = "kg"
+		} else {
+			unit = "l"
+		}
+	}
+	n := strconv.FormatFloat(value, 'f', -1, 64)
+	if dec := i18n.Meta(lang).Decimal; dec != "" {
+		n = strings.Replace(n, ".", dec, 1)
+	}
+	return n + " " + i18n.T(lang, "unit."+unit)
+}
+
+// ShoppingQuantity даёт одну подпись для списка в ботах, меню и кухонном помощнике.
+func (it ShopItem) ShoppingQuantity(lang i18n.Lang) string {
+	qty := func(n float64) string { return shopQty(lang, n, it.Unit) }
+	pack := func(count int, size float64) string {
+		if count == 1 {
+			return qty(size)
+		}
+		return fmt.Sprintf("%d × %s", count, qty(size))
+	}
+	if it.AtHome {
+		return i18n.T(lang, "item.home", qty(it.Needed))
+	}
+	amount := qty(it.Buy)
+	switch {
+	case len(it.Parts) > 0:
+		parts := make([]string, len(it.Parts))
+		for i, part := range it.Parts {
+			parts[i] = pack(part.Count, part.Size)
+		}
+		amount = strings.Join(parts, " + ")
+	case it.Pieces > 0:
+		pieces := FormatQty(lang, float64(it.Pieces), "pcs")
+		if it.Buy < it.PieceWeight {
+			// В старой неделе могла сохраниться цена за часть одного плода.
+			amount = i18n.T(lang, "item.estimate") + " " + amount + " · " + pieces + " ≈ " + qty(it.PieceWeight)
+		} else {
+			amount += " (≈ " + pieces + ")"
+		}
+	case !it.Loose && it.Unit != "pcs" && it.Packs > 1:
+		amount = pack(it.Packs, it.Pack)
+	}
+	if it.Needed > 0 && (it.Needed != it.Buy || it.Home > 0) {
+		amount += " · " + i18n.T(lang, "item.need", qty(it.Needed))
+	}
+	if it.Home > 0 {
+		amount += " · " + i18n.T(lang, "item.home", qty(it.Home))
+	}
+	return amount
+}
