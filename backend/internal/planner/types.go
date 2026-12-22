@@ -410,25 +410,36 @@ type ShopUse struct {
 	Kid      bool    `json:"kid,omitempty"`
 }
 
+// ShopPack описывает одну из фасовок, если для покупки нужно несколько разных.
+type ShopPack struct {
+	Size  float64 `json:"size"`
+	Count int     `json:"count"`
+}
+
 type ShopItem struct {
-	IngredientID string    `json:"ingredientId"`
-	Name         string    `json:"name"`
-	Category     string    `json:"category"`
-	Unit         string    `json:"unit"`
-	Needed       float64   `json:"needed"` // сколько реально уйдёт в блюда
-	Buy          float64   `json:"buy"`    // сколько купить (с округлением)
-	Packs        int       `json:"packs"`  // упаковок (0 для весовых)
-	Pack         float64   `json:"pack"`
-	Loose        bool      `json:"loose"`
-	Pantry       bool      `json:"pantry"`
-	Cost         float64   `json:"cost"`
-	Rosstat      bool      `json:"rosstat"`          // цена из Росстата, а не ручная
-	Store        bool      `json:"store,omitempty"`  // цена из каталога самой сети (ВкусВилл), а не оценка
-	Home         float64   `json:"home,omitempty"`   // сколько уже есть дома (вычтено из Buy)
-	AtHome       bool      `json:"atHome,omitempty"` // дома хватает на всю неделю: покупать не нужно
-	Image        string    `json:"image,omitempty"`
-	UsedIn       []string  `json:"usedIn"` // названия блюд
-	Uses         []ShopUse `json:"uses,omitempty"`
+	IngredientID   string     `json:"ingredientId"`
+	Name           string     `json:"name"`
+	Category       string     `json:"category"`
+	Unit           string     `json:"unit"`
+	Needed         float64    `json:"needed"` // сколько реально уйдёт в блюда
+	Buy            float64    `json:"buy"`    // сколько купить (с округлением)
+	Packs          int        `json:"packs"`  // упаковок (0 для весовых)
+	Pack           float64    `json:"pack"`
+	Parts          []ShopPack `json:"parts,omitempty"`
+	SuggestedPacks []ShopPack `json:"suggestedPacks,omitempty"`
+	Pieces         int        `json:"pieces,omitempty"` // примерное количество целых овощей и фруктов
+	PieceWeight    float64    `json:"pieceWeight,omitempty"`
+	ByWeight       bool       `json:"byWeight,omitempty"` // можно подсказать развес, если он есть на прилавке
+	Loose          bool       `json:"loose"`
+	Pantry         bool       `json:"pantry"`
+	Cost           float64    `json:"cost"`
+	Rosstat        bool       `json:"rosstat"`          // цена из Росстата, а не ручная
+	Store          bool       `json:"store,omitempty"`  // цена из каталога самой сети (ВкусВилл), а не оценка
+	Home           float64    `json:"home,omitempty"`   // сколько уже есть дома (вычтено из Buy)
+	AtHome         bool       `json:"atHome,omitempty"` // дома хватает на всю неделю: покупать не нужно
+	Image          string     `json:"image,omitempty"`
+	UsedIn         []string   `json:"usedIn"` // названия блюд
+	Uses           []ShopUse  `json:"uses,omitempty"`
 }
 
 type ShopGroup struct {
@@ -467,34 +478,35 @@ type Goal struct {
 }
 
 type Plan struct {
-	ID            string              `json:"id"`
-	Params        Params              `json:"params"`
-	Lang          string              `json:"lang"`
-	Country       Country             `json:"country"`
-	Store         Store               `json:"store"`
-	Portions      float64             `json:"portions"`
-	SlotPortions  map[string]float64  `json:"slotPortions,omitempty"` // порций на приём: кто ест дома
-	Members       []MemberView        `json:"members,omitempty"`
-	KidFactors    []float64           `json:"kidFactors,omitempty"` // по порядку Kids, ноль — EER не применён
-	Days          []Day               `json:"days"`
-	Shopping      []ShopGroup         `json:"shopping"`
-	Totals        Totals              `json:"totals"`
-	Budget        Budget              `json:"budget"`
-	Goal          Goal                `json:"goal"`
-	PriceSource   PriceSource         `json:"priceSource"`
-	KidsMenus     []KidMenu           `json:"kidsMenus"` // детские меню для детей в режиме «готовим отдельно»
-	Seed          int64               `json:"seed"`
-	Swaps         int                 `json:"swaps"`
-	ScheduleEdits int                 `json:"scheduleEdits,omitempty"` // переносы и пропуски не меняют счётчик замен
-	Rejected      map[string][]string `json:"rejected,omitempty"`      // "день:приём" → что уже отклонили
-	GeneratedAt   string              `json:"generatedAt"`
-	Warnings      []string            `json:"warnings"`
-	Notes         []string            `json:"notes"`              // пояснения (дети, источник цен)
-	Family        []string            `json:"family,omitempty"`   // имена аккаунтов, присоединившихся к плану; ставит транспорт
-	Bots          map[string]string   `json:"bots,omitempty"`     // мессенджер → ссылка, по которой бот подключает неделю; ставит транспорт
-	Occasion      *OccasionInfo       `json:"occasion,omitempty"` // событие вместо недели
-	Basket        *BasketInfo         `json:"basket,omitempty"`   // стол, который человек набрал сам
-	PrepDays      []PrepDay           `json:"prepDays,omitempty"` // режим заготовок: что готовить в дни заготовок
+	ID              string              `json:"id"`
+	ShoppingVersion int                 `json:"shoppingVersion,omitempty"`
+	Params          Params              `json:"params"`
+	Lang            string              `json:"lang"`
+	Country         Country             `json:"country"`
+	Store           Store               `json:"store"`
+	Portions        float64             `json:"portions"`
+	SlotPortions    map[string]float64  `json:"slotPortions,omitempty"` // порций на приём: кто ест дома
+	Members         []MemberView        `json:"members,omitempty"`
+	KidFactors      []float64           `json:"kidFactors,omitempty"` // по порядку Kids, ноль — EER не применён
+	Days            []Day               `json:"days"`
+	Shopping        []ShopGroup         `json:"shopping"`
+	Totals          Totals              `json:"totals"`
+	Budget          Budget              `json:"budget"`
+	Goal            Goal                `json:"goal"`
+	PriceSource     PriceSource         `json:"priceSource"`
+	KidsMenus       []KidMenu           `json:"kidsMenus"` // детские меню для детей в режиме «готовим отдельно»
+	Seed            int64               `json:"seed"`
+	Swaps           int                 `json:"swaps"`
+	ScheduleEdits   int                 `json:"scheduleEdits,omitempty"` // переносы и пропуски не меняют счётчик замен
+	Rejected        map[string][]string `json:"rejected,omitempty"`      // "день:приём" → что уже отклонили
+	GeneratedAt     string              `json:"generatedAt"`
+	Warnings        []string            `json:"warnings"`
+	Notes           []string            `json:"notes"`              // пояснения (дети, источник цен)
+	Family          []string            `json:"family,omitempty"`   // имена аккаунтов, присоединившихся к плану; ставит транспорт
+	Bots            map[string]string   `json:"bots,omitempty"`     // мессенджер → ссылка, по которой бот подключает неделю; ставит транспорт
+	Occasion        *OccasionInfo       `json:"occasion,omitempty"` // событие вместо недели
+	Basket          *BasketInfo         `json:"basket,omitempty"`   // стол, который человек набрал сам
+	PrepDays        []PrepDay           `json:"prepDays,omitempty"` // режим заготовок: что готовить в дни заготовок
 }
 
 // Справочники для UI.

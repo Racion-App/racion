@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { Check, ChevronRight, ShoppingBasket } from "lucide-react";
 import { useT } from "../i18n";
-import { approx, dateShort, qty, recipeQty } from "../lib/format";
+import { approx, dateShort, recipeQty } from "../lib/format";
+import { shoppingAmounts } from "../lib/shoppingQuantity";
 import { slotLabel, type Plan, type ShopItem, type ShopUse } from "../lib/types";
 import { Sheet } from "./Sheet";
 
@@ -50,11 +51,10 @@ export function ShoppingItem({ plan, item, checked, onCheck, onRecipe, initialOp
   const { t, lang } = useT();
   const [open, setOpen] = useState(!!initialOpen);
   const uses = item.uses?.length || item.usedIn?.length || 0;
-  const amount = item.loose || item.unit === "pcs" || item.packs <= 1
-    ? qty(item.buy, item.unit, lang) : `${item.packs} × ${qty(item.pack, item.unit, lang)}`;
+  const amounts = shoppingAmounts(item, plan, lang);
   const price = approx(item.cost, plan.country, lang);
   const picture = item.image && <img src={item.image} width={44} height={44} alt="" loading="lazy" />;
-  const tick = () => onCheck(item.ingredientId, item.name, amount, item.cost);
+  const tick = () => onCheck(item.ingredientId, item.name, amounts.amount, item.cost);
   const left = Math.max(0, item.buy + (item.home || 0) - item.needed);
   return (
     <div className={"wk-product" + (checked ? " is-checked" : "")}>
@@ -66,7 +66,9 @@ export function ShoppingItem({ plan, item, checked, onCheck, onRecipe, initialOp
         {picture}
         <span className="wk-product-copy">
           <strong>{item.name}</strong>
-          <small>{item.atHome ? t("item.athome") : amount}</small>
+          <small>{amounts.usage}</small>
+          <small className="wk-buy">{amounts.shortBuy}</small>
+          {amounts.shortAlternative && <small>{amounts.shortAlternative}</small>}
           {uses > 0 && <span className="wk-where">{t("item.where")}<b>{uses}</b><ChevronRight size={13} aria-hidden /></span>}
         </span>
         {!item.atHome && <b>{price}</b>}
@@ -76,11 +78,15 @@ export function ShoppingItem({ plan, item, checked, onCheck, onRecipe, initialOp
           <h2>{item.name}</h2>
           <div className="wk-quantity">
             {picture}
-            <div><small>{t("totals.used")}</small><strong>{recipeQty(item.needed, item.unit, lang)}</strong></div>
-            <div><small>{item.atHome ? t("totals.home") : t("week.buy")}</small><b>{item.atHome ? qty(item.home || item.needed, item.unit, lang) : amount}</b></div>
+            <div><small>{amounts.needLabel}</small><strong>{recipeQty(item.needed, item.unit, lang)}</strong></div>
+            <div><small>{amounts.label}</small><b>{amounts.total}</b></div>
             <progress max={Math.max(item.needed, item.buy + (item.home || 0), 1)} value={item.needed} />
-            <span>{item.home ? t("item.home", { n: qty(item.home, item.unit, lang) }) : left > 0 ? t("week.remaining") + " " + recipeQty(left, item.unit, lang) : ""}</span>
+            <span>{[amounts.home, left > 0 && t("week.remaining") + " " + recipeQty(left, item.unit, lang)].filter(Boolean).join(" · ")}</span>
             {!item.atHome && <span>{price}</span>}
+            {amounts.amount !== amounts.total && <small>{amounts.amount}</small>}
+            {amounts.alternative && <small>{amounts.alternative}</small>}
+            {amounts.packed && <small>{amounts.packed}</small>}
+            {!!item.pieces && <small>{t("item.pieceHint")}</small>}
           </div>
           {uses > 0 && <><h3>{t("item.where")} · {uses}</h3>
             <ProductUses item={item} plan={plan} onRecipe={onRecipe} /></>}

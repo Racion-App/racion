@@ -26,7 +26,8 @@ import { planEnergy } from "../lib/planEnergy";
 import { planEnergyText } from "../i18n/planEnergy";
 import { PlanChat } from "../components/PlanChat";
 import { IngredientPic } from "../components/IngredientPic";
-import { approx, dateShort, minutes, money, people, priceSourceLabel, qty, weekRange } from "../lib/format";
+import { approx, dateShort, minutes, money, people, priceSourceLabel, weekRange } from "../lib/format";
+import { shoppingAmounts } from "../lib/shoppingQuantity";
 import { readJSON, writeJSON } from "../lib/storage";
 import { rememberNames, withNames } from "../lib/names";
 import { nextWeekStart } from "../lib/weeks";
@@ -551,7 +552,7 @@ function PlanView({ id }: { id: string }) {
     for (const g of plan.shopping)
       for (const it of g.items) {
         if (checked[it.ingredientId] || it.atHome || (it.pantry && !supplies.includes(it.ingredientId))) continue;
-        out.push({ id: it.ingredientId, name: it.name, qty: it.loose || it.unit === "pcs" || it.packs <= 1 ? qty(it.buy, it.unit, lang) : `${it.packs} × ${qty(it.pack, it.unit, lang)}` });
+        out.push({ id: it.ingredientId, name: it.name, qty: shoppingAmounts(it, plan, lang).text });
       }
     for (const e of extras) if (!checked[`extra:${e.id}`]) out.push({ id: `extra:${e.id}`, name: e.name, qty: e.qty });
     return out;
@@ -1234,7 +1235,7 @@ function PlanView({ id }: { id: string }) {
               </div>
               {g.items.map((it) => {
                 const done = !!checked[it.ingredientId];
-                const amount = it.loose || it.unit === "pcs" || it.packs <= 1 ? qty(it.buy, it.unit, lang) : `${it.packs} × ${qty(it.pack, it.unit, lang)}`;
+                const amounts = shoppingAmounts(it, plan, lang);
                 return (
                   <div key={it.ingredientId} className={"item" + (done ? " is-done" : "") + (it.pantry || it.atHome ? " item--pantry" : "")}>
                     <button
@@ -1243,7 +1244,7 @@ function PlanView({ id }: { id: string }) {
                       aria-checked={done}
                       className="item__check"
                       aria-label={`${it.name}: ${done ? t("item.bought") : t("item.notBought")}`}
-                      onClick={() => toggleCheck(it.ingredientId, it.name, amount, it.cost)}
+                      onClick={() => toggleCheck(it.ingredientId, it.name, amounts.amount, it.cost)}
                     >
                       <Check size={14} strokeWidth={3} aria-hidden />
                     </button>
@@ -1254,8 +1255,9 @@ function PlanView({ id }: { id: string }) {
                         {it.rosstat && <span className="item__src" title={t("item.official")} aria-label={t("item.official")} />}
                       </div>
                       <div className="item__qty">
-                        <span className="num">{it.atHome ? qty(it.needed, it.unit, lang) : amount}</span>
-                        {it.atHome ? ` ${t("item.athome")}` : it.home ? ` ${t("item.home", { n: qty(it.home, it.unit, lang) })}` : it.pantry ? ` ${t("item.pantry")}` : !it.loose && it.unit !== "pcs" && it.buy >= it.needed * 1.5 ? ` ${t("item.need", { n: qty(it.needed, it.unit, lang) })}` : ""}
+                        <div>{amounts.usage}{it.pantry && !it.atHome && " " + t("item.pantry")}</div>
+                        <strong>{amounts.buy}</strong>
+                        {amounts.alternative && <div>{amounts.alternative}</div>}
                       </div>
                       <div className="item__used">{it.usedIn.slice(0, 2).join(", ")}</div>
                     </div>

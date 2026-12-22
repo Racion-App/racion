@@ -4,6 +4,7 @@ import (
 	"math"
 	"sort"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -64,6 +65,13 @@ type feastCourse struct {
 }
 
 type feastItem struct{ Name, Qty string }
+
+// В узкой колонке переносим строку перед разделителем, сохраняя число с единицей.
+var shoppingSpaces = strings.NewReplacer(" · ", " ·\u00a0", " + ", " +\u00a0", " ", "\u00a0")
+
+func shoppingRow(it planner.ShopItem, lang i18n.Lang) feastItem {
+	return feastItem{Name: it.Name, Qty: shoppingSpaces.Replace(it.ShoppingQuantity(lang))}
+}
 
 type feastGroup struct {
 	Label, Money string
@@ -150,7 +158,7 @@ func (s *Server) feastViews(pl pageLocale) ([]feastView, planner.Plan) {
 				if it.Pantry {
 					continue // соль, масло и специи обычно дома, в цене стола их нет
 				}
-				fg.Items = append(fg.Items, feastItem{Name: it.Name, Qty: formatQty(l, it.Buy, it.Unit)})
+				fg.Items = append(fg.Items, shoppingRow(it, l))
 			}
 			if len(fg.Items) > 0 {
 				fv.Groups = append(fv.Groups, fg)

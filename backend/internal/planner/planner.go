@@ -35,16 +35,15 @@ func (c *cart) homeLeft(ing Ingredient, have []string) float64 {
 	return ing.Pack - c.need[ing.ID]
 }
 
-func (c *cart) leftover(ing Ingredient) float64 {
+func (c *cart) leftover(ing Ingredient, pr pricer, have []string) float64 {
 	need := c.need[ing.ID]
-	if need == 0 {
+	if need <= 0 {
 		return 0
 	}
-	if ing.Loose {
-		return roundUp(need, looseStep(ing)) - need
+	if slices.Contains(have, ing.ID) {
+		need -= ing.Pack
 	}
-	packs := math.Ceil(need / ing.Pack)
-	return packs*ing.Pack - need
+	return pr.purchaseFor(ing, need).buy - need
 }
 
 func looseStep(ing Ingredient) float64 {
@@ -660,7 +659,7 @@ func (c *Catalog) pick(pool []Recipe, day int, slot string, portions float64, pr
 			if tg.packWeight > 0 {
 				add += addedCost(pr, ing, ct.need[ing.ID], needNow, tg.have)
 			}
-			left := ct.leftover(ing)
+			left := ct.leftover(ing, pr, tg.have)
 			if left > 0 && left >= needNow*0.8 {
 				b := 0.2
 				if ing.Perishable {
@@ -671,7 +670,7 @@ func (c *Catalog) pick(pool []Recipe, day int, slot string, portions float64, pr
 				}
 				reuse -= b
 				s.reused = append(s.reused, ing.ID)
-			} else if ct.need[ing.ID] == 0 && ing.Perishable && !ing.Loose && needNow < 0.4*ing.Pack {
+			} else if ct.need[ing.ID] == 0 && ing.Perishable && needNow < 0.4*ing.Pack && pr.purchaseFor(ing, needNow).buy > 2.5*needNow {
 				reuse += 0.25
 			}
 		}
@@ -869,8 +868,12 @@ func (c *Catalog) Localize(plan Plan, l i18n.Lang) Plan {
 	plan.KidsMenus = menus
 	plan.Goal.Label = GoalLabel(l, plan.Goal.Level)
 	// Список покупок, предупреждения и источник цен проще пересчитать: числа те же, подписи новые.
+	saved := plan
 	plan.Shopping = nil // не заменяем подписи и ссылки на блюда в исходном плане
 	c.finish(&plan)
+	if saved.ShoppingVersion == 0 && len(saved.Shopping) > 0 {
+		restorePurchases(&plan, saved)
+	}
 	if plan.Occasion != nil {
 		plan.Warnings = occasionWarnings(plan, l)
 	} else {
@@ -1420,31 +1423,13 @@ func (c *Catalog) finish(plan *Plan) map[string]float64 {
 			item.Home = math.Min(ing.Pack, round1(n))
 			n -= ing.Pack
 		}
-		switch {
-		case n <= 1e-9:
-			item.AtHome = true
-			if ing.Loose {
-				homeSaved += pr.round(roundUp(item.Needed, looseStep(ing)) * packPrice / ing.Pack)
-			} else {
-				homeSaved += pr.round(math.Max(1, math.Ceil(item.Needed/ing.Pack-1e-9)) * packPrice)
-			}
-		case ing.Loose:
-			item.Buy = roundUp(n, looseStep(ing))
-			item.Cost = pr.round(item.Buy * packPrice / ing.Pack)
-			if item.Home > 0 {
-				homeSaved += pr.round(roundUp(item.Home, looseStep(ing)) * packPrice / ing.Pack)
-			}
-		default:
-			packs := int(math.Ceil(n/ing.Pack - 1e-9))
-			if packs < 1 {
-				packs = 1
-			}
-			item.Packs = packs
-			item.Buy = float64(packs) * ing.Pack
-			item.Cost = pr.round(float64(packs) * packPrice)
-			if item.Home > 0 {
-				homeSaved += pr.round(packPrice)
-			}
+		q := pr.purchaseFor(ing, n)
+		q.apply(&item)
+		item.AtHome = n <= 1e-9
+		item.Cost = pr.purchaseCost(ing, q.buy, packPrice)
+		if item.Home > 0 {
+			all := pr.purchaseFor(ing, need[id])
+			homeSaved += pr.purchaseCost(ing, all.buy, packPrice) - item.Cost
 		}
 		add(item, item.Pantry || item.AtHome)
 	}
@@ -1477,6 +1462,7 @@ func (c *Catalog) finish(plan *Plan) map[string]float64 {
 			plan.Shopping = append(plan.Shopping, *g)
 		}
 	}
+	plan.ShoppingVersion = 1
 	plan.PrepDays = c.prepDays(plan)
 	plan.Totals = Totals{
 		Cost:          pr.round(total),

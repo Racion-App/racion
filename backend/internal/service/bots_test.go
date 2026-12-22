@@ -41,6 +41,30 @@ func TestShopPagesSkipPantryAndHome(t *testing.T) {
 	}
 }
 
+func TestShopPagesQuantities(t *testing.T) {
+	tests := []struct {
+		item planner.ShopItem
+		lang i18n.Lang
+		want string
+	}{
+		{planner.ShopItem{Unit: "g", Loose: true, Buy: 203, Needed: 203}, "ru", "203 г"},
+		{planner.ShopItem{Unit: "g", Loose: true, Buy: 210, Needed: 203}, "ru", "210 г · нужно 203 г"},
+		{planner.ShopItem{Unit: "g", Pieces: 1, PieceWeight: 250, Buy: 100, Needed: 100}, "ru", "В расчёте 100 г · 1 шт ≈ 250 г"},
+		{planner.ShopItem{Unit: "g", Pieces: 1, PieceWeight: 250, Buy: 250, Needed: 100}, "ru", "250 г (≈ 1 шт) · нужно 100 г"},
+		{planner.ShopItem{Unit: "g", Pieces: 7, Buy: 1050, Needed: 1002.5}, "ru", "1,05 кг (≈ 7 шт) · нужно 1002,5 г"},
+		{planner.ShopItem{Unit: "g", Pieces: 2, Buy: 300, Home: 200, Needed: 462}, "en", "300 g (≈ 2 pcs) · need 462 g · at home 200 g"},
+		{planner.ShopItem{Unit: "g", Buy: 170, Needed: 158, Parts: []planner.ShopPack{{Count: 2, Size: 50}, {Count: 1, Size: 70}}}, "ru", "2 × 50 г + 70 г · нужно 158 г"},
+		{planner.ShopItem{Unit: "ml", Pack: 930, Packs: 2, Buy: 1860, Needed: 1050}, "en", "2 × 930 ml · need 1.05 l"},
+		{planner.ShopItem{Unit: "pcs", Pack: 10, Packs: 2, Buy: 20, Needed: 12.5}, "ru", "20 шт · нужно 12,5 шт"},
+	}
+	for _, tt := range tests {
+		pages := shopPages(shopPlan(tt.item), nil, tt.lang)
+		if got := pages[0].Items[0].Qty; got != tt.want {
+			t.Errorf("shopping quantity (%+v, %s) = %q, want %q", tt.item, tt.lang, got, tt.want)
+		}
+	}
+}
+
 func TestShopPagesOwnItemsLast(t *testing.T) {
 	pages := shopPages(botPlan(), []domain.Extra{{ID: 12, Name: "Молоко для кофе", Qty: "1 л"}, {ID: 13, Name: "Батарейки"}}, i18n.RU)
 	own := pages[len(pages)-1]

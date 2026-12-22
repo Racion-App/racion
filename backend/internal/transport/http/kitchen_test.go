@@ -48,8 +48,8 @@ func TestKitchenOnlyVisible(t *testing.T) {
 		}
 	}
 	a.run(context.Background(), "basket", json.RawMessage(`{"ids":["good"],"people":6}`))
-	if a.out.Shopping == nil || len(a.out.Shopping.Items) != 1 || a.out.Shopping.Items[0].Quantity != "800 г" {
-		t.Fatalf("expected two packs: %+v", a.out.Shopping)
+	if a.out.Shopping == nil || len(a.out.Shopping.Items) != 1 || a.out.Shopping.Items[0].Quantity != "2 × 400 г · нужно 450 г" {
+		t.Fatalf("expected purchase and recipe amounts: %+v", a.out.Shopping)
 	}
 	a.out = kitchenReply{}
 	a.localCalc(context.Background(), kitchenInput{Message: "Что купить для этого блюда на четыре порции?", Recipes: []string{"good"}}, nil)

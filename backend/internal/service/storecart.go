@@ -85,6 +85,10 @@ func buildStoreCart(plan planner.Plan, sp *planner.StorePrices, ids []string) ([
 			}
 			var q float64
 			if si.Weighed() {
+				// Для целых овощей Buy уже учитывает запас дома и вес целых плодов.
+				if it.Pieces > 0 {
+					need = max(need, it.Buy)
+				}
 				q = math.Max(0.01, math.Ceil(need/1000*100-1e-9)/100) // килограммы, с точностью до 10 г
 			} else {
 				q = math.Max(1, math.Ceil(need/si.Pack-1e-9))

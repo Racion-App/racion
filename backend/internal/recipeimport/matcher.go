@@ -8,6 +8,8 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+
+	"racion/internal/foodsize"
 )
 
 // Product — продукт базы для сопоставления: названия на всех языках, единица счёта (g, ml, pcs).
@@ -317,9 +319,7 @@ func sameStem(a, b string) bool {
 
 // вес одной штуки, г — для «2 луковицы», «3 картофелины»
 var pieceGrams = map[string]float64{
-	"onion": 100, "potato": 150, "carrot": 80, "tomato": 120, "cucumber": 120, "bell_pepper": 150, "apple": 180,
-	"banana": 120, "lemon": 100, "orange": 200, "zucchini": 300, "eggplant": 250, "beet": 200, "pear": 170,
-	"sweet_potato": 200, "garlic": 5, "chicken_drumstick": 100, "chicken_thigh": 120, "sausages": 50, "tortilla": 40,
+	"garlic": 5, "chicken_drumstick": 100, "chicken_thigh": 120, "sausages": 50, "tortilla": 40,
 	"lavash": 80, "cabbage": 1500, "cabbage_peking": 800, "ginger": 20, "bread_white": 30, "bread_rye": 30,
 	"mozzarella": 125, "bay_leaf": 0.2,
 }
@@ -345,6 +345,9 @@ func toUnit(l Line, p Product) float64 {
 	}
 	q := l.Qty
 	piece := pieceGrams[p.ID]
+	if piece == 0 {
+		piece = foodsize.ProduceGrams(p.ID)
+	}
 	if piece == 0 {
 		piece = 100
 	}

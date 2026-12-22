@@ -95,7 +95,21 @@ export type Collection = { slug: string; name: string; description?: string; rec
 export type Occasion = { id: string; title: string; lead?: string; guests?: number; kind?: string };
 export type Dish = { slot: string; recipeId: string; title: string; timeMin: number; kcal: number; cost: number; leftover?: boolean; batch?: boolean; servings?: number; why?: string };
 export type Day = { index: number; date: string; label: string; kcal: number; cost: number; dishes: Dish[] };
-export type ShopItem = { name: string; needed: number; buy: number; unit: string; cost: number; pantry?: boolean };
+export type ShopItem = {
+  name: string;
+  needed: number;
+  buy: number;
+  unit: string;
+  cost: number;
+  pantry?: boolean;
+  home?: number;
+  atHome?: boolean;
+  pieces?: number;
+  pieceWeight?: number;
+  pack?: number;
+  packs?: number;
+  parts?: { count: number; size: number }[];
+};
 export type ShopGroup = { category: string; label?: string; cost: number; items: ShopItem[] };
 export type PriceSource = { name: string; period?: string; region?: string; coverage?: number };
 export type Plan = {

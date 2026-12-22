@@ -12,18 +12,31 @@ func TestStorePricesReplaceEstimate(t *testing.T) {
 	p.Store = "vkusvill"
 	before := c.Build(p)
 
-	// Цены сети, равные оценке: состав недели тот же, меняется только источник цены.
+	// Сравниваем равные цены при одинаковой фасовке. Если заменить весовые
+	// товары пачками или убрать маленькие банки, изменится и размер покупки.
 	pr := c.pricerFor(c.Normalize(p))
 	sp := &StorePrices{Store: "vkusvill", Date: "2026-10-03", Items: map[string]StoreItem{}}
+	otherPacks := map[string]StoreItem{}
 	for id, ing := range c.Ingredients {
 		pp, _ := pr.packPrice(ing)
-		sp.Items[id] = StoreItem{Unit: "шт", Pack: ing.Pack, Price: pp}
+		it := StoreItem{Unit: "шт", Pack: ing.Pack, Price: pp}
+		if ing.Loose || slicedCheese(id) || id == "tomato_paste" {
+			otherPacks[id] = it
+		} else {
+			sp.Items[id] = it
+		}
 	}
 	c.SetStorePrices(sp)
 	same := c.Build(p)
 	if math.Abs(same.Totals.Cost-before.Totals.Cost) > 1 {
 		t.Fatalf("равные цены сети изменили сумму: %.2f → %.2f", before.Totals.Cost, same.Totals.Cost)
 	}
+	// С полным каталогом все строки должны получить цену сети.
+	for id, it := range otherPacks {
+		sp.Items[id] = it
+	}
+	c.SetStorePrices(sp)
+	same = c.Build(p)
 	var pick ShopItem
 	for _, g := range same.Shopping {
 		for _, it := range g.Items {

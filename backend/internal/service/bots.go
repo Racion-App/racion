@@ -758,7 +758,7 @@ func shopPages(plan planner.Plan, extras []domain.Extra, lang i18n.Lang) []botPa
 		var items []botItem
 		for _, it := range g.Items {
 			if !it.Pantry && !it.AtHome {
-				items = append(items, botItem{ID: it.IngredientID, Name: it.Name, Qty: itemQty(it, lang), Cost: it.Cost})
+				items = append(items, botItem{ID: it.IngredientID, Name: it.Name, Qty: it.ShoppingQuantity(lang), Cost: it.Cost})
 			}
 		}
 		if len(items) > 0 {
@@ -802,14 +802,6 @@ func findItem(pages []botPage, page int, ref string) (botItem, bool) {
 		}
 	}
 	return botItem{}, false
-}
-
-// itemQty — сколько купить: «2 × 930 мл» для упаковок, «400 г» для весового и штучного.
-func itemQty(it planner.ShopItem, lang i18n.Lang) string {
-	if it.Loose || it.Unit == "pcs" || it.Packs <= 1 {
-		return planner.FormatQty(lang, it.Buy, it.Unit)
-	}
-	return fmt.Sprintf("%d × %s", it.Packs, planner.FormatQty(lang, it.Pack, it.Unit))
 }
 
 // planHeading — «Неделя с 6 октября 2026» или название праздничного стола.
