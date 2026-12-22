@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 
 const origin = process.argv[2] || "http://127.0.0.1:8090";
 const locales = JSON.parse(readFileSync(new URL("../home-shell.json", import.meta.url), "utf8"));
+const homeSeo = JSON.parse(readFileSync(new URL("../home-seo.json", import.meta.url), "utf8"));
 let count = 0;
 async function get(path, status) {
   const res = await fetch(new URL(path, origin), { redirect: "manual", signal: AbortSignal.timeout(8000) });
@@ -32,6 +33,18 @@ for (const [lang, text] of Object.entries(locales)) {
     const page = await get(path, 200);
     assert.ok(page.body.includes(`rel="canonical" href="https://racion.app${path}"`), path);
     assert.doesNotMatch(page.body, /noindex/, path);
+    if (!suffix) {
+      assert.equal(page.body.match(/<h1(?:\s|>)/g)?.length, 1, path);
+      const graph = JSON.parse(page.body.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]);
+      assert.equal(graph["@graph"].find(node => node["@type"] === "WebApplication").description, homeSeo[lang].description, path);
+      const menus = page.body.match(/<nav class="home-menus"[\s\S]*?<\/nav>/);
+      assert.equal(!!menus, lang === "ru", path);
+      if (menus) {
+        for (const slug of ["budget", "family-4", "child-2"]) {
+          assert.ok(menus[0].includes(`href="/menu/${slug}"`), slug);
+        }
+      }
+    }
   }
 }
 

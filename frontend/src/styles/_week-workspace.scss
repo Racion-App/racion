@@ -223,7 +223,18 @@
     .wk-product, .wk-product-main { gap: 7px; }
     .wk-product-main { font-size: 14px; img { width: 37px; height: 37px; } b, small { font-size: 13px; } }
     .wk-where b { font-size: 12px; }
-    .wk-jump { padding-block: 9px calc(9px + var(--r-safe-bottom)); button { color: var(--wk-blue); font-size: 14px; gap: 6px; } .wk-soft { padding: 0 11px; } }
+    .wk-jump {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 3fr) minmax(0, 1fr);
+      padding: 9px max(10px, 50vw - 290px) calc(9px + var(--r-safe-bottom));
+      gap: 6px;
+      button { min-height: 48px; overflow-wrap: anywhere; }
+      button:not(.wk-primary) {
+        flex-direction: column; gap: 3px; border-radius: 12px;
+        color: var(--wk-blue); font-size: 12px; line-height: 1.15;
+      }
+      .wk-primary { padding: 5px 8px; gap: 6px; font-size: 15px; }
+    }
     .wk-use { gap: 7px; }
     .wk-use img { width: 58px; height: 52px; }
     .wk-use-amount { font-size: 13px; }
@@ -237,6 +248,7 @@
     .wk-use img, .wk-quantity img { width: 36px; height: 36px; }
     .wk-quantity { padding: 10px; column-gap: 5px; strong, b { font-size: 16px; } }
     .wk-filters button { font-size: 13px; padding: 0 10px; }
-    .wk-jump button, .wk-where { font-size: 12px; }
+    .wk-jump .wk-primary { font-size: 14px; padding-inline: 5px; }
+    .wk-where { font-size: 12px; }
   }
 }

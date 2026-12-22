@@ -12,7 +12,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { ArrowRight, Blocks, BookOpen, CalendarDays, ChevronDown, Heart, Info, Languages, LayoutGrid,
+import { ArrowRight, Blocks, BookOpen, CalendarDays, ChevronDown, ChevronRight, Heart, Info, Languages, LayoutGrid,
   LayoutList, ListOrdered, MonitorSmartphone, ReceiptText, SearchX, Sparkles, UserRound } from "lucide-react";
 
 const dist = path.resolve("dist");
@@ -20,6 +20,7 @@ const seo = JSON.parse(fs.readFileSync(path.resolve("home-seo.json"), "utf8"));
 const quizModes = JSON.parse(fs.readFileSync(path.resolve("src/i18n/quiz-modes.json"), "utf8"));
 const services = JSON.parse(fs.readFileSync(path.resolve("src/components/home-services.json"), "utf8"));
 const holidayLinks = JSON.parse(fs.readFileSync(path.resolve("src/components/holiday-links.json"), "utf8"));
+const menus = JSON.parse(fs.readFileSync(path.resolve("src/components/home-menus.json"), "utf8"));
 const src = fs.readFileSync(path.join(dist, "index.html"), "utf8");
 const base = "https://racion.app";
 const langs = Object.keys(seo);
@@ -98,6 +99,14 @@ function zero(lang, country) {
   } catch {
     return "0";
   }
+}
+
+// Те же ссылки доступны до запуска React и в HomeFeatures.
+function menuExamples(lang) {
+  if (lang !== "ru") return "";
+  const cards = menus.items.map(({ href, image, label, hint }) =>
+    `<a href="${esc(href)}"><img src="/images/recipes/${esc(image)}.webp" width="72" height="72" alt="" loading="lazy"><span><b>${esc(label)}</b><small>${esc(hint)}</small></span>${icon(ChevronRight, 18)}</a>`).join("");
+  return `<nav class="home-menus" aria-labelledby="home-menus-title"><h2 id="home-menus-title">${esc(menus.title)}</h2><p>${esc(menus.intro)}</p><div>${cards}</div></nav>`;
 }
 
 // «Что умеет Рацион» под первым шагом: тот же короткий чек, что рисует HomeFeatures.tsx
@@ -180,6 +189,7 @@ function shell(lang) {
       </main>
       <div class="home-extras">
         <nav id="services" class="quiz-discover" aria-label="${esc(navTitle)}"><h2>${esc(navTitle)}</h2><div class="quiz-discover__links">${links}</div></nav>
+        ${menuExamples(lang)}
         ${features(lang)}
       </div>
     </div>
@@ -233,10 +243,19 @@ function render(lang, withShell) {
   html = html.replace(/<main class="prerender">[\s\S]*?<\/main>/,
     `<main class="prerender">\n        <h1>${esc(t["quiz.promise"])}</h1>\n        <p>${esc(description)}</p>\n        <ul>\n${list}\n        </ul>\n        <h2>${esc(t["features.title"])}</h2>\n        <ul>\n${feats}\n        </ul>\n        <p><a href="${p}/features">${esc(t["features.all"])}</a></p>\n      </main>`);
   // возможности в разметке приложения — на языке страницы: по ним поисковые ответы описывают сервис
-  const n0 = html.length;
-  html = html.replace('"featureList":[]', `"featureList":${JSON.stringify([...tools.map(tool => tool.title), ...names])}`);
-  if (html.length === n0) throw new Error("home-pages: в index.html нет featureList");
+  let appFound = false;
+  html = html.replace(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/, (_, json) => {
+    const data = JSON.parse(json);
+    const app = data["@graph"].find(item => item["@type"] === "WebApplication");
+    appFound = true;
+    app.featureList = [...tools.map(tool => tool.title), ...names];
+    app.description = description;
+    return `<script type="application/ld+json">${JSON.stringify(data).replaceAll("<", "\\u003c")}</script>`;
+  });
+  if (!appFound) throw new Error("home-pages: в index.html нет WebApplication");
   if (withShell) {
+    // У главной уже есть main и h1 в первом экране. Без JS остаются и дополнительные ссылки.
+    html = html.replace(/<main class="prerender">\s*<h1>[^<]*<\/h1>([\s\S]*?)<\/main>/, '<div class="prerender">$1</div>');
     const n = html.length;
     html = html.replace(/(<div id="root">\s*)/, `$1${shell(lang)}\n      `);
     if (html.length === n) throw new Error("home-pages: нет #root");

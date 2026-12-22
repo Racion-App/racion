@@ -3,6 +3,8 @@ import { money } from "../lib/format";
 import type { Country } from "../lib/types";
 import { useT } from "../i18n";
 import holidayLinks from "./holiday-links.json";
+import menus from "./home-menus.json";
+import { track } from "../lib/analytics";
 
 // HomeFeatures — «Что умеет Рацион» под первым вопросом квиза: несколько строк чека с ценой «0»
 // и ссылка на страницу возможностей. Квиз остаётся главным, блок — для тех, кто сначала читает.
@@ -15,6 +17,19 @@ export function HomeFeatures({ country }: { country?: Country }) {
   const prefix = lang === "ru" ? "" : `/${lang}`;
   return (
     <>
+      {lang === "ru" && <nav className="home-menus" aria-labelledby="home-menus-title">
+        <h2 id="home-menus-title">{menus.title}</h2>
+        <p>{menus.intro}</p>
+        <div>
+          {menus.items.map(({ href, image, label, hint }) => (
+            <a key={href} href={href} onClick={() => track("home_menu_open", { href })}>
+              <img src={`/images/recipes/${image}.webp`} width={72} height={72} alt="" loading="lazy" />
+              <span><b>{label}</b><small>{hint}</small></span>
+              <ChevronRight size={18} aria-hidden />
+            </a>
+          ))}
+        </div>
+      </nav>}
       {lang === "ru" && <nav className="jarnav" aria-label="К праздничному столу">
         {holidayLinks.map(({ href, label }) => <a className="chip" key={href} href={href}>{label}</a>)}
       </nav>}

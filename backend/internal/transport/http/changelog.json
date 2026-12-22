@@ -1,5 +1,14 @@
 [
  {
+  "version": "1.91",
+  "date": "2026-12-22",
+  "title": {"ru": "Корзина на телефоне и готовые меню", "en": "Mobile cart and sample menus"},
+  "items": {
+   "ru": ["Кнопка «Собрать корзину» всегда под рукой внизу списка покупок на телефоне.", "На русской главной можно открыть готовое меню на неделю для двоих, семьи из четырёх или ребёнка двух лет."],
+   "en": ["The Build a cart button stays at the bottom of the shopping list on your phone.", "The Russian home page now links to sample weekly menus for two, a family of four and a two-year-old."]
+  }
+ },
+ {
   "version": "1.90",
   "date": "2026-12-22",
   "title": {"ru": "Карточка доставки в покупках", "en": "Delivery card in the shopping list"},

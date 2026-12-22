@@ -780,7 +780,7 @@ function PlanView({ id }: { id: string }) {
           </button>}
           checked={checked} onCheck={toggleCheck} supplies={supplies} onSupplies={setSupplies}
           onDetails={() => { setDetails(true); setStoreMode(false); window.scrollTo(0, 0); }}
-          onShare={share} onCart={() => { setCartOpen(true); track("cart_open_sheet"); }}
+          onShare={share} onCart={place => { setCartOpen(true); track("cart_open_sheet", { place }); }}
           onRecipe={(id, portions, ingredientId) => {
             selectRecipe({ id, portions, ingredientId });
             track("recipe_open", { id, source: ingredientId ? "shopping_list" : "week" });
@@ -1377,7 +1377,7 @@ function PlanView({ id }: { id: string }) {
               <button type="button" className="btn btn-ghost" onClick={share} aria-label={t("plan.share")} title={t("plan.share")}>
                 <Share2 size={20} aria-hidden />
               </button>
-              <button type="button" className="btn btn-primary" onClick={() => { setCartOpen(true); track("cart_open_sheet"); }}>
+              <button type="button" className="btn btn-primary" onClick={() => { setCartOpen(true); track("cart_open_sheet", { place: "legacy" }); }}>
                 <ShoppingCart size={18} aria-hidden /> {t("cart.button")}
               </button>
             </>
