@@ -9,8 +9,19 @@ import (
 	"racion/internal/domain"
 	"racion/internal/i18n"
 	"racion/internal/planner"
+	"racion/internal/seed"
 	"racion/internal/service"
 )
+
+var recipeVideos = seed.VideoSources()
+
+// У адаптации указываем канал исходного ролика отдельно от автора рецепта.
+func recipeSource(rc planner.Recipe) (url, channel string) {
+	if video, ok := recipeVideos[rc.ID]; ok && !rc.Own {
+		return video.URL, video.Channel
+	}
+	return rc.Source, ""
+}
 
 type recipeView struct {
 	planner.Recipe
@@ -25,6 +36,8 @@ type recipeView struct {
 	Carb        float64            `json:"carb"`
 	Cost        float64            `json:"cost"` // цена порции в валюте ?country, 0 — цены нет
 	Stats       domain.RecipeStats `json:"stats"`
+
+	SourceChannel string `json:"sourceChannel,omitempty"`
 }
 
 type recipeIngredient struct {
@@ -58,6 +71,7 @@ func (s *Server) recipe(w http.ResponseWriter, r *http.Request) {
 	tx := rc.Text(lang)
 	rc.I18n = nil
 	view := recipeView{Recipe: rc, Title: tx.Title, Description: tx.Description, Steps: tx.Steps, SlotLabel: planner.SlotLabel(lang, rc.Slot)}
+	view.Source, view.SourceChannel = recipeSource(rc)
 	for _, ri := range rc.Ingredients {
 		ing := s.catalog.Ingredients[ri.IngredientID]
 		view.Ingredients = append(view.Ingredients, recipeIngredient{ri.IngredientID, ing.LocalName(lang), ri.Amount, ing.Unit, ing.Pantry, ing.Image})

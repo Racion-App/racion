@@ -1991,6 +1991,7 @@
   "recipe.side.meat": "до м’яса",
   "recipe.side.poultry": "до птиці",
   "recipe.source": "Джерело: {host}",
+  "recipe.adaptedFrom": "За мотивами відео · {channel}",
   "recipe.plan.title": "Скласти меню на тиждень",
   "recipe.plan.hint": "Надамо цій страві перевагу, якщо вона відповідає вашому бюджету й обмеженням у харчуванні.",
   "recipe.plan.prefer": "Врахувати цей рецепт",

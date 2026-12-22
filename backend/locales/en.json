@@ -1305,6 +1305,7 @@
   "import.err.norecipe": "We couldn't find a recipe on this page. Open the page of the dish itself, not a section or search results.",
   "import.err.limit": "You can import 20 recipes by link per hour. Try again later.",
   "recipe.source": "Source: {host}",
+  "recipe.adaptedFrom": "Inspired by a video from {channel}",
   "own.new": "New recipe",
   "own.per.portion": "Per serving: {kcal} kcal · {cost}",
   "own.photo": "Dish photo",

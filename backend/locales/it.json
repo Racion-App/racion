@@ -1970,6 +1970,7 @@
   "recipe.side.meat": "per la carne",
   "recipe.side.poultry": "per il pollame",
   "recipe.source": "Fonte: {host}",
+  "recipe.adaptedFrom": "Ispirata a un video di {channel}",
   "recipe.plan.title": "Crea il menù settimanale con questa ricetta",
   "recipe.plan.hint": "Diamo la precedenza a questo piatto se è adatto al tuo budget e alle tue esigenze alimentari.",
   "recipe.plan.prefer": "Dai la precedenza a questo piatto",

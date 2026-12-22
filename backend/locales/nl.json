@@ -1977,6 +1977,7 @@
   "recipe.side.meat": "bij vlees",
   "recipe.side.poultry": "bij gevogelte",
   "recipe.source": "Bron: {host}",
+  "recipe.adaptedFrom": "Geïnspireerd op een video van {channel}",
   "recipe.plan.title": "Weekmenu samenstellen",
   "recipe.plan.hint": "We geven dit gerecht voorrang als het bij je budget en dieet past.",
   "recipe.plan.prefer": "Geef dit recept voorrang",

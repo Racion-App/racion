@@ -1978,6 +1978,7 @@
   "recipe.side.meat": "肉料理に",
   "recipe.side.poultry": "鶏肉料理に",
   "recipe.source": "出典: {host}",
+  "recipe.adaptedFrom": "{channel} の動画を参考にアレンジ",
   "recipe.plan.title": "1週間の献立を作る",
   "recipe.plan.hint": "予算や食事の条件に合う場合は、このレシピを優先して献立を作ります。",
   "recipe.plan.prefer": "このレシピを優先する",

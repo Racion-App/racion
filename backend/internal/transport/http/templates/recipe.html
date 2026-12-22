@@ -60,8 +60,7 @@
         </button>
         <span class="sr-table-warning" role="status" hidden></span>
       {{end}}
-      {{if .Author}}<span class="social__by">{{t .L "recipe.by" .Author}}</span>{{end}}
-      {{if .R.Source}}<a class="social__by social__src" href="{{.R.Source}}" rel="nofollow noopener ugc" target="_blank">{{t .L "recipe.source" (host .R.Source)}}</a>{{end}}
+      {{template "recipe-source" .}}
       </div>
     </header>
       <div class="sr-instructions">
@@ -348,4 +347,12 @@
   {{end}}
 </article>
 {{template "foot" .}}
+{{define "recipe-source"}}
+  {{if .SourceChannel}}
+    <a class="social__by social__src" href="{{.R.Source}}" rel="noopener noreferrer" target="_blank">{{t .L "recipe.adaptedFrom" .SourceChannel}}</a>
+  {{else}}
+    {{if .Author}}<span class="social__by">{{t .L "recipe.by" .Author}}</span>{{end}}
+    {{if .R.Source}}<a class="social__by social__src" href="{{.R.Source}}" rel="nofollow noopener ugc" target="_blank">{{t .L "recipe.source" (host .R.Source)}}</a>{{end}}
+  {{end}}
+{{end}}
 {{define "recipe-plan-url"}}{{if .P}}{{.P}}{{else}}/{{end}}?s=1&amp;source=recipe{{if not .P}}&amp;lang=ru{{end}}{{if .PlanFromRecipe}}&amp;dish={{.R.ID}}{{if .Entry.Airfryer}}&amp;equipment=airfryer{{end}}{{end}}{{end}}

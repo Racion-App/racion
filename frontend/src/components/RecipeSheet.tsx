@@ -12,6 +12,16 @@ import { intlLocale, useT } from "../i18n";
 import { portionHint } from "../i18n/portionHint";
 import { IngredientPic } from "./IngredientPic";
 
+function recipeSource(source?: string) {
+  if (!source) return;
+  try {
+    const url = new URL(source);
+    if ((url.protocol === "https:" || url.protocol === "http:") && !url.username && !url.password) return url;
+  } catch {
+    // У старого рецепта может остаться неполная ссылка.
+  }
+}
+
 export function RecipeSheet({ recipeId, portions, country, ingredientId, onClose }: { recipeId: string | null; portions: number; country?: string; ingredientId?: string; onClose: () => void }) {
   const { t, tn, lang } = useT();
   const [recipe, setRecipe] = useState<Recipe | null>(null);
@@ -54,6 +64,8 @@ export function RecipeSheet({ recipeId, portions, country, ingredientId, onClose
   }, [recipeId, lang, country]);
 
   const isKid = recipe?.tags?.includes("kidmenu");
+  const source = recipeSource(recipe?.source);
+  const channel = recipe?.sourceChannel?.trim();
   const p = Number.isFinite(portions) && portions > 0 ? portions : 1;
   const hint = recipe && portionHint(lang, p, recipe.steps);
   const changes = Object.values(swapped);
@@ -74,7 +86,7 @@ export function RecipeSheet({ recipeId, portions, country, ingredientId, onClose
           {recipe.image && <img className="bsheet__img" src={recipe.image} alt="" width={768} height={512} loading="lazy" />}
           <h2>
             {recipe.title}
-            {recipe.own && <span className="dish__own">{t("own.badge")}</span>}
+            {recipe.own && !channel && <span className="dish__own">{t("own.badge")}</span>}
           </h2>
           <div className="bsheet__meta">
             <span>
@@ -91,11 +103,13 @@ export function RecipeSheet({ recipeId, portions, country, ingredientId, onClose
               })}
             </span>
           </div>
-          {recipe.author && <p className="social__by">{t("recipe.by", { nick: recipe.author })}</p>}
-          {recipe.source && (
+          {recipe.author && !channel && <p className="social__by">{t("recipe.by", { nick: recipe.author })}</p>}
+          {source && (
             <p className="social__by">
-              <a className="social__src" href={recipe.source} target="_blank" rel="noopener noreferrer nofollow ugc">
-                {t("recipe.source", { host: recipe.source.replace(/^https?:\/\/(www\.)?/, "").split("/")[0] })}
+              <a className="social__src" href={source.href} target="_blank"
+                rel={channel ? "noopener noreferrer" : "noopener noreferrer nofollow ugc"}
+                style={{ overflowWrap: "anywhere", textDecoration: "underline", color: "var(--sc-accent, light-dark(#0665dc, #83b9ff))" }}>
+                {channel ? t("recipe.adaptedFrom", { channel }) : t("recipe.source", { host: source.host.replace(/^www\./, "") })}
               </a>
             </p>
           )}

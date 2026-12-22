@@ -565,7 +565,10 @@ func (srv *Server) recipePage(w http.ResponseWriter, r *http.Request) {
 	if translatedCatalog(l) {
 		notes = rc.Notes[string(l)]
 	}
+	var sourceChannel string
+	rc.Source, sourceChannel = recipeSource(rc)
 	data := map[string]any{
+		"SourceChannel": sourceChannel,
 		"Nutrients":     recipeNutrients(s.catalog, rc, l),
 		"InCollections": inCols, "Topics": s.topicsFor(rc, l, pl.P),
 		"Viewer": viewer, "Stats": stats, "StarsOn": starsOn(stats), "Comments": cviews, "Author": rc.Author, "Photos": s.svc.Media.Enabled(),

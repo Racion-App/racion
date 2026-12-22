@@ -302,7 +302,8 @@ export type Recipe = {
   own?: boolean;
   public?: boolean;
   author?: string;
-  source?: string; // свой рецепт, взятый со страницы чужого сайта
+  source?: string; // ссылка на исходную страницу или ролик
+  sourceChannel?: string; // канал, по видео которого редакция адаптировала рецепт
   stats?: RecipeStats;
 };
 

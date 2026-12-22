@@ -2129,6 +2129,7 @@
   "recipe.side.meat": "zu Fleisch",
   "recipe.side.poultry": "zu Geflügel",
   "recipe.source": "Quelle: {host}",
+  "recipe.adaptedFrom": "Inspiriert durch ein Video von {channel}",
   "recipe.plan.title": "Wochenplan mit diesem Rezept erstellen",
   "recipe.plan.hint": "Wir wählen dieses Gericht bevorzugt aus, wenn es zu deinem Budget und deinen Angaben passt.",
   "recipe.plan.prefer": "Dieses Gericht bevorzugen",

@@ -1,5 +1,14 @@
 [
  {
+  "version": "1.97",
+  "date": "2026-12-22",
+  "title": {"ru": "12 новых блюд для меню на неделю", "en": "12 new recipes for your weekly menu"},
+  "items": {
+   "ru": ["В подборке «12 блюд на каждый день» по три варианта завтрака, обеда, ужина и перекуса. Попробуйте тортилью с омлетом, чечевичные котлеты или грушу с рикоттой.", "В каждом рецепте есть ссылка на видео, по мотивам которого мы составили инструкцию. Продукты рассчитаны на порцию. При сборке недели планировщик учитывает ваши настройки и добавляет ингредиенты в список покупок."],
+   "en": ["The 12 everyday recipes collection has three options each for breakfast, lunch, dinner and snacks. Try a folded omelet tortilla, sesame-crusted lentil patties or a baked pear with ricotta.", "Each recipe links to the video that inspired it and lists ingredients per serving. The weekly planner takes your preferences into account and adds the ingredients to your shopping list."]
+  }
+ },
+ {
   "version": "1.96",
   "date": "2026-12-22",
   "title": {"ru": "Сколько уйдёт на неделю и сколько купить", "en": "What you’ll use and what to buy"},

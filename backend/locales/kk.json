@@ -1977,6 +1977,7 @@
   "recipe.side.meat": "етке",
   "recipe.side.poultry": "құс етіне",
   "recipe.source": "Дереккөз: {host}",
+  "recipe.adaptedFrom": "{channel} арнасындағы видео негізінде",
   "recipe.plan.title": "Бір аптаға мәзір құру",
   "recipe.plan.hint": "Бұл тағам бюджетіңізге және тамақтану талаптарыңызға сай болса, оған басымдық береміз.",
   "recipe.plan.prefer": "Осы рецептке басымдық беру",
