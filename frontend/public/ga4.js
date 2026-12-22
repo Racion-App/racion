@@ -99,6 +99,13 @@
 
   // Только согласованный набор событий. Передача props целиком раскрыла бы
   // сведения об участниках, целях питания и идентификатор созданной недели.
+  window.addEventListener("racion:table-start", () => {
+    const p = page();
+    if (!p || p.page_title !== "Racion · recipe" || !allowed()) return;
+    view();
+    gtag("event", "table_click", {...p, send_to: id, entry_point: "recipe"});
+    window.racionYmGoal("table_click");
+  });
   document.addEventListener("click", event => {
     const link = event.target.closest("a[data-plan-entry]");
     if (!link || event.defaultPrevented || !allowed() || link.origin !== location.origin) return;

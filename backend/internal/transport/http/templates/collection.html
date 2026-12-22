@@ -1,5 +1,5 @@
 {{template "head" .}}
-<nav class="crumbs" aria-label="breadcrumbs"><a href="{{.P}}/recipes">{{t .L "page.foot.recipes"}}</a><span>›</span><a href="{{.P}}/collections">{{t .L "coll.public.title"}}</a><span>›</span><span>{{.Col.Name}}</span></nav>
+<nav class="crumbs" aria-label="{{if eq .L "de"}}Seitenpfad{{else if eq .L "it"}}Percorso di navigazione{{else}}breadcrumbs{{end}}"><a href="{{.P}}/recipes">{{t .L "page.foot.recipes"}}</a><span>›</span><a href="{{.P}}/collections">{{t .L "coll.public.title"}}</a><span>›</span><span>{{.Col.Name}}</span></nav>
 
 <header class="colhead colhead--rich">
   {{if .Cover}}<img class="colhead__img" src="{{.Cover}}" alt="" width="768" height="512" fetchpriority="high">{{end}}
@@ -23,7 +23,7 @@
     {{end}}
     {{if .Col.Description}}<p class="colhead__lead">{{.Col.Description}}</p>{{end}}
     {{with .QuickRecipes}}
-    <nav class="jarnav" aria-label="食材や料理から選ぶ">
+    <nav class="jarnav" aria-label="{{$.Guide.QuickLabel}}">
       {{range .}}<a class="chip chip--sm" href="{{.Href}}">{{.Label}}{{if .Duration}} <span class="num">{{.Duration}}</span>{{end}}</a>{{end}}
     </nav>
     {{end}}
@@ -38,11 +38,13 @@
     {{if .Text.Intro}}<div class="coltext">{{range .Text.Intro}}<p>{{.}}</p>{{end}}</div>{{end}}
   </div>
 </header>
-{{if .ShowSections}}
-<nav class="jarnav" aria-label="レシピの目次">
+{{if .Guide}}
+<nav class="jarnav" aria-label="{{.Guide.NavLabel}}">
   {{if .Menus}}<a class="chip chip--sm" href="#menus">{{t .L "coll.menus"}}</a>{{end}}
+  {{if .Feast}}<a class="chip chip--sm" href="#feast-h">{{t .L "feast.h2"}}</a>{{end}}
+  {{if .BudgetExamples}}<a class="chip chip--sm" href="#budget-week">{{t .L "growth.budget.action"}}</a>{{end}}
   {{range .Groups}}<a class="chip chip--sm" href="#g-{{.Key}}">{{.Title}} <span class="num">{{len .Cards}}</span></a>{{end}}
-  {{if .Text.How}}<a class="chip chip--sm" href="#how">献立の作り方</a>{{end}}
+  {{if .Text.How}}<a class="chip chip--sm" href="#how">{{.Guide.HowLabel}}</a>{{end}}
 </nav>
 {{end}}
 {{with .CocktailGuides}}{{template "cocktail-occasions" .}}{{end}}
@@ -66,7 +68,7 @@
       <h2 id="budget-week">{{template "sc-icon" "Wallet"}}{{t $.L "growth.budget.action"}}</h2>
       <p>{{t $.L "growth.budget.lead"}}</p>
     </div>
-    <form class="budget-entry" method="get" action="{{$.P}}/">
+    <form class="budget-entry" method="get" action="{{$.P}}{{if ne $.L "de"}}/{{end}}">
       <input type="hidden" name="s" value="1"><input type="hidden" name="budgetCountry" value="{{$.Country.Code}}">
       {{$adults := t $.L "growth.budget.adults"}}
       <label for="budget-adults">{{$adults}}</label>
@@ -238,7 +240,7 @@
 <section class="rpage__section colgroup" aria-labelledby="g-{{.Key}}">
   <div class="rpage__section-head">
     <h2 id="g-{{.Key}}">{{.Title}} <span class="catsection__n num">{{len .Cards}}</span></h2>
-    {{if and (eq $.Col.Slug "new-year-table") (eq .Key "drinks")}}<a href="{{$.P}}/collection/cocktails">{{t $.L "feast.bar.catalog"}}</a>{{end}}
+    {{if and (eq $.Col.Slug "new-year-table") (eq .Key "drinks") (ne $.L "it")}}<a href="{{$.P}}/collection/cocktails">{{t $.L "feast.bar.catalog"}}</a>{{end}}
   </div>
   <div class="rgrid">{{range .Cards}}{{template "card" .}}{{end}}</div>
 </section>
@@ -280,9 +282,9 @@
 <section class="colhow" aria-labelledby="how">
   {{if .Text.How}}
   <div class="colhow__col">
-    <h2 id="how">{{t .L "coll.how"}}</h2>
+    <h2 id="how">{{if and .Guide (or (eq .L "de") (eq .L "it"))}}{{.Guide.HowLabel}}{{else}}{{t .L "coll.how"}}{{end}}</h2>
     {{range .Text.How}}<p>{{.}}</p>{{end}}
-    <a class="btn btn-primary" href="{{.PlanHref}}"{{if ne .Col.Slug "cocktails"}} data-plan-entry="collection"{{end}}>{{if .ShowSections}}{{.PlanLabel}}{{else}}{{t .L "coll.week"}}{{end}}</a>
+    <a class="btn btn-primary" href="{{.PlanHref}}"{{if ne .Col.Slug "cocktails"}} data-plan-entry="collection"{{end}}>{{if .Guide}}{{.PlanLabel}}{{else}}{{t .L "coll.week"}}{{end}}</a>
   </div>
   {{end}}
   {{if .Text.FAQ}}

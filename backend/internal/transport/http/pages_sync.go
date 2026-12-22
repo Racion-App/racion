@@ -75,8 +75,13 @@ func (srv *Server) pageList() []service.Page {
 		cols := s.svc.Collections.Curated(ctx)
 		cancel()
 		for _, col := range cols {
-			if col.Public && (col.Slug == "airfryer" || col.Slug == "budget-week") && col.HasText("ja") {
-				localized("/collection/"+col.Slug, "ja", []any{col.Names["ja"], col.Descriptions["ja"], col.SEO["ja"], col.Recipes})
+			if !col.Public {
+				continue
+			}
+			for _, lang := range []string{"ja", "de", "it"} {
+				if col.HasText(lang) {
+					localized("/collection/"+col.Slug, i18n.Lang(lang), []any{col.Names[lang], col.Descriptions[lang], col.SEO[lang], col.Recipes})
+				}
 			}
 		}
 	}

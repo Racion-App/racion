@@ -170,18 +170,21 @@ body.showcase {
     .sr-meal { gap: 9px; font-weight: 580; }
     .sr-meal::before { content: ''; width: 25px; height: 2px; background: currentColor; }
     .sr-meal-links { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
-    .sr-airfryer {
+    .sr-collection-link {
       display: inline-flex; gap: 5px; align-items: center; width: fit-content;
       color: var(--sc-accent); font-size: 14px; padding-block: 4px;
     }
     .sr-plan-entry {
       display: flex; align-items: center; justify-content: center; gap: 8px;
       min-height: 46px; padding: 10px 12px; width: 100%; margin-top: 6px;
-      font-size: 15px; font-weight: 600; line-height: 1.4;
+      font: inherit; font-size: 15px; font-weight: 600; line-height: 1.4;
+      text-align: center; cursor: pointer; background: transparent;
+      &[hidden] { display: none; }
       border: 1px solid var(--sc-line); border-radius: 12px; color: var(--sc-accent);
       &:hover, &:focus-visible { background: var(--sc-tint); }
       svg { flex: none; }
     }
+    .sr-table-warning { font-size: 14px; color: var(--sc-muted); }
     .rpage__title { font-size: clamp(32px,3vw,40px); line-height: 1.16; font-weight: 720; letter-spacing: -.042em; overflow-wrap: anywhere; }
     .rpage__facts { grid-template-columns: 1fr 1fr; }
     .rpage__lead, .sr-nutrients dt { font-size: 15px; color: var(--sc-muted); line-height: 1.54; }

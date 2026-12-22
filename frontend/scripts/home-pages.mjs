@@ -118,8 +118,8 @@ function features(lang) {
   const rows = HOME_FEATURES.map((n) => `<li class="feat__row"><div class="feat__item"><h3>${esc(t[`features.${n}.t`])}</h3></div><span class="feat__price num">${z}</span></li>`).join("");
   let links = "";
   if (lang === "ru") links = `<nav class="jarnav" aria-label="К праздничному столу">${holidayLinks.map(({ href, label }) => `<a class="chip" href="${esc(href)}">${esc(label)}</a>`).join("")}</nav>`;
-  if (lang === "ja") {
-    const topics = seo.ja.links.filter(link => link.href.startsWith("/ja/collection/"));
+  if (["de", "it", "ja"].includes(lang)) {
+    const topics = seo[lang].links.filter(link => link.href.startsWith(`${p}/collection/`));
     links = `<nav class="jarnav" aria-label="${esc(t["coll.public.title"])}">${topics.map(({ href, text }) => `<a class="chip" href="${esc(href)}">${esc(text)}</a>`).join("")}</nav>`;
   }
   return `${links}<section class="feat feat--home" aria-labelledby="feat-home"><h2 class="feat__rtitle" id="feat-home">${esc(t["features.title"])}</h2><p class="feat__sub">${esc(t["features.home"])}</p><ol class="feat__rows">${rows}</ol><a class="feat__more" href="${p}/features">${esc(t["features.all"])} ${CHEVRON}</a></section>`;

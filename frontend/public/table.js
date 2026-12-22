@@ -25,7 +25,8 @@
   function write(list) {
     try {
       localStorage.setItem(KEY, JSON.stringify(list));
-    } catch (e) { /* хранилище недоступно — кнопки останутся, но стол не переживёт перезагрузку */ }
+      return true;
+    } catch (e) { return false; }
   }
 
   function has(list, id) {
@@ -57,6 +58,29 @@
       var fmt = bar.getAttribute("data-l-count") || "{n}";
       count.textContent = fmt.replace("{n}", String(n));
     }
+  }
+
+  // Для блюд вне обычной недели открываем «Мой стол». Повторный
+  // переход сохраняет порции и не удаляет уже выбранное блюдо.
+  var start = document.querySelector("[data-table-start]");
+  if (start) {
+    start.hidden = false;
+    start.addEventListener("click", function () {
+      var id = start.dataset.tableStart;
+      var list = read();
+      var warning = start.nextElementSibling;
+      var message = "";
+      if (!has(list, id)) {
+        if (list.length >= 30) message = start.dataset.full;
+        else if (!write(list.concat({id: id, servings: 0}))) message = start.dataset.storage;
+      }
+      warning.hidden = !message;
+      warning.textContent = message;
+      if (message) return;
+      paint();
+      window.dispatchEvent(new Event("racion:table-start"));
+      location.assign(start.dataset.tableHref);
+    });
   }
 
   document.addEventListener("click", function (e) {

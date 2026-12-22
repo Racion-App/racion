@@ -29,11 +29,12 @@ func (repo japaneseCollectionRepo) Public(context.Context, bool) ([]domain.Colle
 	return []domain.Collection{repo.col}, nil
 }
 
-func renderJapaneseCollection(t *testing.T, cat *planner.Catalog, col domain.Collection) string {
+func renderLocalizedCollection(t *testing.T, cat *planner.Catalog, col domain.Collection, lang string) string {
 	t.Helper()
+	col.Curated = true
 	svc := service.New(service.Repos{Collections: japaneseCollectionRepo{col: col}}, planner.NewCatalogRef(cat), "", "")
 	s := &Server{catalog: cat, svc: svc, log: zap.NewNop()}
-	req := httptest.NewRequest("GET", "https://example.test/ja/collection/"+col.Slug, nil)
+	req := httptest.NewRequest("GET", "https://example.test/"+lang+"/collection/"+col.Slug, nil)
 	req.SetPathValue("slug", col.Slug)
 	w := httptest.NewRecorder()
 	s.collectionPage(w, req)
@@ -43,7 +44,8 @@ func renderJapaneseCollection(t *testing.T, cat *planner.Catalog, col domain.Col
 	return w.Body.String()
 }
 
-func TestJapaneseCollectionSeeds(t *testing.T) {
+func localizedCollectionFixture(t *testing.T, lang string) ([]domain.Collection, *planner.Catalog) {
+	t.Helper()
 	// Проверяем реальные идентификаторы и длительности: карточки и суммы
 	// должны оставаться согласованными с исходными рецептами.
 	load := func(path string, dest any) {
@@ -59,8 +61,8 @@ func TestJapaneseCollectionSeeds(t *testing.T) {
 	const dir = "../../seed/data/"
 	var cols []domain.Collection
 	load(dir+"collections.json", &cols)
-	var ja struct{ Items map[string]planner.RecipeText }
-	load(dir+"recipes_i18n_ja.json", &ja)
+	var translations struct{ Items map[string]planner.RecipeText }
+	load(dir+"recipes_i18n_"+lang+".json", &translations)
 	cat := planner.NewCatalog()
 	files, err := filepath.Glob(dir + "recipes*.json")
 	if err != nil {
@@ -80,9 +82,16 @@ func TestJapaneseCollectionSeeds(t *testing.T) {
 		}
 		load(file, &rows)
 		for _, row := range rows.Items {
-			cat.RecipeByID[row.ID] = planner.Recipe{ID: row.ID, Slot: row.Slot, TimeMin: row.Time, Tags: row.Tags, I18n: map[string]planner.RecipeText{"ja": ja.Items[row.ID]}}
+			rc := planner.Recipe{ID: row.ID, Slot: row.Slot, TimeMin: row.Time, Tags: row.Tags, I18n: map[string]planner.RecipeText{lang: translations.Items[row.ID]}}
+			cat.RecipeByID[row.ID] = rc
+			cat.Recipes = append(cat.Recipes, rc)
 		}
 	}
+	return cols, cat
+}
+
+func TestJapaneseCollectionSeeds(t *testing.T) {
+	cols, cat := localizedCollectionFixture(t, "ja")
 	wanted := map[string]bool{"airfryer": true, "budget-week": true}
 	for _, col := range cols {
 		if !wanted[col.Slug] {
@@ -94,7 +103,7 @@ func TestJapaneseCollectionSeeds(t *testing.T) {
 		if !col.Public || col.Names["ja"] == "" || col.Descriptions["ja"] == "" || text.Title == "" || len(text.Menus) < 3 || len(text.FAQ) == 0 || len(text.How) == 0 {
 			t.Fatalf("missing Japanese copy: %s", col.Slug)
 		}
-		body := renderJapaneseCollection(t, cat, col)
+		body := renderLocalizedCollection(t, cat, col, "ja")
 		cta := "/ja?s=1&amp;collection=collection-id"
 		if col.Slug == "airfryer" {
 			cta += "&amp;equipment=airfryer"
@@ -121,7 +130,7 @@ func TestJapaneseCollectionSeeds(t *testing.T) {
 			}
 		}
 		for _, id := range col.Recipes {
-			if ja.Items[id].Title == "" || !strings.Contains(body, `href="/ja/recipe/`+id+`"`) {
+			if !hasLang(cat.RecipeByID[id], "ja") || !strings.Contains(body, `href="/ja/recipe/`+id+`"`) {
 				t.Errorf("%s missing: %s", col.Slug, id)
 			}
 		}
@@ -148,7 +157,7 @@ func TestJapaneseCollectionWithoutArticle(t *testing.T) {
 		Names: map[string]string{"ja": "スープ"}, Descriptions: map[string]string{"ja": "スープのレシピ"},
 		SEO: map[string]domain.CollectionText{"en": {Intro: []string{"English article"}, FAQ: []domain.QA{{Q: "English question", A: "English answer"}}}},
 	}
-	body := renderJapaneseCollection(t, cat, col)
+	body := renderLocalizedCollection(t, cat, col, "ja")
 	if strings.Contains(body, "English article") || strings.Contains(body, "English question") || strings.Contains(body, "FAQPage") ||
 		!strings.Contains(body, "野菜スープ") || !strings.Contains(body, `href="/ja?s=1&amp;collection=test"`) {
 		t.Fatal("foreign article rendered or Japanese recipe lost")

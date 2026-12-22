@@ -1,5 +1,14 @@
 [
  {
+  "version": "1.95",
+  "date": "2026-12-22",
+  "title": {"ru": "От рецепта к меню и покупкам на немецком и итальянском", "en": "From recipes to menus and shopping lists in German and Italian"},
+  "items": {
+   "ru": ["Под фото рецепта можно выбрать блюдо для недели. Если для него нужен аэрогриль, его можно отметить в начале анкеты. Из праздничных закусок и напитков удобно собрать список покупок через «Мой стол».", "Обновили новогодние подборки, немецкую подборку супов и итальянские рецепты для аэрогриля. Перевели на итальянский ещё семь закусок и напитков."],
+   "en": ["Pick a dish for the week from its recipe page. If it calls for an air fryer, you can select one at the start of the planner. Use My table to make a shopping list for party snacks and drinks.", "We updated the New Year collections, German soup recipes and Italian air fryer recipes. Seven more snacks and drinks are now available in Italian."]
+  }
+ },
+ {
   "version": "1.94",
   "date": "2026-12-22",
   "title": {"ru": "От японского рецепта к меню", "en": "From a Japanese recipe to a weekly menu"},

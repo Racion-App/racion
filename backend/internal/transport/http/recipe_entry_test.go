@@ -36,15 +36,24 @@ func TestRecipePlannerLinks(t *testing.T) {
 		if home == "" {
 			home = "/"
 		}
-		for _, eligible := range []bool{true, false} {
+		for _, kind := range []string{"normal", "own", "party", "airfryer"} {
+			eligible := kind == "normal" || kind == "airfryer"
 			var out bytes.Buffer
-			rc := planner.Recipe{ID: "oatmeal_banana", Image: "/oatmeal.webp", Slot: "breakfast", Own: !eligible}
+			rc := planner.Recipe{ID: "oatmeal_banana", Image: "/oatmeal.webp", Slot: "breakfast", Own: kind == "own", I18n: map[string]planner.RecipeText{string(l): {Title: "Dish"}}}
+			if kind == "party" {
+				rc.Tags = []string{"bar"}
+			}
+			if kind == "airfryer" {
+				rc.Equipment = []string{"airfryer"}
+			}
+			entry := recipeEntry(rc, l)
+			entry.addTopic("new-year-table", l)
 			err := pageTpl.ExecuteTemplate(&out, "recipe.html", map[string]any{
 				"Base": pageBase{}, "L": l, "P": prefix, "Country": planner.CountryOf(langCountry(l)),
 				"R": rc, "Stats": domain.RecipeStats{}, "StarsOn": 0,
 				"Steps": []stepView{{Number: 1, Text: "Step", HTML: "Step"}},
 				"Kcal":  100.0, "Protein": 0.0, "Fat": 0.0, "Carb": 0.0, "Per100": 100.0,
-				"PlanFromRecipe": planner.CanPlanFromRecipe(rc),
+				"PlanFromRecipe": planner.CanPlanFromRecipe(rc), "Entry": entry,
 			})
 			if err != nil {
 				t.Fatalf("%s: %v", l, err)
@@ -56,6 +65,9 @@ func TestRecipePlannerLinks(t *testing.T) {
 			}
 			if eligible {
 				want += "&amp;dish=" + rc.ID
+				if translatedCatalog(l) && kind == "airfryer" {
+					want += "&amp;equipment=airfryer"
+				}
 			}
 			for _, needle := range []string{
 				`href="` + want + `"`, `href="` + prefix + `/cook/` + rc.ID + `"`,
@@ -69,10 +81,20 @@ func TestRecipePlannerLinks(t *testing.T) {
 			if strings.Count(h, `class="rpage__plan"`) != 1 || strings.Contains(h, "&amp;dish=") != eligible {
 				t.Fatalf("%s: bad planner link", l)
 			}
-			if strings.Contains(h, `class="sr-plan-entry"`) != (l == "ja" && eligible) {
+			table := kind == "party" && (l == "de" || l == "it")
+			if strings.Contains(h, `data-table-start="`+rc.ID+`"`) != table || strings.Contains(h, `data-table-href="`+prefix+`/table"`) != table {
+				t.Fatalf("%s (%s): wrong shopping list action", l, kind)
+			}
+			if table && !strings.Contains(h, `href="`+prefix+`/collection/new-year-table"`) {
+				t.Fatalf("%s: missing seasonal link", l)
+			}
+			if translatedCatalog(l) && kind == "airfryer" && !strings.Contains(h, `href="`+prefix+`/collection/airfryer"`) {
+				t.Fatalf("%s: missing air fryer link", l)
+			}
+			if strings.Contains(h, `class="sr-plan-entry"`) != (translatedCatalog(l) && eligible || table) {
 				t.Fatalf("%s: unexpected second entry for eligible=%v", l, eligible)
 			}
-			if l == "ja" && eligible && strings.Count(h, `href="`+want+`"`) != 2 {
+			if translatedCatalog(l) && eligible && strings.Count(h, `href="`+want+`"`) != 2 {
 				t.Fatal("both entry points must select the same dish")
 			}
 		}
