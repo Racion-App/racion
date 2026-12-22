@@ -68,8 +68,8 @@
   ]
  },
  "de": {
-  "title": "Wochenplan fürs Essen mit Preisen und Einkaufsliste — Racion",
-  "description": "Sieben Fragen, und Sie bekommen eine Woche mit Gerichten, den Preisen Ihres Supermarkts und einer Einkaufsliste in ganzen Packungen. Kostenlos, ohne Anmeldung.",
+  "title": "Essensplan für die Woche mit Einkaufsliste | Racion",
+  "description": "Plane deine Mahlzeiten für sieben Tage. Racion schlägt Rezepte für dein Budget vor und schätzt, was der Einkauf in ganzen Packungen kostet. Kostenlos und ohne Anmeldung.",
   "links": [
    {
     "href": "/de/recipes",
@@ -77,27 +77,35 @@
    },
    {
     "href": "/de/collections",
-    "text": "Was kochen"
+    "text": "Rezeptsammlungen"
    },
    {
     "href": "/de/menu/family-4",
     "text": "Wochenmenü für eine 4-köpfige Familie mit Rezepten"
    },
    {
+    "href": "/de/collection/new-year-table",
+    "text": "Rezepte für Silvester"
+   },
+   {
+    "href": "/de/collection/soups",
+    "text": "Suppenrezepte"
+   },
+   {
     "href": "/de/collection/dinner-ideas",
-    "text": "Was zum Abendessen kochen"
+    "text": "Ideen fürs Abendessen"
    },
    {
     "href": "/de/collection/kids-dinner",
-    "text": "Was dem Kind zum Abendessen kochen"
+    "text": "Abendessen für Kinder"
    },
    {
     "href": "/de/collection/festive-table",
-    "text": "Was für die Festtafel kochen"
+    "text": "Rezepte für Gäste"
    },
    {
     "href": "/de/collection/budget-week",
-    "text": "Was günstig und gut kochen"
+    "text": "Günstige Rezepte"
    }
   ]
  },
@@ -162,8 +170,8 @@
   ]
  },
  "it": {
-  "title": "Menù settimanale con prezzi e lista della spesa — Racion",
-  "description": "Rispondi a sette domande e ottieni una settimana di piatti con i prezzi del tuo supermercato e una lista della spesa a confezioni. Gratis, senza registrazione.",
+  "title": "Menù settimanale con lista della spesa | Racion",
+  "description": "Crea gratis il menù della settimana in base al tuo budget. Racion ti propone le ricette e stima la spesa in base alle confezioni da acquistare. Senza registrazione.",
   "links": [
    {
     "href": "/it/recipes",
@@ -171,23 +179,31 @@
    },
    {
     "href": "/it/collections",
-    "text": "Cosa cucinare"
+    "text": "Raccolte di ricette"
+   },
+   {
+    "href": "/it/collection/airfryer",
+    "text": "Ricette per la friggitrice ad aria"
+   },
+   {
+    "href": "/it/collection/new-year-table",
+    "text": "Ricette di Capodanno"
    },
    {
     "href": "/it/collection/dinner-ideas",
-    "text": "Cosa cucinare per cena"
+    "text": "Idee per cena"
    },
    {
     "href": "/it/collection/kids-dinner",
-    "text": "Cosa cucinare a un bambino per cena"
+    "text": "Cene per bambini"
    },
    {
     "href": "/it/collection/festive-table",
-    "text": "Cosa cucinare per una tavola di festa"
+    "text": "Ricette per le feste"
    },
    {
     "href": "/it/collection/budget-week",
-    "text": "Cosa cucinare spendendo poco"
+    "text": "Ricette economiche"
    }
   ]
  },

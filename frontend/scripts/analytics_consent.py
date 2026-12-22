@@ -120,6 +120,10 @@ def run(browser, library, slow=True):
     click = page.evaluate('Array.from(dataLayer.at(-1))')
     assert click[1] == 'planner_click' and click[2]['entry_point'] == 'recipe'
     assert PRIVATE not in str(click)
+    page.evaluate("window.dispatchEvent(new Event('racion:table-start'))")
+    table = page.evaluate('Array.from(dataLayer.at(-1))')
+    assert table[1] == 'table_click' and table[2]['entry_point'] == 'recipe'
+    assert PRIVATE not in str(table)
     legal = ctx.new_page()
     legal.goto(ORIGIN + '/privacy')
     legal.locator('[data-change-analytics]').click()

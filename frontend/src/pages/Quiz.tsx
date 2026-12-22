@@ -133,14 +133,15 @@ export function Quiz() {
   const sharedDishes = sharedState?.sharedDishes ?? [];
   const useShared = sharedState?.useShared ?? false;
   const fromRecipe = sp.get("source") === "recipe" && sharedDishes.length === 1;
-  const dish = lang === "ja" && fromRecipe ? sharedDishes[0] : "";
+  const recipePreview = lang === "ja" || lang === "de" || lang === "it";
+  const dish = recipePreview && fromRecipe ? sharedDishes[0] : "";
   const [picked, setPicked] = useState<Recipe>();
   useEffect(() => {
     if (!dish) return;
     let active = true;
     api.recipe(dish).then(r => { if (active && r.id === dish) setPicked(r); }).catch(() => {});
     return () => { active = false; };
-  }, [dish]);
+  }, [dish, lang]);
   const setUseShared = (checked: boolean) => setSp(sp, {
     replace: true, preventScrollReset: true, state: { sharedDishes, useShared: checked },
   });
@@ -669,7 +670,7 @@ export function Quiz() {
     ? [t("recipe.plan.prefer"), t("recipe.plan.hint")]
     : sharedWeekText(lang);
   const selectedRecipe = picked?.id === dish ? picked : undefined;
-  const suggestAirfryer = lang === "ja" && (
+  const suggestAirfryer = recipePreview && (
     (fromRecipe && useShared && (selectedRecipe?.equipment?.includes("airfryer") ?? sp.get("equipment") === "airfryer")) ||
     (entry.source === "collection" && !!p.collection && sp.get("equipment") === "airfryer")
   );

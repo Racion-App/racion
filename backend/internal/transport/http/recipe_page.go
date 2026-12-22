@@ -324,7 +324,7 @@ func (srv *Server) recipePage(w http.ResponseWriter, r *http.Request) {
 	kid := hasTag(rc, "kidmenu")
 	var related []recipeCard
 	for _, other := range relatedRecipes(s.catalog, rc, l) {
-		if l == "ja" && !hasLang(other, l) {
+		if translatedCatalog(l) && !hasLang(other, l) {
 			continue
 		}
 		related = append(related, s.card(other, pl))
@@ -545,27 +545,25 @@ func (srv *Server) recipePage(w http.ResponseWriter, r *http.Request) {
 		Count             int
 	}
 	var inCols []colLink
+	entry := recipeEntry(rc, l)
 	if !rc.Own {
-		for _, oc := range s.svc.Collections.Curated(r.Context()) {
-			if !oc.Public {
+		for _, oc := range s.pageCollections(r, l) {
+			if !oc.Public || !slices.Contains(oc.Recipes, rc.ID) {
 				continue
 			}
-			for _, id := range oc.Recipes {
-				if id == rc.ID {
-					oc = oc.Localized(string(l))
-					inCols = append(inCols, colLink{Name: oc.Name, Href: pl.P + "/collection/" + oc.Slug, Cover: oc.CoverAuto, Count: len(oc.Recipes)})
-					break
-				}
+			entry.addTopic(oc.Slug, l)
+			if len(inCols) < 4 {
+				oc = oc.Localized(string(l))
+				inCols = append(inCols, colLink{Name: oc.Name, Href: pl.P + "/collection/" + oc.Slug, Cover: oc.CoverAuto, Count: len(oc.Recipes)})
 			}
-			if len(inCols) >= 4 {
+			if len(inCols) >= 4 && (!entry.Prominent || l == "ja" || entry.Topic != "") {
 				break
 			}
 		}
 	}
 	notes := rc.NotesFor(l)
-	if l == "ja" {
-		// В японской карточке показываем советы, когда они переведены.
-		notes = rc.Notes["ja"]
+	if translatedCatalog(l) {
+		notes = rc.Notes[string(l)]
 	}
 	data := map[string]any{
 		"Nutrients":     recipeNutrients(s.catalog, rc, l),
@@ -575,8 +573,8 @@ func (srv *Server) recipePage(w http.ResponseWriter, r *http.Request) {
 			Alternates: s.recipeAlternates(r, rc), NoIndex: rc.Own || !hasLang(rc, l)},
 		"L": l, "P": pl.P, "Country": pl.Country,
 		"NavRecipes": true, "PlanFromRecipe": planner.CanPlanFromRecipe(rc),
-		"JapanAirfryer": l == "ja" && !rc.Own && hasLang(rc, l) && slices.Contains(rc.Equipment, "airfryer"),
-		"R":             rc, "Title": tx.Title, "Description": tx.Description, "Kcal": kcal, "Protein": prot, "Fat": fat, "Carb": carb,
+		"Entry": entry,
+		"R":     rc, "Title": tx.Title, "Description": tx.Description, "Kcal": kcal, "Protein": prot, "Fat": fat, "Carb": carb,
 		"Pct":    map[string]int{"Kcal": int(math.Round(kcal / 20)), "Protein": int(math.Round(prot / 0.75)), "Fat": int(math.Round(fat / 0.7)), "Carb": int(math.Round(carb / 2.6))},
 		"Per100": kcal / math.Max(grams, 1) * 100,
 		"Cost":   cost, "Priced": priced, "CostNote": costNote, "JapanSource": japanMatches > 0,

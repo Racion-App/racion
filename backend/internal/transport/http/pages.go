@@ -320,6 +320,11 @@ func hasLang(rc planner.Recipe, l i18n.Lang) bool {
 	return ok && t.Title != ""
 }
 
+// В этих каталогах нет перехода на английскую карточку вместо перевода.
+func translatedCatalog(l i18n.Lang) bool {
+	return l == "ja" || l == "de" || l == "it"
+}
+
 // recipeAlternates — версии рецепта только на тех языках, где у него есть текст.
 func (s *Server) recipeAlternates(r *http.Request, rc planner.Recipe) []altLink {
 	var out []altLink
@@ -425,9 +430,8 @@ func (s *Server) recipesPage(w http.ResponseWriter, r *http.Request) {
 	}
 	var pool []planner.Recipe
 	for _, rc := range s.catalog.Recipes {
-		// В японском каталоге поиск, счётчик и пагинация должны совпадать
-		// с теми страницами, для которых доступен перевод.
-		if pl.L == "ja" && !hasLang(rc, pl.L) {
+		// Фильтруем до поиска и пагинации, чтобы совпали и счётчики.
+		if translatedCatalog(pl.L) && !hasLang(rc, pl.L) {
 			continue
 		}
 		if s.svc.Catalog.Matches(rc, match, pl.Country) {
@@ -729,7 +733,7 @@ func (s *Server) recipesPage(w http.ResponseWriter, r *http.Request) {
 		if approved, err := s.svc.Moderation.Approved(r.Context(), 12); err == nil && len(approved) > 0 {
 			var cards []recipeCard
 			for _, rc := range approved {
-				if pl.L == "ja" && !hasLang(rc, pl.L) {
+				if translatedCatalog(pl.L) && !hasLang(rc, pl.L) {
 					continue
 				}
 				cards = append(cards, s.card(rc, pl))

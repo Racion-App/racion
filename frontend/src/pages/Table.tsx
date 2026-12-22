@@ -177,7 +177,7 @@ function TableContents() {
       const plan = await api.createTable(
         items.map(x => ({ recipeId: x.id, servings: x.servings || guests })),
         guests,
-        { ...draft, equipment, country, store, region } as Params,
+        { ...draft, lang, equipment, country, store, region } as Params,
       );
       track("table_built", { dishes: items.length, guests });
       nav(`${prefix}/plan/${plan.id}`);

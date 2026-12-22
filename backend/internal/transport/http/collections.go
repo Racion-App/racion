@@ -6,6 +6,7 @@ import (
 	"html/template"
 	"math"
 	"net/http"
+	"slices"
 	"sort"
 	"strconv"
 
@@ -37,7 +38,7 @@ type kidAgeLink struct{ Label, Href string }
 // страницы есть на языке страницы).
 func kidAgeLinks(slug, colID string, pl pageLocale) (ages, examples []kidAgeLink) {
 	home := pl.P + "/"
-	if pl.L == "ja" {
+	if _, ok := collectionGuides[pl.L]; ok {
 		home = homePath(pl.L)
 	}
 	for _, m := range collectionKidAges[slug] {
@@ -252,6 +253,32 @@ func collectionContentLang(c domain.Collection) func(i18n.Lang) i18n.Lang {
 	}
 }
 
+// Счётчики каталога и похожих подборок должны совпадать с видимыми карточками.
+func (s *Server) pageCollections(r *http.Request, l i18n.Lang) []domain.Collection {
+	list := s.svc.Collections.Curated(r.Context())
+	if l != "de" && l != "it" {
+		return list
+	}
+	filtered := list[:0]
+	for _, c := range list {
+		if c.Names[string(l)] == "" {
+			continue
+		}
+		// Внутренние срезы остаются общими с кэшем Curated.
+		ids := make([]string, 0, len(c.Recipes))
+		for _, id := range c.Recipes {
+			if rc, ok := s.catalog.RecipeByID[id]; ok && !rc.Hidden && (!rc.Own || rc.Status == service.StatusApproved) && hasLang(rc, l) {
+				ids = append(ids, id)
+			}
+		}
+		if len(ids) > 0 {
+			c.Recipes = ids
+			filtered = append(filtered, c)
+		}
+	}
+	return filtered
+}
+
 // collectionPage — публичная подборка: /collection/{slug} и /{lang}/collection/{slug}.
 func (s *Server) collectionPage(w http.ResponseWriter, r *http.Request) {
 	pl, ok := s.localeFromPath(r)
@@ -270,6 +297,9 @@ func (s *Server) collectionPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	col = col.Localized(string(pl.L))
+	if col.Curated && (pl.L == "de" || pl.L == "it") && col.Names[string(pl.L)] != "" {
+		recipes = slices.DeleteFunc(recipes, func(rc planner.Recipe) bool { return !hasLang(rc, pl.L) })
+	}
 	cards := make([]recipeCard, 0, len(recipes))
 	for _, rc := range recipes {
 		cards = append(cards, s.card(rc, pl))
@@ -278,10 +308,11 @@ func (s *Server) collectionPage(w http.ResponseWriter, r *http.Request) {
 	base := s.baseURL(r)
 	text := col.TextFor(string(pl.L))
 	planHref := "/?s=1&collection=" + col.ID
-	if pl.L == "ja" {
-		// В подборках без японской статьи оставляем описание и все карточки.
+	guide, local := collectionGuides[pl.L]
+	if local {
+		// В подборках без локальной статьи оставляем описание и карточки.
 		// Английский текст и FAQ не должны попадать в HTML и JSON-LD.
-		text = col.SEO["ja"]
+		text = col.SEO[string(pl.L)]
 		planHref = homePath(pl.L) + "?s=1&collection=" + col.ID
 		if col.Slug == "airfryer" {
 			planHref += "&equipment=airfryer"
@@ -332,7 +363,7 @@ func (s *Server) collectionPage(w http.ResponseWriter, r *http.Request) {
 			kcal += c.Kcal
 			mins += c.TimeMin
 		}
-		if len(mv.Cards) == 0 || (pl.L == "ja" && len(mv.Cards) != len(m.Recipes)) {
+		if len(mv.Cards) == 0 || (local && len(mv.Cards) != len(m.Recipes)) {
 			continue
 		}
 		if cost > 0 {
@@ -356,8 +387,10 @@ func (s *Server) collectionPage(w http.ResponseWriter, r *http.Request) {
 			table++
 		}
 	}
-	if pl.L == "ja" && col.Slug == "airfryer" {
-		groups = japaneseAirfryerGroups(cards)
+	if (pl.L == "ja" || pl.L == "it") && col.Slug == "airfryer" {
+		groups = airfryerCollectionGroups(cards, pl.L)
+	} else if pl.L == "de" && col.Slug == "soups" {
+		groups = germanSoupGroups(cards)
 	} else if col.Slug == "cocktails" || (len(recipes) > 0 && table*10 >= len(recipes)*4) {
 		course := func(rc planner.Recipe) string {
 			switch {
@@ -414,11 +447,11 @@ func (s *Server) collectionPage(w http.ResponseWriter, r *http.Request) {
 		Count                   int
 	}
 	var others []colCard
-	allCurated := s.svc.Collections.Curated(r.Context())
+	allCurated := s.pageCollections(r, pl.L)
 	// сначала подборки с общими рецептами (они ближе по теме), потом остальные по порядку
 	mine := map[string]bool{}
-	for _, id := range col.Recipes {
-		mine[id] = true
+	for _, card := range cards {
+		mine[card.ID] = true
 	}
 	type scored struct {
 		c     domain.Collection
@@ -468,14 +501,12 @@ func (s *Server) collectionPage(w http.ResponseWriter, r *http.Request) {
 		"L":    pl.L, "P": pl.P, "Country": pl.Country, "NavRecipes": true,
 		"Col": col, "Cards": cards, "Cover": cover, "PlanHref": planHref, "Text": text, "Facts": facts, "Menus": menus, "Groups": groups, "Others": others, "OthersTotal": len(allCurated),
 	}
-	if pl.L == "ja" && (col.Slug == "airfryer" || col.Slug == "budget-week") {
-		data["PlanLabel"] = "この特集から1週間の献立を作る"
-		data["ShowSections"] = true
-		if col.Slug == "airfryer" {
-			data["QuickRecipes"] = japaneseAirfryerLinks(byID)
-		}
-	}
 	s.collectionExtras(col.Slug, pl, recipes, data)
+	if dishes, ok := guide.Dishes[col.Slug]; ok {
+		data["PlanHref"], data["PlanLabel"] = planHref, guide.PlanLabel
+		data["Guide"] = guide
+		data["QuickRecipes"] = collectionDishLinks(byID, dishes, pl.L)
+	}
 	if pl.L == i18n.RU {
 		if col.Curated {
 			data["Selections"] = s.selectionLinks(col.Slug, "")
@@ -533,11 +564,11 @@ func (s *Server) collectionsPage(w http.ResponseWriter, r *http.Request) {
 		s.notFoundPage(w, r)
 		return
 	}
-	if pl.L == "ja" {
+	if _, ok := collectionGuides[pl.L]; ok {
 		rememberCountry(w, r)
 	}
 	var cols []collectionCard
-	for _, col := range s.svc.Collections.Curated(r.Context()) {
+	for _, col := range s.pageCollections(r, pl.L) {
 		col = col.Localized(string(pl.L))
 		cols = append(cols, collectionCard{Name: col.Name, Slug: col.Slug, Description: col.Description, Cover: col.CoverAuto, Href: pl.P + "/collection/" + col.Slug, Count: len(col.Recipes)})
 	}
@@ -571,7 +602,7 @@ func collectionLD(base string, pl pageLocale, name, desc, slug string, cards []r
 	url := base + pl.P + "/collection/" + slug
 	list := map[string]any{"@type": "ItemList", "@id": url + "#list", "url": url, "name": name, "description": desc, "numberOfItems": len(cards), "itemListElement": items, "inLanguage": string(pl.L)}
 	home := "/"
-	if pl.L == "ja" {
+	if _, ok := collectionGuides[pl.L]; ok {
 		home = homePath(pl.L)
 	}
 	trail := [][2]string{{i18n.T(pl.L, "page.brand"), base + home}, {i18n.T(pl.L, "coll.public.title"), base + pl.P + "/collections"}}
