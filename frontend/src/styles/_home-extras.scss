@@ -6,6 +6,7 @@
   grid-template-areas:
     "services services"
     "budget budget"
+    "menus menus"
     "events features"
     "season features"
     "social social";
@@ -101,6 +102,22 @@
     margin-top: 6px;
   }
 
+  .home-menus {
+    grid-area: menus;
+    margin-top: var(--home-gap);
+    p { margin: 6px 0 16px; color: var(--sc-muted); }
+    > div { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+    a {
+      display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center;
+      gap: 12px; padding: 12px; color: var(--sc-ink); background: var(--sc-surface);
+      border: 1px solid var(--sc-line); border-radius: 18px; overflow-wrap: anywhere;
+      &:hover { border-color: var(--sc-accent); }
+    }
+    img { width: clamp(56px, 5vw, 72px); height: auto; aspect-ratio: 1; object-fit: cover; border-radius: 13px; }
+    b { display: block; font-size: 16px; font-weight: 665; line-height: 1.22; letter-spacing: -.025em; }
+    small { display: block; margin-top: 4px; font-size: 13px; line-height: 1.35; color: var(--sc-muted); }
+    svg { color: var(--sc-accent); }
+  }
   .quiz__alt, .feat--home { margin: var(--home-gap) 0 0; padding: 0; }
   .quiz__alt { grid-area: events; gap: 17px; align-content: start; border: 0; }
   .chips { gap: 9px; }
@@ -211,7 +228,8 @@
   }
   @media (max-width: 940px) {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: "services" "budget" "events" "season" "features" "social";
+    grid-template-areas: "services" "budget" "menus" "events" "season" "features" "social";
+    .home-menus > div { grid-template-columns: minmax(0, 1fr); gap: 8px; }
     .feat--home .feat__rows { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   }
   @container (max-width: 620px) {

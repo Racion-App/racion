@@ -26,7 +26,10 @@ func TestRobotsPublicDictionaries(t *testing.T) {
 		t.Fatal("Yandex rules missing")
 	}
 	for agent, rules := range map[string]string{"*": general, "Yandex": yandex} {
-		for _, rule := range []string{"Disallow: /api/", "Allow: /api/locales$", "Allow: /api/locales/ru$", "Allow: /api/locales/ru?v=", "Allow: /api/locales/kk?v="} {
+		for _, rule := range []string{
+			"Disallow: /api/", "Disallow: /*?*country=", "Allow: /api/meta?country=",
+			"Allow: /api/locales$", "Allow: /api/locales/ru$", "Allow: /api/locales/ru?v=", "Allow: /api/locales/kk?v=",
+		} {
 			if !strings.Contains(rules, rule+"\n") {
 				t.Errorf("%s missing %s", agent, rule)
 			}

@@ -26,7 +26,7 @@ type Props = {
   purchase: { hasBudget: boolean; used: number; leftover: number };
   onShare: () => void;
   onDetails: () => void;
-  onCart: () => void;
+  onCart: (place: "mobile_bar" | "status") => void;
   onRecipe: (id: string, portions: number, ingredientId?: string) => void;
   getPortions: (dish: Dish) => number;
   checked: Record<string, boolean>;
@@ -206,7 +206,7 @@ export function WeekWorkspace(props: Props) {
             <small>{t("week.remaining")} · {approx(leftCost, country, lang)}</small>
           </div>
           <button type="button" className="wk-soft wk-desktop" onClick={() => show("departments")}><Rows3 size={18} />{t("week.departments")}</button>
-          <button type="button" className="wk-primary wk-desktop" onClick={props.onCart}>{t("cart.button")}</button>
+          <button type="button" className="wk-primary wk-desktop" onClick={() => props.onCart("status")}>{t("cart.button")}</button>
           {!singleColumn && props.deliveryOffer}
         </aside>
         <div className="wk-items">
@@ -232,9 +232,11 @@ export function WeekWorkspace(props: Props) {
         </div>
       </div>
       <div className="wk-jump">
-        <button type="button" onClick={() => onStore(false)}><ArrowLeft size={16} aria-hidden />{t("week.menu")}</button>
-        <button type="button" onClick={props.onCart} aria-label={t("cart.button")}><ShoppingBasket size={18} aria-hidden />{count} / {n}</button>
-        <button type="button" className="wk-soft" onClick={() => show("departments")}><Rows3 size={16} aria-hidden />{t("week.departments")}</button>
+        <button type="button" onClick={() => onStore(false)}><ArrowLeft size={19} aria-hidden />{t("week.menu")}</button>
+        <button type="button" className="wk-primary" onClick={() => props.onCart("mobile_bar")}>
+          <ShoppingBasket size={19} aria-hidden />{t("cart.button")}
+        </button>
+        <button type="button" onClick={() => show("departments")}><Rows3 size={19} aria-hidden />{t("week.departments")}</button>
       </div>
     </>
   );
