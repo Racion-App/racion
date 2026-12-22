@@ -32,7 +32,7 @@ import { rememberNames, withNames } from "../lib/names";
 import { nextWeekStart } from "../lib/weeks";
 import { slotLabel, type Country, type Dish, type Extra, type Params, type Plan as PlanT, type Weaning } from "../lib/types";
 import { useAuth } from "../lib/auth";
-import { intlLocale, useT } from "../i18n";
+import { intlLocale, localizedPath, useT } from "../i18n";
 import { dinnerStyle, dinnerText } from "../i18n/dinner";
 import { dinnerResults } from "../lib/dinner";
 import { WeaningCard, WeaningDayRows } from "../components/Weaning";
@@ -366,7 +366,7 @@ function PlanView({ id }: { id: string }) {
     try {
       const copy = await api.repeatPlan(plan.id);
       track("plan_repeat");
-      nav(`/plan/${copy.id}`);
+      nav(localizedPath(lang, `/plan/${copy.id}`));
       setToast(t("plan.repeat.done"));
     } catch (e) {
       setToast((e as Error).message);
@@ -465,7 +465,7 @@ function PlanView({ id }: { id: string }) {
           ? await api.createOccasion(plan.occasion.id, plan.occasion.guests, params)
           : await api.createPlan(params, undefined, memoryFor(params, user?.id, plan.members));
       track("plan_limits_clear", { occasion: plan.occasion?.id ?? "" });
-      nav(`/plan/${next.id}`);
+      nav(localizedPath(lang, `/plan/${next.id}`));
     } catch (e) {
       setToast((e as Error).message);
     } finally {
@@ -485,7 +485,7 @@ function PlanView({ id }: { id: string }) {
       rememberNames(next);
       track("plan_created", { id: next.id, cost: next.totals.cost, source: "shopping_list" });
       track("next_week_from_list_created", { account: !!user });
-      nav(`/plan/${next.id}`, { state: { plan: next } });
+      nav(localizedPath(lang, `/plan/${next.id}`), { state: { plan: next } });
     } catch (e) {
       setNextWeekError((e as Error).message);
     } finally {
@@ -494,7 +494,7 @@ function PlanView({ id }: { id: string }) {
   };
 
   const invite = async () => {
-    const url = `${window.location.origin}/plan/${plan?.id}?join=1`;
+    const url = window.location.origin + localizedPath(lang, `/plan/${plan?.id}?join=1`);
     track("plan_invite");
     try {
       if (navigator.share) {
@@ -583,7 +583,7 @@ function PlanView({ id }: { id: string }) {
             <AlertCircle size={36} aria-hidden />
             <h2>{t("plan.error")}</h2>
             <p>{error}</p>
-            <Link to="/" className="btn btn-primary">
+            <Link to={localizedPath(lang)} className="btn btn-primary">
               {t("plan.new")}
             </Link>
           </div>
@@ -756,7 +756,7 @@ function PlanView({ id }: { id: string }) {
   const standardWeek = weeklyMeals && plan.days.length === 7;
   // Получатель заполняет свою анкету. Идентификаторы блюд передаём только внутри вкладки.
   const startOwnWeek = shared && !storeMode && (
-    <Link className="btn btn-primary receipt__start" to={`${lang === "ru" ? "" : "/" + lang}/?s=1&source=shared_plan`}
+    <Link className="btn btn-primary receipt__start" to={localizedPath(lang) + "?s=1&source=shared_plan"}
       state={{ sharedDishes: sharedDishIds(plan) }}
       onClick={() => track("plan_restart", { source: "shared_plan" })}>
       <CalendarPlus size={18} aria-hidden /> {t("page.foot.plan")}
@@ -816,7 +816,7 @@ function PlanView({ id }: { id: string }) {
                 </Link>
               )}
               {!shared && (
-                <Link to="/?s=1" className="btn btn-ghost btn-sm" onClick={() => track("plan_restart")}>
+                <Link to={localizedPath(lang) + "?s=1"} className="btn btn-ghost btn-sm" onClick={() => track("plan_restart")}>
                   <RefreshCw size={16} aria-hidden /> {t("plan.restart")}
                 </Link>
               )}
@@ -1434,7 +1434,7 @@ function PlanView({ id }: { id: string }) {
           {toast}
         </div>
       )}
-      {!storeMode && <button type="button" className="visually-hidden" onClick={() => nav("/")}>{t("home")}</button>}
+      {!storeMode && <button type="button" className="visually-hidden" onClick={() => nav(localizedPath(lang))}>{t("home")}</button>}
     </div>
   );
 }

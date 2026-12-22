@@ -34,7 +34,7 @@ import type { Child, Member, Meta, OccasionView, Params, PlanSummary } from "../
 import { storesForRegion } from "../lib/types";
 import { useAuth } from "../lib/auth";
 import { memoryFor } from "../lib/tasteMemory";
-import { intlLocale, useT, type Lang } from "../i18n";
+import { intlLocale, localizedPath, useT, type Lang } from "../i18n";
 import { feedingOptions, grownKid, grownKids, kidId, ymNow } from "../lib/kids";
 import { editAdult, editChild, presetKcal } from "../lib/familyEnergy";
 import { HomeFeatures } from "../components/HomeFeatures";
@@ -118,14 +118,22 @@ export function Quiz() {
   const { t, tn, lang } = useT();
   const [sp, setSp] = useSearchParams();
   const { state } = useLocation();
-  // Переживает обновление текущего шага. В URL, черновик и профиль блюда не попадают.
+  // Со страницы рецепта берём один публичный ID. Блюда из общей недели по-прежнему
+  // передаются только в истории вкладки. Оба варианта действуют только на эту сборку.
   const sharedState = useMemo(() => {
+    if (sp.get("source") === "recipe") {
+      const [dish] = sharedRecipeIds([sp.get("dish")]);
+      if (!dish) return undefined;
+      const sameDish = state?.sharedDishes?.[0] === dish;
+      return { sharedDishes: [dish], useShared: !sameDish || state?.useShared !== false };
+    }
     if (sp.get("source") !== "shared_plan") return undefined;
     const sharedDishes = sharedRecipeIds(state?.sharedDishes);
     return sharedDishes.length ? { sharedDishes, useShared: state?.useShared !== false } : undefined;
   }, [sp, state]);
   const sharedDishes = sharedState?.sharedDishes ?? [];
   const useShared = sharedState?.useShared ?? false;
+  const fromRecipe = sp.get("source") === "recipe" && sharedDishes.length === 1;
   const setUseShared = (checked: boolean) => setSp(sp, {
     replace: true, preventScrollReset: true, state: { sharedDishes, useShared: checked },
   });
@@ -628,12 +636,16 @@ export function Quiz() {
     }
     track("plan_submit", { ...entry, mode: pro ? "pro" : "steps", country: p.country, store: p.store, region: p.region, adults: p.adults, kids: p.kids.length, goal: p.goal, budgetMode: p.budgetMode, budgetValue: p.budgetValue });
     try {
-      const plan = await api.createPlan({ ...p, startDate: startDate ?? start }, useShared && sharedDishes.length ? sharedDishes : undefined, memoryFor(p, user?.id));
+      const plan = await api.createPlan({ ...p, lang, startDate: startDate ?? start }, useShared && sharedDishes.length ? sharedDishes : undefined, memoryFor(p, user?.id));
       if (startDate) track("quick_rebuild_created", { account: !!user });
       rememberNames(plan);
-      track("plan_created", { ...entry, mode: pro ? "pro" : "steps", id: plan.id, cost: plan.totals.cost, ...(kidEntry && { source: kidEntry.source, age: kidEntry.age }) });
+      const recipeResult = fromRecipe ? {
+        recipePreferred: useShared,
+        recipeIncluded: plan.days.some(day => day.dishes.some(d => d.recipeId === sharedDishes[0])),
+      } : {};
+      track("plan_created", { ...entry, ...recipeResult, mode: pro ? "pro" : "steps", id: plan.id, cost: plan.totals.cost, ...(kidEntry && { source: kidEntry.source, age: kidEntry.age }) });
       if (user) api.updateMe({ defaults: p }).catch(() => {});
-      nav(`/plan/${plan.id}`, { state: { plan } });
+      nav(localizedPath(lang, `/plan/${plan.id}`), { state: { plan } });
     } catch (e) {
       setSubmitError((e as Error).message);
       setBusy(false);
@@ -642,7 +654,9 @@ export function Quiz() {
 
   const regionName = meta?.regions.find(r => r.code === p.region && r.kind !== "rf")?.name ?? t("quiz.region.all");
   const showIntro = !sharedDishes.length && !eventPreset && !p.collection && !(eventId && !occasions.length);
-  const [sharedLabel, sharedHint] = sharedWeekText(lang);
+  const [sharedLabel, sharedHint] = fromRecipe
+    ? [t("recipe.plan.prefer"), t("recipe.plan.hint")]
+    : sharedWeekText(lang);
   const sharedChoice = sharedDishes.length > 0 && (
     <div className="quiz-shared">
       <Switch label={sharedLabel} sub={sharedHint} checked={useShared} onChange={setUseShared} />
@@ -845,7 +859,7 @@ export function Quiz() {
             {sharedChoice}
             {showQuickStart && lastPlan && (
               <div className="quickstart" aria-label={t("quick.title")}>
-                <Link className="quickstart__card" to={`/plan/${lastPlan.id}`} onClick={() => track("quick_open_plan", { account: !!user })}>
+                <Link className="quickstart__card" to={localizedPath(lang, `/plan/${lastPlan.id}`)} onClick={() => track("quick_open_plan", { account: !!user })}>
                   <span className="quickstart__icon"><CalendarDays size={20} aria-hidden /></span>
                   <span><b>{t("quick.open")}</b><small>{lastPlan.title || t("plan.title", { range: weekRange(lastPlan.startDate, lang) })} · {lastPlan.items} {tn("items", lastPlan.items)}{lastPlan.checked > 0 ? ` · ${t("quick.bought", { n: lastPlan.checked })}` : ""}</small></span>
                 </Link>

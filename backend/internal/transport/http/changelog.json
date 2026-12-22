@@ -1,5 +1,14 @@
 [
  {
+  "version": "1.92",
+  "date": "2026-12-22",
+  "title": {"ru": "От рецепта к меню на неделю", "en": "From one recipe to a weekly meal plan"},
+  "items": {
+   "ru": ["Под списком продуктов можно начать сборку недели. Если блюдо подходит вам по бюджету и ограничениям, дадим ему приоритет. В анкете это можно отключить.", "Поправили переводы рецептов и названия продуктов. При переходе к меню, готовке и профилю сохраняется язык страницы."],
+   "en": ["Start a weekly plan from the ingredient list. The planner will favour the dish if it fits your budget and dietary needs. You can turn this off in the questionnaire.", "We corrected recipe translations and ingredient names. The planner, cooking mode and profile now open in the language of the page."]
+  }
+ },
+ {
   "version": "1.91",
   "date": "2026-12-22",
   "title": {"ru": "Корзина на телефоне и готовые меню", "en": "Mobile cart and sample menus"},

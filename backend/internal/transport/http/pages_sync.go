@@ -13,6 +13,7 @@ import (
 	"go.uber.org/zap"
 
 	"racion/internal/i18n"
+	"racion/internal/planner"
 	"racion/internal/service"
 )
 
@@ -32,6 +33,26 @@ func (s *Server) pagesLoop() {
 		cancel()
 		time.Sleep(10 * time.Minute)
 	}
+}
+
+// Названия продуктов хранятся отдельно от JSON рецепта. У новых переводов
+// меняем lastmod только там, где текст отличается от прежнего английского
+// варианта. Русский, английский и немецкий словари уже выводились раньше.
+func translatedProducts(cat *planner.Catalog, rc planner.Recipe, l i18n.Lang) []string {
+	if l == i18n.RU || l == "en" || l == "de" {
+		return nil
+	}
+	var names []string
+	for i, ri := range rc.Ingredients {
+		ing := cat.Ingredients[ri.IngredientID]
+		if name := ing.LocalName(l); name != ing.LocalName("en") {
+			if names == nil {
+				names = make([]string, len(rc.Ingredients))
+			}
+			names[i] = name
+		}
+	}
+	return names
 }
 
 // pageList — рецепты базы и страницы банок с хешем содержимого. Хеш рецепта — весь его JSON с переводами:
@@ -54,8 +75,15 @@ func (srv *Server) pageList() []service.Page {
 		if rc.Hidden {
 			continue
 		}
-		for l := range shoppingLabels {
+		for _, l := range i18n.Langs {
 			if rc.Own || !hasLang(rc, l) {
+				continue
+			}
+			names := translatedProducts(cat, rc, l)
+			if _, shop := shoppingLabels[l]; !shop {
+				if len(names) > 0 {
+					localized("/recipe/"+rc.ID, l, names)
+				}
 				continue
 			}
 			var guides []recipeMenuLink
@@ -68,6 +96,9 @@ func (srv *Server) pageList() []service.Page {
 					version = recipeHint(rc, l)
 				}
 				version = []any{version, rows}
+			}
+			if len(names) > 0 {
+				version = []any{version, names}
 			}
 			if version != nil {
 				if len(guides) > 0 {

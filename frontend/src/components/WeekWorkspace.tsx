@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { ArrowLeft, ArrowLeftRight, ArrowRight, CalendarDays, CalendarOff, ChartPie, Check, ChevronDown, ChevronRight, CircleCheckBig, LayoutGrid, PackageCheck, RefreshCw, Rows3, Search, Share2, ShoppingBasket, Sparkles, Store, ThumbsDown, Users } from "lucide-react";
-import { intlLocale, useT } from "../i18n";
+import { intlLocale, localizedPath, useT } from "../i18n";
 import { approx, minutes, money, people, qty, weekRange } from "../lib/format";
 import { readJSON, writeJSON } from "../lib/storage";
 import { type Dish, type Plan } from "../lib/types";
@@ -252,7 +252,7 @@ export function WeekWorkspace(props: Props) {
     <div className="wk">
       <header className="wk-head">
         <div className="wk-width">
-          <Link className="wk-brand" to="/"><img src="/favicon.svg" width={36} height={36} alt="" />{lang === "ru" ? "Рацион" : "Racion"}</Link>
+          <Link className="wk-brand" to={localizedPath(lang)}><img src="/favicon.svg" width={36} height={36} alt="" />{lang === "ru" ? "Рацион" : "Racion"}</Link>
           <nav aria-label={t("plan.aria")}>
             <button type="button" onClick={() => onStore(false)} aria-pressed={!store}><CalendarDays size={18} aria-hidden />{t("week.menu")}</button>
             <button type="button" onClick={() => onStore(true)} aria-pressed={store}><ShoppingBasket size={18} aria-hidden />{t("account.purchases.short")}</button>

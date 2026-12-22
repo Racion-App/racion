@@ -49,8 +49,13 @@ function writeCache(k: string, v: unknown) {
 // Префиксы языковых маршрутов SPA: список фиксирован на сборке, чтобы роутер знал их до ответа /api/locales.
 export const LANG_PREFIXES = ["/cs", "/de", "/en", "/es", "/fr", "/it", "/ja", "/kk", "/nl", "/pl", "/pt", "/tr", "/uk", "/zh"];
 
+// Только внутренние маршруты, для главной /de без завершающего слеша.
+export function localizedPath(lang: Lang, path = "/"): string {
+  return lang === "ru" ? path : "/" + lang + (path === "/" ? "" : path);
+}
+
 export function isLang(v: unknown): v is Lang {
-  return typeof v === "string" && /^[a-z]{2}$/.test(v) && (LOCALES.length === 0 ? ["ru", "en", "de"].includes(v) : LOCALES.some((l) => l.code === v));
+  return typeof v === "string" && /^[a-z]{2}$/.test(v) && (LOCALES.length === 0 ? v === "ru" || LANG_PREFIXES.includes("/" + v) : LOCALES.some((l) => l.code === v));
 }
 
 export function localeMeta(l: Lang): LocaleMeta | undefined {
@@ -85,7 +90,7 @@ export function storedLang(): Lang | null {
 // Язык из адреса: /en, /de/plan/… — префикс главнее браузера и хранилища, иначе ссылка на /en открывала бы русскую версию.
 export function langFromPath(path = location.pathname): Lang | null {
   const code = path.split("/")[1]?.toLowerCase() ?? "";
-  return /^[a-z]{2}$/.test(code) && (LOCALES.length === 0 ? ["ru", "en", "de"].includes(code) : isLang(code)) ? (code as Lang) : null;
+  return code === "ru" || LANG_PREFIXES.includes("/" + code) ? code : null;
 }
 
 export function getLang(): Lang {
