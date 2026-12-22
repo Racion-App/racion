@@ -36,9 +36,13 @@ type kidAgeLink struct{ Label, Href string }
 // kidAgeLinks — кнопки возраста для детской подборки и ссылки на готовые недели этих возрастов (если такие
 // страницы есть на языке страницы).
 func kidAgeLinks(slug, colID string, pl pageLocale) (ages, examples []kidAgeLink) {
+	home := pl.P + "/"
+	if pl.L == "ja" {
+		home = homePath(pl.L)
+	}
 	for _, m := range collectionKidAges[slug] {
 		label := planner.Child{AgeMonths: m}.AgeLabel(pl.L)
-		ages = append(ages, kidAgeLink{label, pl.P + "/?s=2&kid=" + strconv.Itoa(m) + "&collection=" + colID + "&source=kid_collection"})
+		ages = append(ages, kidAgeLink{label, home + "?s=2&kid=" + strconv.Itoa(m) + "&collection=" + colID + "&source=kid_collection"})
 		if !topicLang(pl.L) {
 			continue
 		}
@@ -273,6 +277,16 @@ func (s *Server) collectionPage(w http.ResponseWriter, r *http.Request) {
 	cover := col.CoverAuto
 	base := s.baseURL(r)
 	text := col.TextFor(string(pl.L))
+	planHref := "/?s=1&collection=" + col.ID
+	if pl.L == "ja" {
+		// В подборках без японской статьи оставляем описание и все карточки.
+		// Английский текст и FAQ не должны попадать в HTML и JSON-LD.
+		text = col.SEO["ja"]
+		planHref = homePath(pl.L) + "?s=1&collection=" + col.ID
+		if col.Slug == "airfryer" {
+			planHref += "&equipment=airfryer"
+		}
+	}
 	// факты для шапки: число рецептов, разброс цены порции, времени и калорий
 	type fact struct{ Value, Label string }
 	var facts []fact
@@ -318,22 +332,21 @@ func (s *Server) collectionPage(w http.ResponseWriter, r *http.Request) {
 			kcal += c.Kcal
 			mins += c.TimeMin
 		}
-		if len(mv.Cards) == 0 {
+		if len(mv.Cards) == 0 || (pl.L == "ja" && len(mv.Cards) != len(m.Recipes)) {
 			continue
 		}
 		if cost > 0 {
 			mv.Money = formatMoney(pl.Country, cost)
 		}
 		mv.Time = i18n.Minutes(pl.L, mins)
+		if pl.L == "ja" {
+			mv.Time = "合計" + strconv.Itoa(mins) + "分"
+		}
 		mv.Kcal = strconv.Itoa(int(kcal))
 		menus = append(menus, mv)
 	}
 	// рецепты по приёмам пищи в их порядке; одна группа — без заголовка группы, только счётчик
-	type group struct {
-		Key, Title string
-		Cards      []recipeCard
-	}
-	var groups []group
+	var groups []extraGroup
 	// праздничная подборка (большинство блюд с тегом festive) — по курсам стола: салаты, закуски, первое,
 	// горячее, десерт; обычная — по приёмам пищи
 	// признак стола: много салатов, закусок и десертов, а не блюд по приёмам пищи
@@ -343,7 +356,9 @@ func (s *Server) collectionPage(w http.ResponseWriter, r *http.Request) {
 			table++
 		}
 	}
-	if col.Slug == "cocktails" || (len(recipes) > 0 && table*10 >= len(recipes)*4) {
+	if pl.L == "ja" && col.Slug == "airfryer" {
+		groups = japaneseAirfryerGroups(cards)
+	} else if col.Slug == "cocktails" || (len(recipes) > 0 && table*10 >= len(recipes)*4) {
 		course := func(rc planner.Recipe) string {
 			switch {
 			case col.Slug == "cocktails":
@@ -374,7 +389,7 @@ func (s *Server) collectionPage(w http.ResponseWriter, r *http.Request) {
 		}
 		for _, k := range []string{"salads", "starters", "soup", "mains", "desserts", "drinks", "mixed", "shots", "mocktails"} {
 			if g := byCourse[k]; len(g) > 0 {
-				groups = append(groups, group{k, i18n.T(pl.L, "course."+k), g})
+				groups = append(groups, extraGroup{k, i18n.T(pl.L, "course."+k), g})
 			}
 		}
 	} else {
@@ -386,7 +401,7 @@ func (s *Server) collectionPage(w http.ResponseWriter, r *http.Request) {
 				}
 			}
 			if len(g) > 0 {
-				groups = append(groups, group{slot, planner.SlotLabel(pl.L, slot), g})
+				groups = append(groups, extraGroup{slot, planner.SlotLabel(pl.L, slot), g})
 			}
 		}
 	}
@@ -451,7 +466,14 @@ func (s *Server) collectionPage(w http.ResponseWriter, r *http.Request) {
 		"KidAges": kidAges, "KidExamples": kidExamples,
 		"Base": meta,
 		"L":    pl.L, "P": pl.P, "Country": pl.Country, "NavRecipes": true,
-		"Col": col, "Cards": cards, "Cover": cover, "PlanHref": "/?s=1&collection=" + col.ID, "Text": text, "Facts": facts, "Menus": menus, "Groups": groups, "Others": others, "OthersTotal": len(allCurated),
+		"Col": col, "Cards": cards, "Cover": cover, "PlanHref": planHref, "Text": text, "Facts": facts, "Menus": menus, "Groups": groups, "Others": others, "OthersTotal": len(allCurated),
+	}
+	if pl.L == "ja" && (col.Slug == "airfryer" || col.Slug == "budget-week") {
+		data["PlanLabel"] = "この特集から1週間の献立を作る"
+		data["ShowSections"] = true
+		if col.Slug == "airfryer" {
+			data["QuickRecipes"] = japaneseAirfryerLinks(byID)
+		}
 	}
 	s.collectionExtras(col.Slug, pl, recipes, data)
 	if pl.L == i18n.RU {
@@ -511,6 +533,9 @@ func (s *Server) collectionsPage(w http.ResponseWriter, r *http.Request) {
 		s.notFoundPage(w, r)
 		return
 	}
+	if pl.L == "ja" {
+		rememberCountry(w, r)
+	}
 	var cols []collectionCard
 	for _, col := range s.svc.Collections.Curated(r.Context()) {
 		col = col.Localized(string(pl.L))
@@ -545,7 +570,11 @@ func collectionLD(base string, pl pageLocale, name, desc, slug string, cards []r
 	}
 	url := base + pl.P + "/collection/" + slug
 	list := map[string]any{"@type": "ItemList", "@id": url + "#list", "url": url, "name": name, "description": desc, "numberOfItems": len(cards), "itemListElement": items, "inLanguage": string(pl.L)}
-	trail := [][2]string{{i18n.T(pl.L, "page.brand"), base + "/"}, {i18n.T(pl.L, "coll.public.title"), base + pl.P + "/collections"}}
+	home := "/"
+	if pl.L == "ja" {
+		home = homePath(pl.L)
+	}
+	trail := [][2]string{{i18n.T(pl.L, "page.brand"), base + home}, {i18n.T(pl.L, "coll.public.title"), base + pl.P + "/collections"}}
 	trail = append(trail, parents...)
 	crumbs := breadcrumbLD(append(trail, [2]string{name, ""}))
 	graph := []any{list, crumbs}

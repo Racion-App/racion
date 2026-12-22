@@ -14,7 +14,7 @@
         <div class="agescale">{{range .KidExamples}}<a href="{{.Href}}#week">{{.Label}}</a>{{end}}</div>
       </nav>{{end}}
       <p class="kidpick__q" id="kidpick-q">{{t .L "kidpick.q"}}</p>
-      <div class="kidpick__ages" role="group" aria-labelledby="kidpick-q">{{range .KidAges}}<a class="kidpick__age" href="{{.Href}}">{{.Label}}</a>{{end}}</div>
+      <div class="kidpick__ages" role="group" aria-labelledby="kidpick-q">{{range .KidAges}}<a class="kidpick__age" href="{{.Href}}" data-plan-entry="collection">{{.Label}}</a>{{end}}</div>
       <p class="kidpick__hint">{{t .L "kidpick.hint"}}</p>
       {{if .Breakfasts}}<p class="kidpick__more"><a href="#breakfasts">Завтраки без молока</a></p>
       {{else if .KidExamples}}<p class="kidpick__more">{{t .L "kidpick.examples"}} {{range $i, $e := .KidExamples}}{{if $i}}<span aria-hidden="true"> · </span>{{end}}<a href="{{$e.Href}}">{{$e.Label}}</a>{{end}}</p>{{end}}
@@ -22,9 +22,14 @@
     </div>
     {{end}}
     {{if .Col.Description}}<p class="colhead__lead">{{.Col.Description}}</p>{{end}}
+    {{with .QuickRecipes}}
+    <nav class="jarnav" aria-label="食材や料理から選ぶ">
+      {{range .}}<a class="chip chip--sm" href="{{.Href}}">{{.Label}}{{if .Duration}} <span class="num">{{.Duration}}</span>{{end}}</a>{{end}}
+    </nav>
+    {{end}}
     {{if .Facts}}<ul class="colfacts">{{range .Facts}}<li><b class="num">{{.Value}}</b><span>{{.Label}}</span></li>{{end}}</ul>{{end}}
     <div class="colhead__actions">
-      {{if not .KidAges}}<a class="btn btn-primary btn-lg" href="{{.PlanHref}}">{{if .PlanLabel}}{{.PlanLabel}}{{else}}{{t .L "coll.week"}}{{end}}</a>{{end}}
+      {{if not .KidAges}}<a class="btn btn-primary btn-lg" href="{{.PlanHref}}"{{if ne .Col.Slug "cocktails"}} data-plan-entry="collection"{{end}}>{{if .PlanLabel}}{{.PlanLabel}}{{else}}{{t .L "coll.week"}}{{end}}</a>{{end}}
       <button type="button" class="btn btn-soft btn-lg" data-share-page aria-label="{{t .L "social.share"}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" x2="12" y1="2" y2="15"/></svg> {{t .L "social.share"}}</button>
     </div>
     {{if eq .Col.Slug "cocktails"}}<nav class="jarnav" aria-label="{{.Col.Name}}">{{range .Groups}}<a class="chip chip--sm" href="#g-{{.Key}}">{{.Title}} <span class="num">{{len .Cards}}</span></a>{{end}}</nav>{{end}}
@@ -33,6 +38,13 @@
     {{if .Text.Intro}}<div class="coltext">{{range .Text.Intro}}<p>{{.}}</p>{{end}}</div>{{end}}
   </div>
 </header>
+{{if .ShowSections}}
+<nav class="jarnav" aria-label="レシピの目次">
+  {{if .Menus}}<a class="chip chip--sm" href="#menus">{{t .L "coll.menus"}}</a>{{end}}
+  {{range .Groups}}<a class="chip chip--sm" href="#g-{{.Key}}">{{.Title}} <span class="num">{{len .Cards}}</span></a>{{end}}
+  {{if .Text.How}}<a class="chip chip--sm" href="#how">献立の作り方</a>{{end}}
+</nav>
+{{end}}
 {{with .CocktailGuides}}{{template "cocktail-occasions" .}}{{end}}
 {{with .DrinkGuide}}<nav class="jarnav" aria-label="К праздничному столу">
   <a class="chip" href="{{.Path}}">{{.Name}}</a>
@@ -270,7 +282,7 @@
   <div class="colhow__col">
     <h2 id="how">{{t .L "coll.how"}}</h2>
     {{range .Text.How}}<p>{{.}}</p>{{end}}
-    <a class="btn btn-primary" href="{{.PlanHref}}">{{t .L "coll.week"}}</a>
+    <a class="btn btn-primary" href="{{.PlanHref}}"{{if ne .Col.Slug "cocktails"}} data-plan-entry="collection"{{end}}>{{if .ShowSections}}{{.PlanLabel}}{{else}}{{t .L "coll.week"}}{{end}}</a>
   </div>
   {{end}}
   {{if .Text.FAQ}}

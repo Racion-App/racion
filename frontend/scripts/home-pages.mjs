@@ -58,12 +58,13 @@ const SHELL_KEYS = ["brand", "brand.home", "nav.recipes", "nav.services", "coll.
   "features.title", "features.home", "features.all", ...FEATURES.map((n) => `features.${n}.t`)];
 const shellFile = path.resolve("home-shell.json");
 const localesDir = path.resolve("../backend/locales");
+const shellKeys = lang => [...SHELL_KEYS, ...toolKeys(lang), ...(lang === "ja" ? ["week.menu"] : [])];
 
 function shellTexts() {
   if (!fs.existsSync(localesDir)) {
     const saved = JSON.parse(fs.readFileSync(shellFile, "utf8"));
     for (const lang of langs) {
-      const miss = [...SHELL_KEYS, ...toolKeys(lang)].filter((k) => typeof saved[lang]?.[k] !== "string");
+      const miss = shellKeys(lang).filter((k) => typeof saved[lang]?.[k] !== "string");
       if (miss.length) throw new Error(`home-shell.json устарел (${lang}: ${miss.join(", ")}) — соберите фронт локально рядом с backend/locales`);
     }
     return saved;
@@ -75,7 +76,7 @@ function shellTexts() {
   for (const lang of langs) {
     const d = read(lang);
     const t = {};
-    for (const k of [...SHELL_KEYS, ...toolKeys(lang)]) {
+    for (const k of shellKeys(lang)) {
       const v = d[k] ?? en[k] ?? ru[k]; // как в приложении: язык → английский → русский
       if (typeof v !== "string" || v.includes("{")) throw new Error(`home-shell: ${lang} ${k}`);
       t[k] = v;
@@ -115,8 +116,13 @@ function features(lang) {
   const p = lang === "ru" ? "" : `/${lang}`;
   const z = esc(zero(lang, t.country));
   const rows = HOME_FEATURES.map((n) => `<li class="feat__row"><div class="feat__item"><h3>${esc(t[`features.${n}.t`])}</h3></div><span class="feat__price num">${z}</span></li>`).join("");
-  const holidays = lang === "ru" ? `<nav class="jarnav" aria-label="К праздничному столу">${holidayLinks.map(({ href, label }) => `<a class="chip" href="${esc(href)}">${esc(label)}</a>`).join("")}</nav>` : "";
-  return `${holidays}<section class="feat feat--home" aria-labelledby="feat-home"><h2 class="feat__rtitle" id="feat-home">${esc(t["features.title"])}</h2><p class="feat__sub">${esc(t["features.home"])}</p><ol class="feat__rows">${rows}</ol><a class="feat__more" href="${p}/features">${esc(t["features.all"])} ${CHEVRON}</a></section>`;
+  let links = "";
+  if (lang === "ru") links = `<nav class="jarnav" aria-label="К праздничному столу">${holidayLinks.map(({ href, label }) => `<a class="chip" href="${esc(href)}">${esc(label)}</a>`).join("")}</nav>`;
+  if (lang === "ja") {
+    const topics = seo.ja.links.filter(link => link.href.startsWith("/ja/collection/"));
+    links = `<nav class="jarnav" aria-label="${esc(t["coll.public.title"])}">${topics.map(({ href, text }) => `<a class="chip" href="${esc(href)}">${esc(text)}</a>`).join("")}</nav>`;
+  }
+  return `${links}<section class="feat feat--home" aria-labelledby="feat-home"><h2 class="feat__rtitle" id="feat-home">${esc(t["features.title"])}</h2><p class="feat__sub">${esc(t["features.home"])}</p><ol class="feat__rows">${rows}</ol><a class="feat__more" href="${p}/features">${esc(t["features.all"])} ${CHEVRON}</a></section>`;
 }
 
 const icon = (Icon, size = 24) => renderToStaticMarkup(createElement(Icon, { size, "aria-hidden": true }));
@@ -128,7 +134,7 @@ function header(t, p) {
     <nav class="sc-tabs">
       <a href="${p}/recipes">${icon(BookOpen)}${esc(t["nav.recipes"])}</a>
       <a href="${p}/collections">${icon(LayoutGrid)}${esc(t["coll.public.title"])}</a>
-      <a href="${home}" aria-current="page">${icon(CalendarDays)}${esc(t["studio.week"])}</a>
+      <a href="${home}" aria-current="page">${icon(CalendarDays)}${esc(t["week.menu"] ?? t["studio.week"])}</a>
       <a href="#services">${icon(Blocks)}${esc(t["nav.services"])}</a>
       <a href="${p}/me">${icon(UserRound)}${esc(t["account.profile"])}</a>
     </nav>

@@ -70,6 +70,16 @@ func (srv *Server) pageList() []service.Page {
 	}
 	localized("/collection/new-year-table", i18n.RU, quickPartyMenu)
 	localized("/collections", "tr", turkishSections)
+	if s.svc.Collections != nil {
+		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+		cols := s.svc.Collections.Curated(ctx)
+		cancel()
+		for _, col := range cols {
+			if col.Public && (col.Slug == "airfryer" || col.Slug == "budget-week") && col.HasText("ja") {
+				localized("/collection/"+col.Slug, "ja", []any{col.Names["ja"], col.Descriptions["ja"], col.SEO["ja"], col.Recipes})
+			}
+		}
+	}
 	var weaning []string
 	for _, rc := range cat.Recipes {
 		if rc.Hidden {

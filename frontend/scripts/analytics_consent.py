@@ -109,6 +109,17 @@ def run(browser, library, slow=True):
     assert len(tags()) == total + 2
     held.pop().fulfill(content_type='application/javascript', body='/* offline */')
     assert page.evaluate('dataLayer.at(-1)[2].page_location') == ORIGIN + '/ja/recipe/test'
+    page.evaluate("""token => {
+        const a = document.createElement('a');
+        a.dataset.planEntry = 'recipe';
+        a.href = '/ja?s=1&source=recipe&dish=' + token;
+        document.body.append(a);
+        window.addEventListener('click', e => e.preventDefault(), {once:true});
+        a.click();
+    }""", PRIVATE)
+    click = page.evaluate('Array.from(dataLayer.at(-1))')
+    assert click[1] == 'planner_click' and click[2]['entry_point'] == 'recipe'
+    assert PRIVATE not in str(click)
     legal = ctx.new_page()
     legal.goto(ORIGIN + '/privacy')
     legal.locator('[data-change-analytics]').click()

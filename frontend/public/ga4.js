@@ -99,12 +99,22 @@
 
   // Только согласованный набор событий. Передача props целиком раскрыла бы
   // сведения об участниках, целях питания и идентификатор созданной недели.
+  document.addEventListener("click", event => {
+    const link = event.target.closest("a[data-plan-entry]");
+    if (!link || event.defaultPrevented || !allowed() || link.origin !== location.origin) return;
+    const p = page();
+    const entry = link.dataset.planEntry;
+    if (!p || (entry !== "recipe" && entry !== "collection") || p.page_title !== "Racion · " + entry) return;
+    view();
+    gtag("event", "planner_click", {...p, send_to: id, entry_point: entry});
+    window.racionYmGoal("planner_click");
+  });
   window.racionGaEvent = function (name, props = {}) {
     if (!["quiz_step", "plan_submit", "plan_created"].includes(name) || !allowed()) return;
     const p = page();
     if (!p || p.page_title !== "Racion · Menu") return;
     view();
-    const fields = {...p, send_to: id, entry_point: props.source === "recipe" ? "recipe" : "planner"};
+    const fields = {...p, send_to: id, entry_point: ["recipe", "collection"].includes(props.source) ? props.source : "planner"};
     if (name === "quiz_step") {
       if (!Number.isInteger(props.step) || props.step < 1 || props.step > 7 || props.step === lastStep) return;
       fields.step_number = lastStep = props.step;

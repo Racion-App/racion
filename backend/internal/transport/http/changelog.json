@@ -1,5 +1,14 @@
 [
  {
+  "version": "1.94",
+  "date": "2026-12-22",
+  "title": {"ru": "От японского рецепта к меню", "en": "From a Japanese recipe to a weekly menu"},
+  "items": {
+   "ru": ["На японских страницах можно начать сборку недели прямо под фото блюда. В анкете видно, какой рецепт вы выбрали. Если для него нужен аэрогриль, его можно отметить сразу.", "Обновили японские подборки для аэрогриля и бюджетного меню. В японском каталоге теперь видны блюда с переводом."],
+   "en": ["Start a weekly menu from the top of a recipe in Japanese. The planner shows the dish you picked and asks if you have an air fryer when the recipe calls for one.", "We updated the Japanese air fryer and budget collections. The Japanese catalog now lists recipes available in Japanese."]
+  }
+ },
+ {
   "version": "1.93",
   "date": "2026-12-22",
   "title": {"ru": "Цены в Японии и выбор аналитики", "en": "Prices in Japan and analytics preferences"},
