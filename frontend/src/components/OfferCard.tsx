@@ -13,7 +13,7 @@ export function useOffer(place: Offer["place"], country: string | undefined, reg
   const key = JSON.stringify([place, country, region, match ?? []]);
   useEffect(() => {
     setResult(null);
-    if (!country) return;
+    if (!country || window.racionVK) return;
     let alive = true;
     api.offers(place, country, region, match).then((list) => {
       if (alive && list?.[0]) setResult({ key, offer: list[0] });

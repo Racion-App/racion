@@ -1,9 +1,9 @@
-import { readJSON, writeJSON } from "./storage";
+import { localKey, readJSON, writeJSON } from "./storage";
 
 // «Мой стол» — блюда, которые человек выбрал сам, чтобы получить один список покупок.
 // Хранилище общее с серверными страницами: там кнопки ставит public/table.js, читает и пишет тот же ключ.
 
-export const TABLE_KEY = "racion.table";
+export const TABLE_KEY = localKey("racion.table");
 export const TABLE_MAX = 30;
 
 // servings = 0 значит «как у стола»: сколько человек за столом, столько и порций.

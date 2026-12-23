@@ -47,7 +47,14 @@ export function currentWeek(today = iso(new Date())): LocalWeek | undefined {
 // куплено — по отметкам, которые браузер хранит у себя.
 export function lastWeekSummary(): PlanSummary | null {
   const w = currentWeek() ?? read()[0];
-  if (!w) return null;
+  return w ? summary(w) : null;
+}
+
+export function recentWeeks() {
+  return read().map(summary);
+}
+
+function summary(w: LocalWeek): PlanSummary {
   const checked = Object.values(readJSON<Record<string, boolean>>(`racion.check.${w.id}`, {})).filter(Boolean).length;
   return { id: w.id, title: "", startDate: w.start, store: w.store, cost: 0, portions: 0, createdAt: new Date(w.seen).toISOString(), checked, items: w.items };
 }

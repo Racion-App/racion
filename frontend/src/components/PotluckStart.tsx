@@ -1,3 +1,4 @@
+import { pageURL } from "../vk/routes";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowDown, ArrowLeft, ArrowRight, BookOpen, Check, ChevronRight, Minus, PartyPopper, Plus, Salad, Sandwich, Users, Utensils, Wallet, X } from "lucide-react";
@@ -56,7 +57,7 @@ function MyTables({ prefix }: { prefix: string }) {
     {!!rows?.length && <div className="pt-boards">
       {(expanded ? rows : rows.slice(0, 2)).map(row =>
         <button key={row.id} type="button" className="pt-board-card"
-          onClick={() => window.location.assign(prefix + "/potluck/" + encodeURIComponent(row.id))}>
+          onClick={() => window.location.assign(pageURL(prefix + "/potluck/" + encodeURIComponent(row.id)))}>
           {row.image ? <img src={row.image} alt="" width="68" height="68" /> : <Utensils size={26} aria-hidden />}
           <span className="pt-board-info">
             <small>{row.host ? copy.organizer : copy.participant} · {date.format(new Date(row.createdAt))}</small>
@@ -135,7 +136,7 @@ export function PotluckStart({ query }: { query: URLSearchParams }) {
       const result = await api.createPotluck(source, title.trim(), recipePayload(extras, guests), onlyRecipes);
       track("potluck_created", { guests: result.guests, dishes: result.dishes.length });
       // Загружаем приглашение без счётчиков публичной страницы.
-      window.location.replace(prefix + "/potluck/" + encodeURIComponent(result.id));
+      window.location.replace(pageURL(prefix + "/potluck/" + encodeURIComponent(result.id)));
     } catch (e) {
       submitted.current = false;
       setCreating(false);

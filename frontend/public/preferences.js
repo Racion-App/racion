@@ -1,6 +1,7 @@
 // Одна панель для серверных страниц и приложения. Меняем настройки только по «Сохранить».
 (() => {
-  const draftKey = "racion.quiz.v4";
+  const prefix = window.racionVK?.storagePrefix || "";
+  const draftKey = prefix + "racion.quiz.v4";
   function draft() {
     try { return JSON.parse(localStorage.getItem(draftKey)) || {}; } catch { return {}; }
   }
@@ -8,7 +9,7 @@
     try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* приватный режим */ }
   }
   function cookie(key, value) {
-    document.cookie = key + "=" + value + ";path=/;max-age=31536000;samesite=lax";
+    document.cookie = key + "=" + value + ";path=/;max-age=31536000;" + (window.racionVK?.preferenceCookie || "samesite=lax");
   }
   function persist(settings, meta) {
     const {country, region, lang} = settings;
@@ -22,8 +23,8 @@
       if (!shop || (shop.regions?.length && !shop.regions.includes(region))) next.store = "";
     }
     remember(draftKey, next);
-    remember("racion.country.chosen", 1);
-    remember("racion.region.chosen", 1);
+    remember(prefix + "racion.country.chosen", 1);
+    remember(prefix + "racion.region.chosen", 1);
     remember("racion.lang", lang);
     cookie("racion_lang", lang);
     cookie("racion_country", country);
@@ -51,7 +52,7 @@
     if (country !== cfg.country || lang !== cfg.lang || url.href !== location.href) {
       if (!document.cookie.includes("racion_country=" + country)) url.searchParams.set("country", country);
       if (url.href === location.href) location.reload();
-      else location.assign(url.href);
+      else location.assign(window.racionVK?.url(url.href) || url.href);
     }
   }
 

@@ -106,7 +106,7 @@ window.addEventListener("pageswap", function (event) {
   var box=document.querySelector('.social');if(!box)return;
   var id=box.dataset.recipe,auth=box.dataset.auth==='1',L=box.dataset;
   function api(method,path,body){return fetch(path,{method:method,headers:{'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined}).then(function(r){if(!r.ok)return r.json().catch(function(){return{}}).then(function(j){throw new Error(j.error||('HTTP '+r.status))});return r.status===204?null:r.json()})}
-  function needLogin(){location.href=L.login+'?next='+encodeURIComponent(location.pathname)}
+  function needLogin(){location.href=(window.racionVK?.url(L.login)||L.login)+'?next='+encodeURIComponent(location.pathname)}
   function toast(text){var t=document.createElement('div');t.className='toast';t.setAttribute('role','status');t.textContent=text;document.body.appendChild(t);setTimeout(function(){t.remove()},2000)}
   function paint(st){
     var like=box.querySelector('[data-like]'),fav=box.querySelector('[data-fav]');
@@ -124,13 +124,14 @@ window.addEventListener("pageswap", function (event) {
     stars.forEach(function(b){b.addEventListener('mouseenter',function(){paintStars(+b.dataset.star)});b.addEventListener('mouseleave',function(){paintStars(+rating.querySelector('.rating__stars').dataset.my)});
       b.addEventListener('click',function(){var n=+b.dataset.star;api('POST','/api/recipes/'+id+'/rating',{stars:n}).then(function(st){rating.querySelector('.rating__stars').dataset.my=st.myRating||Math.round(st.rating);paintStars(+rating.querySelector('.rating__stars').dataset.my);meta.textContent=st.rating.toFixed(1)+' · '+st.ratings+' '+plural(st.ratings);toast(rating.dataset.lThanks)}).catch(function(e){toast(e.message)})})});}
   box.querySelector('[data-share]').addEventListener('click', async function(){
-    const url = new URL(location.origin + location.pathname);
+    const url = new URL(location.origin + location.pathname.replace(/^\/vk\//, "/"));
     if (this.dataset.share === 'catalog') {
       url.searchParams.set('utm_source', 'recipe_share');
       url.searchParams.set('utm_medium', 'referral');
       url.searchParams.set('utm_campaign', 'weekly_menu');
     }
     try {
+      if (window.racionVK?.share) { await window.racionVK.share(url.href); return; }
       if (navigator.share) { await navigator.share({ title: document.title, url: url.href }); return; }
       await navigator.clipboard.writeText(url.href);
       toast(L.lCopied);
@@ -215,7 +216,7 @@ window.addEventListener("pageswap", function (event) {
   window.addEventListener("hashchange", openSharedTable);
   for (const button of document.querySelectorAll("[data-share-page], [data-share-table]")) {
     button.addEventListener("click", async function(){
-      const url = new URL(location.pathname, location.origin);
+      const url = new URL(location.pathname.replace(/^\/vk\//, "/"), location.origin);
       const selected = feast && feast.querySelector(".feast__radio:checked");
       if (selected) {
         url.hash = selected.id;
@@ -226,6 +227,7 @@ window.addEventListener("pageswap", function (event) {
       }
       const title = selected ? selected.getAttribute("aria-label") : document.title;
       try {
+        if (window.racionVK?.share) { await window.racionVK.share(url.href); return; }
         if (navigator.share) { await navigator.share({ title, url: url.href }); return; }
         await navigator.clipboard.writeText(url.href);
         const label = button.querySelector("[data-share-label]");
@@ -258,6 +260,7 @@ document.addEventListener("click", function(event) {
   main.addEventListener("click",function(e){var o=e.target.closest("[data-filters-open]"),c=e.target.closest("[data-filters-close]");if(o){openSide(true);var f=main.querySelector(".catside a, .catside summary");if(f)f.focus()}if(c)openSide(false)});
   document.addEventListener("keydown",function(e){if(e.key==="Escape"&&sideOpen)openSide(false)});
   function load(url,push,scrollTo){
+    if (window.racionVK) url = window.racionVK.url(url);
     if(busy)busy.abort();busy=new AbortController();
     main.classList.add("is-loading");
     // не прыгать: помним прокрутку страницы и панели фильтров (на телефоне она скроллится сама)
@@ -425,7 +428,7 @@ document.addEventListener("click", function(event) {
 // Чек-лист подготовки к празднику: отметки живут в этом браузере (localStorage), на сервер не уходят.
 (function(){
   document.querySelectorAll("[data-checklist]").forEach(function(list){
-    var key="racion.check."+list.dataset.checklist,done={};
+    var key=(window.racionVK?.storagePrefix||"")+"racion.check."+list.dataset.checklist,done={};
     try{done=JSON.parse(localStorage.getItem(key)||"{}")||{}}catch(e){done={}}
     list.querySelectorAll('input[type="checkbox"]').forEach(function(cb){
       cb.checked=!!done[cb.value];
@@ -581,7 +584,7 @@ document.addEventListener("click", function(event) {
   }
 
   function destination(link) {
-    var url = new URL(link || form.action, location.href);
+    var url = new URL(window.racionVK?.url(link || form.action) || link || form.action, location.href);
     url.searchParams.delete('page');
     new FormData(form).forEach(function (v, name) {
       if (link && (name === 'slot' || name === 'order')) return;

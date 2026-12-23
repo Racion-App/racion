@@ -2,7 +2,7 @@
   const page = document.querySelector('[data-chef]');
   if (!page) return;
 
-  const key = 'racion.chef.' + page.dataset.chef;
+  const key = (window.racionVK?.storagePrefix || '') + 'racion.chef.' + page.dataset.chef;
   const lists = [...page.querySelectorAll('[data-track]')];
   const checks = [...page.querySelectorAll('input[type=checkbox]')];
   const reset = page.querySelector('.chef__reset');

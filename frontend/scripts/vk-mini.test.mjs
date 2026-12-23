@@ -6,41 +6,47 @@ const vite = await createServer({
   configFile: false, server: { middlewareMode: true, hmr: false, watch: null },
   optimizeDeps: { noDiscovery: true },
 });
-const data = await vite.ssrLoadModule("/src/vk/data.ts").finally(() => vite.close());
+const { localKey } = await vite.ssrLoadModule("/src/lib/storage.ts");
+const { cleanLaunch, sitePath, vkDestination } = await vite.ssrLoadModule("/src/vk/routes.ts").finally(() => vite.close());
 
-test("Базовые продукты вне чека не попадают в покупки, после пересчёта количество проверяется заново", () => {
-  const cheese = { ingredientId: "cheese", unit: "g", needed: 203, buy: 200, cost: 170 };
-  assert.equal(data.needed(cheese), true);
-  assert.equal(data.needed({ ...cheese, pantry: true }), false);
-  assert.equal(data.needed({ ...cheese, atHome: true }), false);
-  assert.notEqual(data.shoppingKey(cheese), data.shoppingKey({ ...cheese, buy: 400 }));
-  assert.notEqual(data.shoppingKey(cheese), data.shoppingKey({ ...cheese, needed: 190 }));
-  assert.equal(data.shoppingKey(cheese), data.shoppingKey({ ...cheese, cost: 190 }));
-});
-
-test("Порции для двух дней удваиваются только в день приготовления", () => {
-  const plan = { portions: 3, slotPortions: { lunch: 2 } };
-  const dish = { slot: "lunch", batch: true };
-  assert.equal(data.portions(plan, dish), 4);
-  assert.equal(data.portions(plan, { ...dish, portions: 2.5 }), 5);
-  assert.equal(data.portions(plan, { ...dish, leftover: true }), 2);
-});
-
-test("Мини-приложение обращается к гостевому API без параметров запуска и с проверкой версии недели", async t => {
-  globalThis.location = new URL("https://racion.app/vk?vk_platform=mobile_web");
-  t.after(() => { delete globalThis.location; });
-  const calls = t.mock.method(globalThis, "fetch", async () => Response.json({}));
-  await data.createWeek(data.initialParams());
-  await data.replaceDish({ id: "week", swaps: 2 }, 3, { recipeId: "borsch", slot: "lunch" });
-  await data.search("яблоко", "breakfast", 18, new AbortController().signal);
-  for (const { arguments: [url, init] } of calls.mock.calls) {
-    assert.equal(url.origin, location.origin);
-    assert.equal(url.searchParams.has("vk_platform"), false);
-    assert.equal(url.searchParams.get("lang"), "ru");
-    assert.equal(init.credentials, "omit");
-    assert.equal(init.referrerPolicy, "no-referrer");
+test("Guest data remains separate from the website and the old VK week can still be imported", () => {
+  const key = "racion.check.menu";
+  assert.equal(localKey(key), key);
+  const prefix = "racion.vk.54990418.7.";
+  try {
+    globalThis.window = { racionVK: { storagePrefix: prefix } };
+    assert.equal(localKey(key), prefix + key);
+    assert.equal(localKey(prefix + ".week"), prefix + ".week");
+    assert.equal(localKey(localKey(key)), prefix + key);
+    globalThis.window.racionVK.storagePrefix = "racion.vk.54990418.8.";
+    assert.notEqual(localKey(key), prefix + key);
+  } finally {
+    delete globalThis.window;
   }
-  assert.deepEqual(JSON.parse(calls.mock.calls[1].arguments[1].body),
-    { day: 3, slot: "lunch", current: "borsch", swaps: 2, scheduleEdits: 0 });
-  assert.equal(calls.mock.calls[2].arguments[0].searchParams.get("offset"), "18");
+});
+const base = "https://racion.app/vk/recipes";
+
+test("VK launch parameters never follow the user into the quiz or links", () => {
+  const page = new URL(base + "?vk_app_id=54990418&vk_platform=mobile_web&vk_user_id=7&sign=test&s=2&vk_user_id=8#food");
+  assert.equal(cleanLaunch(page), "/vk/recipes?s=2#food");
+  assert.equal(cleanLaunch(new URL(base + "?country=JP&lang=ja")), "/vk/recipes?country=JP&lang=ja");
+});
+
+test("React, server-rendered pages, locales, filters and deep links keep exactly one VK prefix", () => {
+  for (const route of ["/", "/?s=4", "/de", "/ja/recipes?q=rice&page=2", "/recipe/syrniki#steps",
+    "/table", "/plan/ABC-123", "/potluck/new", "/login?next=%2Fme", "/assistant", "/fitness", "/collections"]) {
+    assert.equal(vkDestination(route, base), "/vk" + route);
+    assert.equal(vkDestination("https://racion.app" + route, base), "/vk" + route);
+    assert.equal(vkDestination("/vk" + route, base), "/vk" + route);
+  }
+  assert.equal(sitePath("/vk"), "/");
+  assert.equal(sitePath("/vk/en/recipe/syrniki"), "/en/recipe/syrniki");
+  assert.equal(sitePath("/vkontakte"), "/vkontakte");
+});
+
+test("Downloads, fragments, external sites, API endpoints and private areas are never routed into VK", () => {
+  for (const raw of ["#steps", "?page=2", "mailto:info@racion.app", "//vk.ru/racionapp", "https://example.net/recipe/12",
+    "/api/me", "/media/file.webp", "/assets/app.js", "/admin", "/ru/admin", "/recipes-extra", "/unknown", "/robots.txt"]) {
+    assert.equal(vkDestination(raw, base), raw);
+  }
 });

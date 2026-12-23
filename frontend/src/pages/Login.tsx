@@ -1,6 +1,7 @@
+import { sitePath } from "../vk/routes";
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { AlertCircle, MessageCircle, Send } from "lucide-react";
+import { AlertCircle, ExternalLink, MessageCircle, Send } from "lucide-react";
 import { SiteFooter } from "../components/SiteFooter";
 import { Showcase } from "../components/Showcase";
 import { OAuthButtons } from "../components/OAuthButtons";
@@ -24,9 +25,36 @@ export function Login() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
-  const { t } = useT();
+  const { t, lang } = useT();
   const [error, setError] = useState<string | null>(sp.get("error") === "oauth" ? t("auth.oauth.error") : null);
   const [busy, setBusy] = useState(false);
+
+  if (window.racionVK) {
+    const prefix = lang === "ru" ? "" : "/" + lang;
+    const target = new URL(prefix + "/login", location.origin);
+    if (planId) target.searchParams.set("plan", planId);
+    if (mode === "register") target.searchParams.set("mode", "register");
+    if (safeNext && !safeNext.includes("\\")) {
+      const next = new URL(safeNext, location.origin);
+      next.pathname = sitePath(next.pathname);
+      if (next.origin === location.origin && !next.pathname.startsWith("//"))
+        target.searchParams.set("next", next.pathname + next.search + next.hash);
+    }
+    return <Showcase className="shell--wide sc-member-shell">
+      <main className="auth sc-m-login">
+        <img className="sc-m-login-cover" src="/images/recipes/syrniki.webp" alt="" />
+        <div className="auth__card">
+          <h1 className="auth__title">{t("auth.login")}</h1>
+          <p className="auth__lead">{t("auth.login.lead")}</p>
+          <a className="btn btn-primary btn-lg" href={target.href} target="_blank" rel="noopener noreferrer">
+            {t("auth.signin")} · racion.app <ExternalLink size={16} aria-hidden />
+          </a>
+          <Link className="btn btn-soft" to={prefix + "/me"}>{t("account.plans.aria")} · VK</Link>
+        </div>
+      </main>
+      <SiteFooter />
+    </Showcase>;
+  }
 
   // внутри мини-приложения (Telegram, MAX) вход в одно касание: мессенджер уже подписал, кто это
   const tgSignIn = async () => {

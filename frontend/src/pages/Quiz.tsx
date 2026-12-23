@@ -25,7 +25,7 @@ import { ReceiptLoader } from "../components/ReceiptLoader";
 import { HomePreview } from "../components/HomePreview";
 import { api } from "../lib/api";
 import { track, goal, googleEvent } from "../lib/analytics";
-import { writeJSON } from "../lib/storage";
+import { localKey, writeJSON } from "../lib/storage";
 import { rememberNames } from "../lib/names";
 import { readDraft } from "../lib/draft";
 import { approx, money, weekRange } from "../lib/format";
@@ -40,8 +40,8 @@ import { editAdult, editChild, presetKcal } from "../lib/familyEnergy";
 import { HomeFeatures } from "../components/HomeFeatures";
 
 const KEY = "racion.quiz.v4";
-const REGION_KEY = "racion.region.chosen"; // регион выбрали или убрали сами: по IP больше не подставляем
-const PREFILL_KEY = "racion.quiz.prefilled"; // id аккаунта, чьи ответы уже подставлены в черновик
+const REGION_KEY = localKey("racion.region.chosen"); // регион выбрали или убрали сами: по IP больше не подставляем
+const PREFILL_KEY = localKey("racion.quiz.prefilled"); // id аккаунта, чьи ответы уже подставлены в черновик
 const STEPS = 7;
 
 const DEFAULTS: Params = {
@@ -325,7 +325,10 @@ export function Quiz() {
   useEffect(() => {
     if (!user) {
       setLastPlan(lastWeekSummary());
-      return;
+      if (!window.racionVK) return;
+      const imported = () => setLastPlan(lastWeekSummary());
+      window.addEventListener("racion:week-imported", imported);
+      return () => window.removeEventListener("racion:week-imported", imported);
     }
     api.myPlans().then((list) => setLastPlan(list.find((x) => !x.occasion) ?? lastWeekSummary())).catch(() => setLastPlan(lastWeekSummary()));
   }, [user?.id]); // eslint-disable-line react-hooks/exhaustive-deps

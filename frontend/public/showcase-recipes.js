@@ -76,7 +76,7 @@
     setTimeout(() => note.remove(), 3500);
   }
   function login() {
-    location.assign(labels.login + "?next=" + encodeURIComponent(location.pathname + location.search));
+    location.assign((window.racionVK?.url(labels.login) || labels.login) + "?next=" + encodeURIComponent(location.pathname + location.search));
   }
   async function loadFavorites() {
     if (labels.auth !== "1") return;
