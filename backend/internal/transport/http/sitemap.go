@@ -202,9 +202,8 @@ func (srv *Server) sitemapLang(w http.ResponseWriter, r *http.Request) {
 	}
 	localizedURL("/developers", "monthly", "0.5", devContentLang)
 	url("/features", "monthly", "0.8")
-	if l == i18n.RU {
-		url(partnershipPath, "monthly", "0.5")
-	}
+	// У формы сотрудничества есть только русская версия, в том числе для hreflang.
+	localizedURL(partnershipPath, "monthly", "0.5", func(i18n.Lang) i18n.Lang { return i18n.RU })
 	url("/changelog", "weekly", "0.4")
 	url("/terms", "yearly", "0.3")
 	url("/privacy", "yearly", "0.3")

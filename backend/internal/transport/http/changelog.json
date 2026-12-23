@@ -1,5 +1,14 @@
 [
  {
+  "version": "1.99",
+  "date": "2026-12-23",
+  "title": {"ru": "Страница «Сотрудничество»", "en": "Partnership page"},
+  "items": {
+   "ru": ["Убрали из карты сайта ссылки на несуществующие переводы страницы «Сотрудничество». Форму для партнёров можно заполнить на русском языке."],
+   "en": ["We removed links to unavailable translations of the partnership page from the sitemap. You can fill out the partnership form in Russian."]
+  }
+ },
+ {
   "version": "1.98",
   "date": "2026-12-22",
   "title": {"ru": "100 блюд на каждый день", "en": "100 everyday recipes"},
