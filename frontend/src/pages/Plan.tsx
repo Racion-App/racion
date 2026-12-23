@@ -511,11 +511,10 @@ function PlanView({ id }: { id: string }) {
 
   const share = async () => {
     // Обычная ссылка не передаёт семейное приглашение, старые метки и фрагмент.
-    const url = window.location.origin + window.location.pathname.replace(/^\/vk\//, "/")
+    const url = window.location.origin + window.location.pathname
       + "?source=shared_plan&utm_source=menu_share&utm_medium=referral&utm_campaign=weekly_menu";
     track("plan_share");
     try {
-      if (window.racionVK?.share) return await window.racionVK.share(url);
       if (navigator.share) {
         await navigator.share({ title: t("plan.share.title"), url });
         return;

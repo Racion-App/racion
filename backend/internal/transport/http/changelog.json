@@ -1,5 +1,14 @@
 [
  {
+  "version": "1.103",
+  "date": "2026-12-23",
+  "title": {"ru": "Меню, рецепты и покупки в VK", "en": "Menus, recipes and shopping in VK"},
+  "items": {
+   "ru": ["В тестовой версии VK снова три вкладки. В «Меню» можно собрать неделю по шагам или в режиме «Про», как на сайте. В «Рецептах» появились фильтры по цене, времени, калорийности и кухонной технике. В «Покупках» видно, сколько нужно каждого продукта и для каких блюд."],
+   "en": ["The VK test app is back to three tabs. Plan a week step by step or in Pro mode, just like on the website. Filter recipes by price, cooking time, calories and equipment. Your shopping list shows how much you need and which dishes use each ingredient."]
+  }
+ },
+ {
   "version": "1.102",
   "date": "2026-12-23",
   "title": {"ru": "Общий стол и выбор вдвоём в VK", "en": "Shared tables and meal matches in VK"},

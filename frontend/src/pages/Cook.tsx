@@ -1,4 +1,3 @@
-import { pageURL } from "../vk/routes";
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { CookMode } from "../components/CookMode";
@@ -29,7 +28,7 @@ export function Cook() {
   }, [id, lang]);
   const close = () => {
     if (window.history.length > 1 && document.referrer.includes(location.host)) nav(-1);
-    else location.assign(pageURL(localizedPath(lang, `/recipe/${encodeURIComponent(id)}`)));
+    else location.assign(localizedPath(lang, `/recipe/${encodeURIComponent(id)}`));
   };
   if (error) {
     return (

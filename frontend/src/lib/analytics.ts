@@ -2,6 +2,7 @@
 // Анонимный sid живёт в localStorage; события копятся и уходят пачкой.
 
 import { BUILD } from "./update";
+import { guestMode } from "./storage";
 
 const SID_KEY = "racion.sid";
 const METRIKA_ID = import.meta.env.VITE_METRIKA_ID as string | undefined;
@@ -45,6 +46,7 @@ function enqueue(event: Ev) {
 }
 
 export function track(name: string, props?: Record<string, unknown>) {
+  if (guestMode()) return;
   enqueue({ name, props, ts: Date.now() });
   metrika(name);
   if (name === "quiz_step" || name === "plan_submit" || name === "plan_created") googleEvent(name, props);

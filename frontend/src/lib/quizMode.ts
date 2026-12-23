@@ -1,3 +1,4 @@
+import { localKey } from "./storage";
 import type { Child, Meta, Params, Store } from "./types";
 import { mealSlots } from "./kids";
 import { adultMean } from "./familyEnergy";
@@ -11,7 +12,7 @@ export const quizText = (lang: string) => labels[lang as keyof typeof labels] ??
 export function startInPro(query: URLSearchParams) {
   const mode = query.get("mode");
   if (mode === "pro" || mode === "steps") return mode === "pro";
-  try { return localStorage.getItem(quizModeKey) === "pro"; } catch { return false; }
+  try { return localStorage.getItem(localKey(quizModeKey)) === "pro"; } catch { return false; }
 }
 
 // Кнопка в «Про» обязана проверить и те разделы, которые пользователь не открывал.

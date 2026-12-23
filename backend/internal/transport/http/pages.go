@@ -382,25 +382,7 @@ func (s *Server) recipesPage(w http.ResponseWriter, r *http.Request) {
 	}
 	// старые ссылки вида ?f=pp
 	legacy := r.URL.Query().Get("f")
-	active := service.ActiveFilters{}
-	for _, g := range service.CatalogFilters {
-		for _, v := range r.URL.Query()[g.Param] {
-			for _, o := range g.Options {
-				if o == v && !active.Has(g.Param, v) {
-					active[g.Param] = append(active[g.Param], v)
-				}
-			}
-			// цена — ползунок: любое число в валюте страны («не дороже» price, «не дешевле» pmin)
-			if (g.Param == "price" || g.Param == "pmin") && len(active[g.Param]) == 0 {
-				if f, err := strconv.ParseFloat(v, 64); err == nil && f > 0 && f < 1e6 {
-					active[g.Param] = []string{strconv.FormatFloat(f, 'f', -1, 64)}
-				}
-			}
-		}
-		if !g.Multi && len(active[g.Param]) > 1 {
-			active[g.Param] = active[g.Param][:1]
-		}
-	}
+	active := catalogSelection(r)
 	// «есть дома»: продукты приходят id из ссылок или названием из поля ввода
 	if hv := s.svc.Catalog.ResolveHave(r.URL.Query()["have"], pl.L); len(hv) > 0 {
 		active["have"] = hv
@@ -804,6 +786,57 @@ func (s *Server) recipesPage(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write(buf.Bytes())
 }
 
+// Keep the planner's embedded catalog and the public recipe page on the same filters.
+func catalogSelection(r *http.Request) service.ActiveFilters {
+	query := r.URL.Query()
+	active := service.ActiveFilters{}
+	for _, g := range service.CatalogFilters {
+		for _, v := range query[g.Param] {
+			for _, o := range g.Options {
+				if o == v && !active.Has(g.Param, v) {
+					active[g.Param] = append(active[g.Param], v)
+				}
+			}
+			// цена — ползунок: любое число в валюте страны («не дороже» price, «не дешевле» pmin)
+			if (g.Param == "price" || g.Param == "pmin") && len(active[g.Param]) == 0 {
+				if f, err := strconv.ParseFloat(v, 64); err == nil && f > 0 && f < 1e6 {
+					active[g.Param] = []string{strconv.FormatFloat(f, 'f', -1, 64)}
+				}
+			}
+		}
+		if !g.Multi && len(active[g.Param]) > 1 {
+			active[g.Param] = active[g.Param][:1]
+		}
+	}
+	return active
+}
+
+type catalogOption struct {
+	ID    string `json:"id"`
+	Label string `json:"label"`
+}
+type catalogGroup struct {
+	Param    string          `json:"param"`
+	Label    string          `json:"label"`
+	Multiple bool            `json:"multiple"`
+	Options  []catalogOption `json:"options"`
+}
+
+func catalogGroups(pl pageLocale) []catalogGroup {
+	var groups []catalogGroup
+	for _, g := range service.CatalogFilters {
+		if len(g.Options) == 0 {
+			continue
+		}
+		group := catalogGroup{Param: g.Param, Label: i18n.T(pl.L, "filter."+g.Param), Multiple: g.Multi}
+		for _, id := range g.Options {
+			group.Options = append(group.Options, catalogOption{ID: id, Label: filterLabel(pl, g.Param, id)})
+		}
+		groups = append(groups, group)
+	}
+	return groups
+}
+
 // filterLabel — подпись варианта фильтра; ценовые пороги зависят от страны.
 func filterLabel(pl pageLocale, param, id string) string {
 	if param == "price" {
@@ -857,7 +890,10 @@ func (s *Server) recipesAPI(w http.ResponseWriter, r *http.Request) {
 	pl := pageLocale{L: l, P: prefix(l), Country: planner.CountryOf(r.URL.Query().Get("country"))}
 	q := strings.TrimSpace(r.URL.Query().Get("q"))
 	active := service.ActiveFilters{}
-	if slot := r.URL.Query().Get("slot"); slot != "" {
+	withFilters := r.URL.Query().Get("view") == "mini"
+	if withFilters {
+		active = catalogSelection(r)
+	} else if slot := r.URL.Query().Get("slot"); slot != "" {
 		active["slot"] = []string{slot}
 	}
 	var pool []planner.Recipe
@@ -886,7 +922,11 @@ func (s *Server) recipesAPI(w http.ResponseWriter, r *http.Request) {
 	if end > total {
 		end = total
 	}
-	writeJSON(w, 200, map[string]any{"total": total, "offset": offset, "limit": limit, "items": out[offset:end]})
+	result := map[string]any{"total": total, "offset": offset, "limit": limit, "items": out[offset:end]}
+	if withFilters && offset == 0 {
+		result["filters"] = catalogGroups(pl)
+	}
+	writeJSON(w, 200, result)
 }
 
 // intParam — целое из строки запроса; неверное значение считается отсутствующим.

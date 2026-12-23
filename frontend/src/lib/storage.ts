@@ -1,9 +1,8 @@
-// VK navigates between React and server-rendered pages. Both use the same
-// profile prefix. Keys from the original guest app already have a prefix.
-export function localKey(key: string) {
-  if (typeof window === "undefined" || !window.racionVK || key.startsWith("racion.vk.")) return key;
-  return window.racionVK.storagePrefix + key;
-}
+// The standalone guest planner shares the quiz, but never the site's drafts.
+let guestPrefix = "";
+export function setGuestSpace(prefix: string) { guestPrefix = prefix; }
+export function guestMode() { return !!guestPrefix; }
+export function localKey(key: string) { return guestPrefix + key; }
 
 // localStorage с защитой: приватный режим или отключённое хранилище — всё тихо деградирует.
 export function readJSON<T>(key: string, fallback: T): T {

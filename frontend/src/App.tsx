@@ -77,7 +77,6 @@ function RouteReady() {
     return () => window.removeEventListener("racion:preferences", apply);
   }, [lang, location, navigate, setLang]);
   React.useLayoutEffect(() => {
-    window.racionVK?.back(/^\/(?:[a-z]{2}\/?)?$/.test(location.pathname) && !new URLSearchParams(location.search).has("s"));
     window.dispatchEvent(new Event("racion:route-ready"));
   }, [location]);
   return null;
@@ -100,7 +99,7 @@ export function App() {
     <LangProvider>
     <AuthProvider>
       <ConfirmProvider>
-      <BrowserRouter basename={window.racionVK ? "/vk" : "/"}>
+      <BrowserRouter>
         <Suspense fallback={<div className="boot" role="status" aria-busy="true"><span className="boot__spin" /></div>}>
         <Routes>
           {/* те же экраны с языковым префиксом: /en, /de/plan/… — ссылка из другой локали не должна давать 404 */}
@@ -110,11 +109,9 @@ export function App() {
               <Route path={`${p}/plan/:id`} element={<Plan />} />
               <Route path={`${p}/login`} element={<Login />} />
               <Route path={`${p}/me`} element={<Account />} />
-              {!window.racionVK && <>
-                <Route path={`${p}/admin`} element={<Admin />} />
-                <Route path={`${p}/admin/:tab`} element={<Admin />} />
-                <Route path={`${p}/admin/recipes/:id`} element={<Admin />} />
-              </>}
+              <Route path={`${p}/admin`} element={<Admin />} />
+              <Route path={`${p}/admin/:tab`} element={<Admin />} />
+              <Route path={`${p}/admin/recipes/:id`} element={<Admin />} />
               <Route path={`${p}/event/:id`} element={<Occasion />} />
               <Route path={`${p}/table`} element={<Table />} />
               <Route path={`${p}/potluck/:id`} element={<Potluck />} />

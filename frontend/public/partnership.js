@@ -139,7 +139,7 @@
     try {
       const response = await fetch(form.action, { method: "POST", body, headers: { Accept: "application/json" } });
       if (response.status === 204) {
-        window.location.replace((window.racionVK ? "/vk" : "") + "/partnership?sent=1#proposal");
+        window.location.replace("/partnership?sent=1#proposal");
         return;
       }
       if (response.headers.get("Content-Type")?.includes("application/json")) {

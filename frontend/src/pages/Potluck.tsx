@@ -186,10 +186,6 @@ function Board({ id }: { id: string }) {
   }
 
   async function share() {
-    if (window.racionVK?.share) {
-      try { await window.racionVK.share(shareUrl); return; }
-      catch { /* VK Share unavailable, try the device share sheet */ }
-    }
     if (navigator.share) {
       try {
         await navigator.share({ title: t("potluck.title"), text: t("potluck.invite"), url: shareUrl });

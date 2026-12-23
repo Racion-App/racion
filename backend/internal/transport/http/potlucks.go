@@ -21,17 +21,6 @@ func potluckActor(w http.ResponseWriter, r *http.Request, issue bool) string {
 }
 
 func participant(w http.ResponseWriter, r *http.Request, issue bool, key, path string, days int) string {
-	// Внутри VK это сторонний контекст. Для участника общего стола или
-	// парного выбора используем отдельную cookie в разделе верхнего сайта.
-	// Заголовок выбирает хранилище, он не подтверждает личность участника.
-	secure := r.TLS != nil || strings.EqualFold(r.Header.Get("X-Forwarded-Proto"), "https")
-	site := r.Header.Get("Sec-Fetch-Site")
-	frame := secure && r.Header.Get("X-Racion-VK") == "iframe" && (site == "" || site == "same-origin")
-	sameSite := http.SameSiteLaxMode
-	if frame {
-		key += "_vk"
-		sameSite = http.SameSiteNoneMode
-	}
 	cookie, err := r.Cookie(key)
 	var token string
 	if err == nil && len(cookie.Value) == 64 {
@@ -47,7 +36,8 @@ func participant(w http.ResponseWriter, r *http.Request, issue bool, key, path s
 		rand.Read(secret[:])
 		token = hex.EncodeToString(secret[:])
 		http.SetCookie(w, &http.Cookie{Name: key, Value: token, Path: path, HttpOnly: true,
-			Secure: secure, SameSite: sameSite, Partitioned: frame, MaxAge: days * 24 * 60 * 60})
+			Secure:   r.TLS != nil || strings.EqualFold(r.Header.Get("X-Forwarded-Proto"), "https"),
+			SameSite: http.SameSiteLaxMode, MaxAge: days * 24 * 60 * 60})
 	}
 	sum := sha256.Sum256([]byte(token))
 	return hex.EncodeToString(sum[:])

@@ -9,17 +9,17 @@ import { adoptQueryLang, warmDict } from "./i18n";
 import { openCurrentWeek } from "./lib/weeks";
 
 // до первой отрисовки: данные запуска мини-приложения (Telegram, MAX) и язык из ?lang= (так бот открывает сайт)
-if (!window.racionVK) initMiniApp();
+initMiniApp();
 adoptQueryLang();
 // установленное приложение с идущей неделей открывается сразу на ней, а не на анкете
-const toWeek = !window.racionVK && openCurrentWeek();
+const toWeek = openCurrentWeek();
 
 import { initOffline } from "./lib/offline";
 initAnalytics();
 initOffline();
 if (toWeek) track("pwa_open_week");
 // офлайн-оболочка и список покупок: service worker регистрируется сразу, push подключается к нему же
-if (!window.racionVK && "serviceWorker" in navigator) {
+if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
     navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(() => {});
   });
