@@ -29,14 +29,15 @@ export function hasChosenCountry() {
 }
 
 export function syncPriceCountry(country: string, chosen: boolean) {
-  const attrs = ";path=/;max-age=31536000;samesite=lax";
+  const policy = globalThis.window?.racionVK?.preferenceCookie ?? "samesite=lax";
+  const attrs = ";path=/;max-age=31536000;" + policy;
   document.cookie = "racion_country=" + country + attrs;
   if (chosen) {
     document.cookie = "racion_country_chosen=1" + attrs;
     writeJSON(chosenKey, 1);
   } else {
     // Удаляем оставшийся без страны признак, иначе после перезагрузки он закрепит автоопределение.
-    if (chosenCookie()) document.cookie = "racion_country_chosen=;path=/;max-age=0;samesite=lax";
+    if (chosenCookie()) document.cookie = "racion_country_chosen=;path=/;max-age=0;" + policy;
     removeKey(chosenKey);
   }
 }

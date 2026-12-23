@@ -25,6 +25,7 @@ import { api, ApiError } from "../lib/api";
 import { readTable } from "../lib/table";
 import { dayKey, loadDay, totals } from "../lib/fitness";
 import { forgetWeek } from "../lib/weeks";
+import { GuestWeeks } from "../vk/GuestWeeks";
 import { useAuth } from "../lib/auth";
 import { approx, dateShort, weekRange } from "../lib/format";
 import { track } from "../lib/analytics";
@@ -168,6 +169,7 @@ export function Account() {
   const prefix = lang === "ru" ? "" : "/" + lang;
   if (loading) return null;
   if (!user) {
+    if (window.racionVK && !shared && (!sp.get("tab") || sp.get("tab") === "plans")) return <GuestWeeks />;
     const next = shared ? `${prefix}/me?tab=recipes&import=${encodeURIComponent(shared)}`
       : location.pathname + location.search + location.hash;
     return <Navigate to={prefix + "/login?next=" + encodeURIComponent(next)} replace />;
@@ -708,7 +710,7 @@ export function Account() {
               <small>{t("account.nick.hint")}</small>
             </label>
             <p className="quiz__hint">{t("account.remember")}</p>
-            {admin && (
+            {admin && !window.racionVK && (
               <Link to={prefix + "/admin"} className="btn btn-soft">
                 <Activity size={16} aria-hidden /> {t("admin.title")}
               </Link>

@@ -1,3 +1,4 @@
+import { pageURL } from "../vk/routes";
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, ArrowRight, Check, ChevronRight, Clock, Copy, Flame, Heart, RefreshCw, RotateCcw, Share2, SlidersHorizontal, Users, X } from "lucide-react";
@@ -216,7 +217,7 @@ function Round({ pair, account, defaults }: { pair: string; account?: string; de
       const r = await api.tasteInvite((cards ?? []).map(c => c.id));
       writeJSON(voteKey(r.id), answers);
       track("taste_invite");
-      window.location.assign(path + "/" + r.id);
+      window.location.assign(pageURL(path + "/" + r.id));
     });
   }
   async function share(native: boolean) {
@@ -307,7 +308,7 @@ function Round({ pair, account, defaults }: { pair: string; account?: string; de
       {room?.host && !finished && !waiting && <button className="btn btn-soft btn-sm taste-quick-share" onClick={() => void share(true)}>
         {copied ? <Check size={16}/> : <Share2 size={16}/>} {t(copied ? "taste.copied" : "taste.share")}</button>}
     </header>
-    {!pair && recent && recent.until > Date.now() && <button className="taste-link" onClick={() => location.assign(path + "/" + recent.id)}>{t("taste.resume")}<ArrowRight size={15}/></button>}
+    {!pair && recent && recent.until > Date.now() && <button className="taste-link" onClick={() => location.assign(pageURL(path + "/" + recent.id))}>{t("taste.resume")}<ArrowRight size={15}/></button>}
     {manual && room?.host && !waiting && !finished && <input aria-label={t("potluck.copyHint")} autoFocus readOnly onFocus={e => e.currentTarget.select()} value={shareUrl}/>}
     {notice}
     {missing ? <div className="taste-box"><p>{t("taste.missing")}</p>{restart}</div> :

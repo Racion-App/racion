@@ -237,7 +237,7 @@
   }
   function basket() {
     try {
-      const data = JSON.parse(localStorage.getItem('racion.table') || '[]');
+      const data = JSON.parse(localStorage.getItem((window.racionVK?.storagePrefix || '') + 'racion.table') || '[]');
       return data.slice(0,30).filter(x => typeof x.id === 'string').map(x => ({
         recipeId: x.id, servings: Number.isInteger(x.servings) ? x.servings : 0
       }));

@@ -1,5 +1,14 @@
 [
  {
+  "version": "1.101",
+  "date": "2026-12-23",
+  "title": {"ru": "Полная анкета и каталог в VK", "en": "Full meal planner and recipe catalog in VK"},
+  "items": {
+   "ru": ["В тестовой версии VK меню можно настроить по шагам или на одном экране в режиме «Про». Выбери магазин, укажи бюджет и задай цель для каждого взрослого.", "Из мини-приложения открываются рецепты, подборки, энциклопедия, фитнес и «Мой стол». Недавние недели и отметки покупок сохраняются на устройстве."],
+   "en": ["In the VK test version, plan your week step by step or use Pro mode to see all settings at once. Choose a store, set a budget and pick a goal for each adult.", "Open recipes, collections, the kitchen guide, fitness and My Table directly in the mini app. Recent menus and grocery checkmarks stay on your device."]
+  }
+ },
+ {
   "version": "1.100",
   "date": "2026-12-23",
   "title": {"ru": "Тестируем «Рацион» во ВКонтакте", "en": "Testing Racion in VK"},

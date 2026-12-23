@@ -131,6 +131,7 @@ export function initMiniApp() {
 // haptic — лёгкий отклик под пальцем при отметке покупки; вне мини-приложения ничего.
 export function haptic() {
   try {
+    if (window.racionVK) return window.racionVK.haptic();
     (platform === "telegram" ? window.Telegram?.WebApp : platform === "max" ? window.WebApp : undefined)?.HapticFeedback?.selectionChanged();
   } catch {
     // отклика нет на компьютере: не беда
