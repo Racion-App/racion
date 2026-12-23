@@ -1,5 +1,14 @@
 [
  {
+  "version": "1.100",
+  "date": "2026-12-23",
+  "title": {"ru": "Тестируем «Рацион» во ВКонтакте", "en": "Testing Racion in VK"},
+  "items": {
+   "ru": ["В тестовой версии мини-приложения можно подобрать меню на неделю, заменить блюдо и отметить покупки. У каждого продукта видно, сколько купить и в какие блюда он пойдёт. Меню и отметки доступны в том же браузере на устройстве."],
+   "en": ["The VK mini app is in testing. You can plan a week of meals, swap dishes and check off groceries. Each item shows how much to buy and which dishes use it. You can return to your menu and checklist in the same browser on the same device."]
+  }
+ },
+ {
   "version": "1.99",
   "date": "2026-12-23",
   "title": {"ru": "Страница «Сотрудничество»", "en": "Partnership page"},
