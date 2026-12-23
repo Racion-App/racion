@@ -41,7 +41,10 @@ function withLang(path: string): string {
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   let res: Response;
   try {
-    res = await fetch(withLang(path), { ...init, headers: { "Content-Type": "application/json", ...(init?.headers ?? {}) } });
+    const headers = new Headers({ "Content-Type": "application/json", ...(init?.headers ?? {}) });
+    if (globalThis.window?.racionVK && window.parent !== window && /^\/api\/(?:potlucks|taste)(?:[/?]|$)/.test(path))
+      headers.set("X-Racion-VK", "iframe");
+    res = await fetch(withLang(path), { ...init, headers });
   } catch {
     throw new ApiError(0, tStatic("api.offline"));
   }
