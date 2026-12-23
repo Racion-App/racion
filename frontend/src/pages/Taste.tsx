@@ -221,6 +221,10 @@ function Round({ pair, account, defaults }: { pair: string; account?: string; de
     });
   }
   async function share(native: boolean) {
+    if (native && window.racionVK?.share) {
+      try { await window.racionVK.share(shareUrl); return; }
+      catch { /* fall back to browser sharing or copying */ }
+    }
     if (native && navigator.share) {
       try { await navigator.share({ title: t("taste.pairTitle"), text: t("taste.invite"), url: shareUrl }); return; }
       catch (e) { if (e instanceof Error && e.name === "AbortError") return; }
@@ -267,7 +271,7 @@ function Round({ pair, account, defaults }: { pair: string; account?: string; de
     <strong><Users size={18}/>{t("taste.pair")}</strong>
     <p>{t("taste.pairInfo")}</p>
     <div>
-      {typeof navigator.share === "function" && <button className="btn btn-primary btn-sm" onClick={() => void share(true)}><Share2 size={16}/>{t("taste.share")}</button>}
+      {(window.racionVK?.share || typeof navigator.share === "function") && <button className="btn btn-primary btn-sm" onClick={() => void share(true)}><Share2 size={16}/>{t("taste.share")}</button>}
       <button className="btn btn-soft btn-sm" onClick={() => void share(false)}>{copied ? <Check size={16}/> : <Copy size={16}/>}{t(copied ? "taste.copied" : "taste.copy")}</button>
     </div>
     {manual && <label>{t("potluck.copyHint")}<input autoFocus readOnly onFocus={e => e.currentTarget.select()} value={shareUrl}/></label>}

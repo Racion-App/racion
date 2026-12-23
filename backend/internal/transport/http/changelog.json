@@ -1,5 +1,14 @@
 [
  {
+  "version": "1.102",
+  "date": "2026-12-23",
+  "title": {"ru": "Общий стол и выбор вдвоём в VK", "en": "Shared tables and meal matches in VK"},
+  "items": {
+   "ru": ["В мини-приложении VK можно вернуться к созданному столу или продолжить выбирать блюда вдвоём. Кнопка «Поделиться» открывает отправку приглашения через VK."],
+   "en": ["Return to your shared table or keep choosing meals together in the VK mini app. Use Share to send the invitation through VK."]
+  }
+ },
+ {
   "version": "1.101",
   "date": "2026-12-23",
   "title": {"ru": "Полная анкета и каталог в VK", "en": "Full meal planner and recipe catalog in VK"},
