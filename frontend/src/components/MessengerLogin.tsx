@@ -1,4 +1,3 @@
-import { pageURL } from "../vk/routes";
 import { useEffect, useMemo, useRef, useState, type ReactElement } from "react";
 import { MessageCircle, Send } from "lucide-react";
 import { renderSVG } from "uqr";
@@ -77,7 +76,7 @@ export function MessengerWait({ platform, plan, next, onClose }: { platform: Min
         if (r.status === 200) {
           stop = true;
           track("auth_bot_" + platform);
-          window.location.assign(pageURL(next)); // полная загрузка: сессия уже в cookie, кабинет и шапка подтянут её сами
+          window.location.assign(next); // полная загрузка: сессия уже в cookie, кабинет и шапка подтянут её сами
           return;
         }
         if (r.status === 410 || Date.now() > until) {

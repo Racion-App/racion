@@ -1,4 +1,3 @@
-import { pageURL } from "../vk/routes";
 import { Select } from "../components/Select";
 import { useEffect, useState, type FormEvent } from "react";
 import { ArrowRight, Check, ChevronLeft, ChevronRight, Clock3, Dumbbell, Footprints, Link2, LockKeyhole, Pencil, Plus, RefreshCw, ShoppingBasket, Search as SearchIcon, Timer, Utensils } from "lucide-react";
@@ -16,7 +15,7 @@ import { track } from "../lib/analytics";
 import { activities, dayKey, fields, foodFrom, loadDay, nextDish, rounds, shiftDay, totals, weekOf, type Day, type Entry, type Food } from "../lib/fitness";
 import { readTable, TABLE_MAX, writeTable } from "../lib/table";
 import type { Recipe } from "../lib/types";
-import { localKey, readJSON } from "../lib/storage";
+import { readJSON } from "../lib/storage";
 import { useAuth } from "../lib/auth";
 import "../styles/fitness.scss";
 import "../styles/studio.scss";
@@ -58,7 +57,7 @@ function Menu({ ids, swap, log }: { ids: string[]; swap: (i: number) => void; lo
     const saved = readTable();
     if (!ids.every(id => saved.some(x => x.id === id))) return fail("fit.failed");
     track("fitness_table");
-    location.assign(pageURL(prefix(lang) + "/table"));
+    location.assign(prefix(lang) + "/table");
   };
   return <section className="fit-card fit-menu">
     <h2>{t("fit.menu")}</h2>
@@ -269,7 +268,7 @@ function Diary({ account }: { account: string }) {
   const [removed, undo] = useState<Entry | null>(null);
   const [unsaved, warn] = useState(false);
   const [cache, refresh] = useState<Record<string, Day>>({});
-  const prefixKey = localKey("racion.fitness.v1." + account + ".");
+  const prefixKey = "racion.fitness.v1." + account + ".";
   const { user } = useAuth();
   const defaults = user?.defaults;
   const personal = defaults?.adults === 1 ? defaults.members?.[0]?.kcalTarget || defaults.kcalTarget || 0 : 0;

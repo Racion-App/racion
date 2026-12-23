@@ -41,37 +41,6 @@ func TestPotluckGuestCookie(t *testing.T) {
 	}
 }
 
-func TestEmbeddedParticipant(t *testing.T) {
-	for _, scope := range []string{"potlucks", "taste"} {
-		getActor := potluckActor
-		if scope == "taste" {
-			getActor = tasteActor
-		}
-		path := "/api/" + scope
-		req := httptest.NewRequest(http.MethodGet, "http://racion.app"+path, nil)
-		req.Header.Set("X-Racion-VK", "iframe")
-		req.Header.Set("Sec-Fetch-Site", "same-origin")
-		req.Header.Set("X-Forwarded-Proto", "https")
-		w := httptest.NewRecorder()
-		id := getActor(w, req, true)
-		c := w.Result().Cookies()[0]
-		if !c.HttpOnly || !c.Secure || !c.Partitioned || c.SameSite != http.SameSiteNoneMode || c.Path != path || id == "" {
-			t.Fatalf("incorrect embedded participant attributes for %s", scope)
-		}
-		req.AddCookie(c)
-		if getActor(httptest.NewRecorder(), req, false) != id {
-			t.Fatal("returning embedded participant not recognized")
-		}
-		for _, header := range []string{"X-Racion-VK", "X-Forwarded-Proto", "Sec-Fetch-Site"} {
-			other := req.Clone(req.Context())
-			other.Header.Set(header, "cross-site")
-			if getActor(httptest.NewRecorder(), other, false) != "" {
-				t.Fatalf("partition visible outside embedded scope after changing %s", header)
-			}
-		}
-	}
-}
-
 type guestCountBoards struct {
 	service.PotluckRepo
 	menu planner.PotluckMenu

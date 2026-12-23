@@ -1,3 +1,4 @@
+import { guestMode } from "../lib/storage";
 // Язык интерфейса. Словари живут на сервере в backend/locales/<code>.json и подгружаются по /api/locales/<code>;
 // список языков — /api/locales. Выбор: localStorage (racion.lang) → cookie racion_lang → языки браузера →
 // страна по IP (meta.geoLang, применяется приложением один раз) → ru. Cookie читает бэкенд.
@@ -76,6 +77,7 @@ function fromNavigator(): Lang | null {
 
 // Явный выбор человека (хранилище или cookie) — без него язык считается автоматическим.
 export function storedLang(): Lang | null {
+  if (guestMode()) return "ru";
   const v = readCache<string>(KEY);
   if (isLang(v)) return v;
   try {
@@ -89,7 +91,6 @@ export function storedLang(): Lang | null {
 
 // Язык из адреса: /en, /de/plan/… — префикс главнее браузера и хранилища, иначе ссылка на /en открывала бы русскую версию.
 export function langFromPath(path = location.pathname): Lang | null {
-  if (typeof window !== "undefined" && window.racionVK) path = path.replace(/^\/vk(?=\/|$)/, "");
   const code = path.split("/")[1]?.toLowerCase() ?? "";
   return code === "ru" || LANG_PREFIXES.includes("/" + code) ? code : null;
 }
@@ -111,7 +112,7 @@ export function adoptQueryLang() {
 
 export function persistLang(l: Lang) {
   writeCache(KEY, l);
-  document.cookie = `racion_lang=${l};path=/;max-age=31536000;${globalThis.window?.racionVK?.preferenceCookie ?? "samesite=lax"}`;
+  document.cookie = `racion_lang=${l};path=/;max-age=31536000;samesite=lax`;
   document.documentElement.lang = l;
 }
 
@@ -162,7 +163,7 @@ function localesOnce(): Promise<LocaleMeta[]> {
 export async function warmDict(): Promise<void> {
   // Словарь просим сразу, не дожидаясь списка языков, — тем же адресом, что предзагружен в HTML
   // (без версии): иначе предзагрузка пропадает, а словарь едет вторым кругом после списка.
-  const seg = location.pathname.split("/")[window.racionVK ? 2 : 1] ?? "";
+  const seg = location.pathname.split("/")[1] ?? "";
   const guess = LANG_PREFIXES.includes(`/${seg}`) ? seg : getLang();
   const early = DICTS[guess] || readCache<unknown>(CACHE + guess) ? null : loadDict(guess).catch(() => undefined);
   await localesOnce().catch(() => []);

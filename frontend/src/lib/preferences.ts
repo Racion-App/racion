@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { langCountry } from "../i18n";
 import { DRAFT_KEY } from "./draft";
-import { readJSON, removeKey, writeJSON } from "./storage";
+import { guestMode, readJSON, removeKey, writeJSON } from "./storage";
 
 export type Preferences = { country: string; region: string; lang: string };
 
@@ -23,26 +23,28 @@ const draftCountry = () => readJSON<{ country?: string }>(DRAFT_KEY, {})?.countr
 // SSR запоминает явный ?country= в cookie. У старых анкет признак выбора остался в localStorage.
 // Страна, которую подставили по языку или геолокации, сама по себе выбором не считается.
 export function hasChosenCountry() {
+  if (guestMode()) return true;
   const saved = validCountry(countryCookie());
   return (saved && chosenCookie()) ||
     (readJSON<number>(chosenKey, 0) === 1 && (saved || validCountry(draftCountry())));
 }
 
 export function syncPriceCountry(country: string, chosen: boolean) {
-  const policy = globalThis.window?.racionVK?.preferenceCookie ?? "samesite=lax";
-  const attrs = ";path=/;max-age=31536000;" + policy;
+  if (guestMode()) return;
+  const attrs = ";path=/;max-age=31536000;samesite=lax";
   document.cookie = "racion_country=" + country + attrs;
   if (chosen) {
     document.cookie = "racion_country_chosen=1" + attrs;
     writeJSON(chosenKey, 1);
   } else {
     // Удаляем оставшийся без страны признак, иначе после перезагрузки он закрепит автоопределение.
-    if (chosenCookie()) document.cookie = "racion_country_chosen=;path=/;max-age=0;" + policy;
+    if (chosenCookie()) document.cookie = "racion_country_chosen=;path=/;max-age=0;samesite=lax";
     removeKey(chosenKey);
   }
 }
 
 export function priceCountry(lang: string) {
+  if (guestMode()) return draftCountry() || "RU";
   const cookie = countryCookie();
   if (validCountry(cookie)) return cookie;
   const draft = draftCountry();

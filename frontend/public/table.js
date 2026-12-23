@@ -2,7 +2,7 @@
 // внизу появляется полоса со счётчиком и ссылкой на /table, где стол превращается в список покупок.
 // Приложение читает то же хранилище, поэтому страница стола — обычный экран React.
 (function () {
-  var KEY = (window.racionVK?.storagePrefix || "") + "racion.table";
+  var KEY = "racion.table";
 
   // «Мой стол» загружает блюда после запуска React. Пропускаем анимацию
   // между документами, пока у браузера нет готового кадра для /table.
@@ -79,7 +79,7 @@
       if (message) return;
       paint();
       window.dispatchEvent(new Event("racion:table-start"));
-      location.assign(window.racionVK?.url(start.dataset.tableHref) || start.dataset.tableHref);
+      location.assign(start.dataset.tableHref);
     });
   }
 

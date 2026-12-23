@@ -1,10 +1,12 @@
 import { defineConfig } from "vite";
+import react from "@vitejs/plugin-react";
 
-// One synchronous bootstrap for both server-rendered pages and the regular React app.
+// Keep the site's stable app.js/app.css and offline shell independent of VK.
 export default defineConfig({
+  plugins: [react()],
   build: {
     emptyOutDir: false,
     copyPublicDir: false,
-    lib: { entry: "src/vk/platform.ts", formats: ["iife"], name: "RacionVK", fileName: () => "assets/vk-shell.js" },
+    rollupOptions: { input: "vk.html" },
   },
 });

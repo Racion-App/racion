@@ -1,9 +1,8 @@
 // Офлайн-очередь отметок «куплено»: без сети отметка ложится в localStorage и уходит на сервер,
 // когда сеть вернётся (событие online или следующий запуск). Порядок сохраняется, дубли по позиции схлопываются.
 import { api } from "./api";
-import { localKey } from "./storage";
 
-const KEY = localKey("racion.pending.checks");
+const KEY = "racion.pending.checks";
 type Pending = { planId: string; itemId: string; checked: boolean; name?: string; qty?: string; cost?: number };
 
 function read(): Pending[] {

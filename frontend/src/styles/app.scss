@@ -3112,22 +3112,3 @@ button.fastcal__day { width: 100%; padding: 0; font: inherit; color: inherit; cu
 @import "budget-examples";
 @import "collection-navigation";
 @import "preferences";
-
-// VK сообщает отступы своей панели отдельно от системных вырезов экрана.
-html.in-vk {
-  --r-safe-top: max(var(--vk-top, 0px), env(safe-area-inset-top, 0px));
-  --r-safe-bottom: max(var(--vk-bottom, 0px), env(safe-area-inset-bottom, 0px));
-  body { padding: var(--r-safe-top) var(--vk-right, 0px) 0 var(--vk-left, 0px); }
-  #root { min-height: calc(100dvh - var(--r-safe-top)); }
-  @media screen and (max-width: 860px) {
-    .showcase { --sc-dock: calc(65px + var(--r-safe-bottom)); }
-    .sc-head .sc-tabs {
-      padding-bottom: var(--r-safe-bottom);
-      padding-inline: max(4px, env(safe-area-inset-left), var(--vk-left, 0px)) max(4px, env(safe-area-inset-right), var(--vk-right, 0px));
-    }
-    #root > .quiz-site--flow {
-      height: calc(100dvh - var(--r-safe-top));
-      --sc-dock: calc(var(--quiz-tab-height) + 1px + var(--r-safe-bottom));
-    }
-  }
-}

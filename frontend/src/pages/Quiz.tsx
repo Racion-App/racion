@@ -30,7 +30,7 @@ import { rememberNames } from "../lib/names";
 import { readDraft } from "../lib/draft";
 import { approx, money, weekRange } from "../lib/format";
 import { lastWeekSummary, nextWeekStart } from "../lib/weeks";
-import type { Child, Member, Meta, OccasionView, Params, PlanSummary, Recipe } from "../lib/types";
+import type { Child, Member, Meta, OccasionView, Params, Plan, PlanSummary, Recipe } from "../lib/types";
 import { storesForRegion } from "../lib/types";
 import { useAuth } from "../lib/auth";
 import { memoryFor } from "../lib/tasteMemory";
@@ -40,8 +40,8 @@ import { editAdult, editChild, presetKcal } from "../lib/familyEnergy";
 import { HomeFeatures } from "../components/HomeFeatures";
 
 const KEY = "racion.quiz.v4";
-const REGION_KEY = localKey("racion.region.chosen"); // регион выбрали или убрали сами: по IP больше не подставляем
-const PREFILL_KEY = localKey("racion.quiz.prefilled"); // id аккаунта, чьи ответы уже подставлены в черновик
+const REGION_KEY = "racion.region.chosen"; // регион выбрали или убрали сами: по IP больше не подставляем
+const PREFILL_KEY = "racion.quiz.prefilled"; // id аккаунта, чьи ответы уже подставлены в черновик
 const STEPS = 7;
 
 const DEFAULTS: Params = {
@@ -111,7 +111,16 @@ function nextMondays(n: number, lang: Lang, thisWeek: string, nextWeek: string) 
 // подсказки из справочника в валюте выбранной страны.
 const rubleBudgets = [400, 700, 1000, 1400];
 
-export function Quiz() {
+type CompactPlanner = {
+  hidden: boolean;
+  header: React.ReactNode;
+  navigation: React.ReactNode;
+  cover: (week: string) => React.ReactNode;
+  onPlan: (plan: Plan) => void;
+  onBusy: (busy: boolean) => void;
+};
+
+export function Quiz({ compact }: { compact?: CompactPlanner }) {
   const nav = useNavigate();
   const { user } = useAuth();
   const { t, tn, lang } = useT();
@@ -167,7 +176,7 @@ export function Quiz() {
   const [budgetEntry] = useState(() => readBudgetEntry(sp));
   const [fromCuisine] = useState(() => cuisineEntry(sp));
   const [budgetVariant] = useState(() => {
-    if (lang !== "ru") return null;
+    if (compact || lang !== "ru") return null;
     try {
       const key = "racion.budget-entry.v1";
       const saved = localStorage.getItem(key);
@@ -241,6 +250,9 @@ export function Quiz() {
   const [focusKid, setFocusKid] = useState<number | null>(null);
   const kidShown = useRef(false);
   const [busy, setBusy] = useState(false);
+  const standalone = !!compact;
+  const notifyBusy = compact?.onBusy;
+  useLayoutEffect(() => { notifyBusy?.(busy); }, [busy, notifyBusy]);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const submitErrorRef = useRef<HTMLParagraphElement>(null);
@@ -303,8 +315,8 @@ export function Quiz() {
   // события (сезонные первыми) и пресет недели по ?event=lent; неделя из коллекции по ?collection=id
   const [occasions, setOccasions] = useState<OccasionView[]>([]);
   useEffect(() => {
-    api.occasions(lang).then(setOccasions).catch(() => setOccasions([]));
-  }, [lang]);
+    if (!standalone) api.occasions(lang).then(setOccasions).catch(() => setOccasions([]));
+  }, [lang, standalone]);
   const eventId = sp.get("event");
   const eventPreset = eventId ? occasions.find((o) => o.id === eventId && o.kind === "week") : undefined;
   // Пресет действует только на эту неделю: в черновик (localStorage) уходят ответы до пресета,
@@ -325,17 +337,14 @@ export function Quiz() {
   useEffect(() => {
     if (!user) {
       setLastPlan(lastWeekSummary());
-      if (!window.racionVK) return;
-      const imported = () => setLastPlan(lastWeekSummary());
-      window.addEventListener("racion:week-imported", imported);
-      return () => window.removeEventListener("racion:week-imported", imported);
+      return;
     }
     api.myPlans().then((list) => setLastPlan(list.find((x) => !x.occasion) ?? lastWeekSummary())).catch(() => setLastPlan(lastWeekSummary()));
   }, [user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const nextStart = nextWeekStart(lastPlan?.startDate);
   const quickButton = useRef<HTMLButtonElement>(null);
   const quickSeen = useRef(false);
-  const showQuickStart = home && !sharedDishes.length && !!lastPlan && !eventPreset && !p.collection && !budgetEntry;
+  const showQuickStart = !compact && home && !sharedDishes.length && !!lastPlan && !eventPreset && !p.collection && !budgetEntry;
   const testBudgetLink = lang === "ru" && home && !budgetEntry && !p.collection && !sp.has("event") && !sp.has("collection");
   const budgetSeen = useRef(false);
   useEffect(() => {
@@ -421,7 +430,7 @@ export function Quiz() {
     if (!meta?.geoRegion || p.region || meta.geoCountry !== p.country) return;
     let chosen = false;
     try {
-      chosen = localStorage.getItem(REGION_KEY) === "1";
+      chosen = localStorage.getItem(localKey(REGION_KEY)) === "1";
     } catch {
       // приватный режим
     }
@@ -530,7 +539,7 @@ export function Quiz() {
   };
   const changeMode = (nextPro: boolean) => {
     if (busy || nextPro === pro) return;
-    try { localStorage.setItem(quizModeKey, nextPro ? "pro" : "steps"); } catch { /* только в этой вкладке */ }
+    try { localStorage.setItem(localKey(quizModeKey), nextPro ? "pro" : "steps"); } catch { /* только в этой вкладке */ }
     const next = new URLSearchParams(sp);
     next.delete("mode");
     if (sp.has("mode")) setSp(next, { replace: true, state: sharedState });
@@ -660,7 +669,8 @@ export function Quiz() {
       } : {};
       track("plan_created", { ...entry, ...recipeResult, mode: pro ? "pro" : "steps", id: plan.id, cost: plan.totals.cost, ...(kidEntry && { source: kidEntry.source, age: kidEntry.age }) });
       if (user) api.updateMe({ defaults: p }).catch(() => {});
-      nav(localizedPath(lang, `/plan/${plan.id}`), { state: { plan } });
+      if (compact) compact.onPlan(plan);
+      else nav(localizedPath(lang, `/plan/${plan.id}`), { state: { plan } });
     } catch (e) {
       setSubmitError((e as Error).message);
       setBusy(false);
@@ -992,6 +1002,18 @@ export function Quiz() {
       </div>
   </>;
 
+  if (compact) return (
+    <div ref={siteRef} hidden={compact.hidden} className={home ? "showcase quiz-site" : "showcase quiz-site quiz-site--flow"}>
+      <div className={"shell quiz-shell" + (home ? " quiz-shell--home" : " quiz-shell--flow") + (pro ? " quiz-shell--pro" : "")}>
+        {compact.header}
+        <main className={home ? "home-stage" : "quiz-focus"}>
+          {home && compact.cover(weekRange(selectedWeek.iso, lang))}
+          <div id="home-planner" className="home-planner">{form}</div>
+        </main>
+      </div>
+      {compact.navigation}
+    </div>
+  );
   return (
     <div ref={siteRef} className={home ? "showcase quiz-site" : "showcase quiz-site quiz-site--flow"}>
       <div className={"shell quiz-shell" + (home ? " quiz-shell--home" : " quiz-shell--flow") + (pro ? " quiz-shell--pro" : "")}>
