@@ -224,6 +224,35 @@ func withChefRecipes(cards []recipeCard, q string, filters service.ActiveFilters
 	return cards
 }
 
+// A guide is for the whole dish. Send only the visible page's instructions,
+// never substitute a serving size or expose unneeded source image metadata.
+type miniGuide struct {
+	Slug        string   `json:"slug"`
+	Ingredients []string `json:"ingredients"`
+	Steps       []string `json:"steps"`
+	Source      string   `json:"source"`
+}
+
+type miniCard struct {
+	recipeCard
+	Instructions *miniGuide `json:"guide,omitempty"`
+}
+
+func miniCards(cards []recipeCard) []miniCard {
+	items := make([]miniCard, len(cards))
+	for i, card := range cards {
+		items[i].recipeCard = card
+		if !card.Guide {
+			continue
+		}
+		if idx, ok := chefs.bySlug[strings.TrimPrefix(card.Href, chefPath+"/")]; ok {
+			d := chefs.recipes[idx]
+			items[i].Instructions = &miniGuide{d.Slug, d.Ingredients, d.Steps, d.Source}
+		}
+	}
+	return items
+}
+
 type chefFacet struct {
 	Label, Href string
 	N           int

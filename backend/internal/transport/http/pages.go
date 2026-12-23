@@ -369,39 +369,8 @@ func rememberCountry(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func (s *Server) recipesPage(w http.ResponseWriter, r *http.Request) {
-	pl, ok := s.localeFromPath(r)
-	if !ok {
-		s.notFoundPage(w, r)
-		return
-	}
-	rememberCountry(w, r)
-	q := strings.TrimSpace(r.URL.Query().Get("q"))
-	if len(q) > 80 {
-		q = q[:80]
-	}
-	// старые ссылки вида ?f=pp
-	legacy := r.URL.Query().Get("f")
-	active := catalogSelection(r)
-	// «есть дома»: продукты приходят id из ссылок или названием из поля ввода
-	if hv := s.svc.Catalog.ResolveHave(r.URL.Query()["have"], pl.L); len(hv) > 0 {
-		active["have"] = hv
-	}
-	switch legacy {
-	case "breakfast", "lunch", "dinner", "snack":
-		active["slot"] = []string{legacy}
-	case "pp", "soup", "salad":
-		active["tag"] = append(active["tag"], legacy)
-	case "kids":
-		active["tag"] = append(active["tag"], "kidmenu")
-	case "quick":
-		active["time"] = []string{"20"}
-	}
-	page, _ := strconv.Atoi(r.URL.Query().Get("p"))
-	if page < 1 {
-		page = 1
-	}
-
+// catalogCards orders the same set of recipes before HTML or mini app pagination.
+func (s *Server) catalogCards(pl pageLocale, q string, active service.ActiveFilters) ([]recipeCard, bool) {
 	// по запросу находим и банки: «огурцы на зиму» не должны вести в пустой список
 	match := active
 	if q != "" {
@@ -464,7 +433,44 @@ func (s *Server) recipesPage(w http.ResponseWriter, r *http.Request) {
 	if pl.L == i18n.RU {
 		all = withChefRecipes(all, q, active, scores)
 	}
-	mixed := len(all) > regular
+	return all, len(all) > regular
+}
+
+func (s *Server) recipesPage(w http.ResponseWriter, r *http.Request) {
+	pl, ok := s.localeFromPath(r)
+	if !ok {
+		s.notFoundPage(w, r)
+		return
+	}
+	rememberCountry(w, r)
+	q := strings.TrimSpace(r.URL.Query().Get("q"))
+	if len(q) > 80 {
+		q = q[:80]
+	}
+	// старые ссылки вида ?f=pp
+	legacy := r.URL.Query().Get("f")
+	active := catalogSelection(r)
+	// «есть дома»: продукты приходят id из ссылок или названием из поля ввода
+	if hv := s.svc.Catalog.ResolveHave(r.URL.Query()["have"], pl.L); len(hv) > 0 {
+		active["have"] = hv
+	}
+	switch legacy {
+	case "breakfast", "lunch", "dinner", "snack":
+		active["slot"] = []string{legacy}
+	case "pp", "soup", "salad":
+		active["tag"] = append(active["tag"], legacy)
+	case "kids":
+		active["tag"] = append(active["tag"], "kidmenu")
+	case "quick":
+		active["time"] = []string{"20"}
+	}
+	page, _ := strconv.Atoi(r.URL.Query().Get("p"))
+	if page < 1 {
+		page = 1
+	}
+
+	have := active["have"]
+	all, mixed := s.catalogCards(pl, q, active)
 	total := len(all)
 	pages := (total + perPage - 1) / perPage
 	if pages == 0 {
@@ -896,19 +902,29 @@ func (s *Server) recipesAPI(w http.ResponseWriter, r *http.Request) {
 	} else if slot := r.URL.Query().Get("slot"); slot != "" {
 		active["slot"] = []string{slot}
 	}
-	var pool []planner.Recipe
-	for _, rc := range s.catalog.Recipes {
-		if s.svc.Catalog.Matches(rc, active, pl.Country) {
-			pool = append(pool, rc)
+	// Only the new mini app knows how to display a guide without a planner ID.
+	includeGuides := withFilters && r.URL.Query().Get("guides") == "1"
+	var out []recipeCard
+	if includeGuides {
+		if len(q) > 80 {
+			q = q[:80]
 		}
-	}
-	pool = s.svc.Catalog.Search(q, pool, l)
-	out := make([]recipeCard, 0, len(pool))
-	for _, rc := range pool {
-		out = append(out, s.card(rc, pl))
-	}
-	if q == "" {
-		sort.Slice(out, func(i, j int) bool { return out[i].Title < out[j].Title })
+		out, _ = s.catalogCards(pl, q, active)
+	} else {
+		var pool []planner.Recipe
+		for _, rc := range s.catalog.Recipes {
+			if s.svc.Catalog.Matches(rc, active, pl.Country) {
+				pool = append(pool, rc)
+			}
+		}
+		pool = s.svc.Catalog.Search(q, pool, l)
+		out = make([]recipeCard, 0, len(pool))
+		for _, rc := range pool {
+			out = append(out, s.card(rc, pl))
+		}
+		if q == "" {
+			sort.Slice(out, func(i, j int) bool { return out[i].Title < out[j].Title })
+		}
 	}
 	// Постраничность: без неё ответ на весь каталог весит больше мегабайта, и публичным его не сделать.
 	total := len(out)
@@ -923,6 +939,9 @@ func (s *Server) recipesAPI(w http.ResponseWriter, r *http.Request) {
 		end = total
 	}
 	result := map[string]any{"total": total, "offset": offset, "limit": limit, "items": out[offset:end]}
+	if includeGuides {
+		result["items"] = miniCards(out[offset:end])
+	}
 	if withFilters && offset == 0 {
 		result["filters"] = catalogGroups(pl)
 	}

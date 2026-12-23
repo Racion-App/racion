@@ -1,6 +1,7 @@
 import type { Dish, Plan, Recipe, ShopItem } from "../lib/types";
 
-export type Card = { ID: string; Title: string; Image: string; TimeLabel: string; KcalLabel: string; Slot_: string; Money: string };
+export type Guide = { slug: string; ingredients: string[]; steps: string[]; source: string };
+export type Card = { guide?: Guide; SelectionLabel: string; Href: string; ID: string; Title: string; Image: string; TimeLabel: string; KcalLabel: string; Slot_: string; Money: string };
 export type Filters = Record<string, string[]>;
 export type Group = { param: string; label: string; multiple: boolean; options: { id: string; label: string }[] };
 type Results = { items: Card[] | null; total: number; filters?: Group[] };
@@ -31,7 +32,7 @@ export const recipe = (id: string, country: string, signal: AbortSignal) =>
   api<Recipe>("recipes/" + encodeURIComponent(id) + "?country=" + encodeURIComponent(country), undefined, signal);
 
 export function search(q: string, filters: Filters, country: string, offset: number, signal: AbortSignal) {
-  const args = new URLSearchParams({ view: "mini", q, country, limit: "18", offset: String(offset) });
+  const args = new URLSearchParams({ view: "mini", guides: "1", q, country, limit: "18", offset: String(offset) });
   for (const [param, values] of Object.entries(filters)) for (const value of values) args.append(param, value);
   return api<Results>("recipes?" + args, undefined, signal);
 }

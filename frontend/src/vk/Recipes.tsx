@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, ChefHat, Search, Share2, SlidersHorizontal, X } from "lucide-react";
 import type { Recipe } from "../lib/types";
-import { amount, type Card, type Group, type Filters, num, recipe, search, toggle } from "./data";
+import { amount, type Card, type Guide, type Group, type Filters, num, recipe, search, toggle } from "./data";
 import { currencySymbol } from "../lib/preferences";
 import { shareRecipe } from "./platform";
 
-export type Selection = { id: string; scale: number; leftover?: boolean; country?: string };
+export type Selection = { id: string; scale: number; leftover?: boolean; country?: string; guide?: Guide & { title: string; image: string } };
 export type OpenRecipe = (selection: Selection) => void;
 
 export function Photo({ url }: { url?: string }) {
@@ -81,8 +81,10 @@ export function Catalog({ open, country }: { open: OpenRecipe; country: string }
       </button></div>
     </dialog>
     <div className="grid">{items.map(r =>
-      <button className="card tile" key={r.ID} onClick={() => open({ id: r.ID, scale: 1, country })}>
-        <Photo url={r.Image}/><b>{r.Title}</b><small>{r.TimeLabel} · {r.KcalLabel}</small>
+      <button className="card tile" key={r.ID || r.Href} onClick={() => open({
+        id: r.ID, scale: 1, country, guide: r.guide && { ...r.guide, title: r.Title, image: r.Image },
+      })}>
+        <Photo url={r.Image}/><b>{r.Title}</b><small>{r.guide ? r.SelectionLabel : [r.TimeLabel, r.KcalLabel].filter(Boolean).join(" · ")}</small>
         {r.Money && <strong>{r.Money}</strong>}
       </button>)}</div>
     {busy ? <p role="status" className="hint">Ищем рецепты…</p> : error ?
@@ -94,45 +96,58 @@ export function Catalog({ open, country }: { open: OpenRecipe; country: string }
 
 export function RecipeSheet({ selected, country, close }: { selected: Selection; country: string; close: () => void }) {
   const modal = useRef<HTMLDialogElement>(null);
-  const [dish, setDish] = useState<Recipe>();
+  const [dish, setDish] = useState<Recipe & { jar?: number }>();
   const [notice, setNotice] = useState("");
   const [error, setError] = useState(false);
   const [retry, setRetry] = useState(0);
-  const { id, scale, leftover } = selected;
+  const { id, scale, leftover, guide } = selected;
   useEffect(() => {
     const node = modal.current!;
     node.showModal();
     return () => node.close();
   }, []);
   useEffect(() => {
+    if (guide) return;
     const controller = new AbortController();
     setError(false);
     recipe(id, country, controller.signal).then(setDish).catch(() => { if (!controller.signal.aborted) setError(true); });
     return () => controller.abort();
-  }, [id, retry, country]);
+  }, [id, retry, country, guide]);
 
   return <dialog ref={modal} aria-label="Рецепт" onCancel={event => { event.preventDefault(); close(); }}>
     <div className="sheetHead row">
       <button onClick={close}><ArrowLeft size={20}/>Назад</button>
-      {dish && <button aria-label="Поделиться рецептом" onClick={() => {
+      {(dish || guide) && <button aria-label="Поделиться рецептом" onClick={() => {
         setNotice("");
-        void shareRecipe(id).then(setNotice).catch(e => {
+        void shareRecipe(id, guide?.slug).then(setNotice).catch(e => {
           if (e?.name !== "AbortError") setNotice("Не удалось поделиться рецептом");
         });
       }}><Share2 size={19}/>Поделиться</button>}
     </div>
     {notice && <p className="hint" role="status">{notice}</p>}
-    {error ? <button className="textbtn" onClick={() => setRetry(retry + 1)}>Не удалось загрузить. Повторить</button>
+    {guide ? <>
+      <Photo url={guide.image}/>
+      <div className="detail">
+        <small>Шеф Марат</small>
+        <h1>{guide.title}</h1>
+        <h2>Ингредиенты на всё блюдо</h2>
+        <ul>{guide.ingredients.map((line, i) => <li className="row" key={i}>{line}</li>)}</ul>
+        <h2>Как приготовить</h2>
+        <ol>{guide.steps.map((step, i) => <li key={i}>{step}</li>)}</ol>
+        {guide.source.startsWith("https://") &&
+          <a target="_blank" rel="noopener noreferrer" href={guide.source}>Источник · Шеф Марат</a>}
+      </div>
+    </> : error ? <button className="textbtn" onClick={() => setRetry(retry + 1)}>Не удалось загрузить. Повторить</button>
       : !dish ? <p role="status" className="hint">Загружаем рецепт…</p> : <>
       <Photo url={dish.image}/>
       <div className="detail">
-        <small>{dish.slotLabel} · {dish.timeMin} мин</small>
+        <small>{dish.jar ? `Банка ${num(dish.jar)} л` : dish.slotLabel} · {dish.timeMin} мин</small>
         <h1>{dish.title}</h1>
-        <b>{Math.round(dish.kcal)} ккал · ≈ {dish.cost.toLocaleString("ru-RU", {maximumFractionDigits: 2})} {currencySymbol(country)} за порцию</b>
+        <b>{Math.round(dish.kcal)} ккал · ≈ {dish.cost.toLocaleString("ru-RU", {maximumFractionDigits: 2})} {currencySymbol(country)} за {dish.jar ? "банку" : "порцию"}</b>
         <small>Белки {num(dish.protein)} г · Жиры {num(dish.fat)} г · Углеводы {num(dish.carb)} г</small>
         <p>{dish.description}</p>
         <h2>Ингредиенты</h2>
-        <small>{leftover ? "На сегодня из готового блюда" : "Количество порций"} · {num(scale)}</small>
+        <small>{dish.jar ? `На банку ${num(dish.jar)} л` : <>{leftover ? "На сегодня из готового блюда" : "Количество порций"} · {num(scale)}</>}</small>
         <ul>{dish.ingredients.map((ing, i) => <li key={i} className="row">{ing.name}<b>{amount(ing.amount * scale, ing.unit)}</b></li>)}</ul>
         <h2>Как приготовить</h2>
         <ol>{dish.steps.map((step, i) => <li key={i}>{step}</li>)}</ol>
