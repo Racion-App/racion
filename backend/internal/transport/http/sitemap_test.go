@@ -88,6 +88,14 @@ func TestSitemapUsesReloadedCatalog(t *testing.T) {
 		if !strings.Contains(body, "/de/collection/drinks") || strings.Contains(body, "/uk/collection/drinks") || strings.Contains(body, "/de/developers") {
 			t.Errorf("%s sitemap alternates do not match the translations", lang)
 		}
+		if strings.Contains(body, "<loc>https://example.test/partnership</loc>") != (lang == "ru") {
+			t.Errorf("%s sitemap has incorrect partnership page availability", lang)
+		}
+		for _, other := range i18n.Langs {
+			if other != i18n.RU && strings.Contains(body, prefix(other)+partnershipPath) {
+				t.Errorf("%s sitemap links to a nonexistent %s partnership page", lang, other)
+			}
+		}
 	}
 	if body := render("uk"); strings.Contains(body, "/collection/drinks") || strings.Contains(body, "/developers") {
 		t.Error("sitemap includes pages using fallback text")
