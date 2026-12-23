@@ -43,6 +43,7 @@ test("Мини-приложение обращается к гостевому A
   assert.deepEqual(JSON.parse(calls.mock.calls[1].arguments[1].body),
     { day: 3, slot: "lunch", current: "borsch", swaps: 2, scheduleEdits: 0 });
   const params = calls.mock.calls[2].arguments[0].searchParams;
+  assert.equal(params.get("guides"), "1");
   assert.equal(params.get("offset"), "18");
   assert.equal(params.get("eq"), "airfryer");
   assert.equal(params.get("country"), "KZ");

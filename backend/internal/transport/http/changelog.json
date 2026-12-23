@@ -1,5 +1,14 @@
 [
  {
+  "version": "1.104",
+  "date": "2026-12-23",
+  "title": {"ru": "Рецепты шефа Марата в VK", "en": "Chef Marat’s recipes in VK"},
+  "items": {
+   "ru": ["В поиске VK появились 310 рецептов шефа Марата. В карточке видны ингредиенты на всё блюдо, шаги приготовления и ссылка на автора."],
+   "en": ["VK search now includes 310 recipes by Chef Marat. Open a recipe to see the ingredients for the whole dish, cooking steps and a link to the author."]
+  }
+ },
+ {
   "version": "1.103",
   "date": "2026-12-23",
   "title": {"ru": "Меню, рецепты и покупки в VK", "en": "Menus, recipes and shopping in VK"},

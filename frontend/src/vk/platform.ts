@@ -51,8 +51,10 @@ export function haptic() {
   if (bridge.isWebView()) void bridge.send("VKWebAppTapticSelectionChanged").catch(() => {});
 }
 
-export async function shareRecipe(id: string) {
-  const link = "https://racion.app/recipe/" + encodeURIComponent(id);
+export async function shareRecipe(id: string, guideSlug?: string) {
+  const link = guideSlug
+    ? "https://racion.app/recipes/chef/shef-marat/" + encodeURIComponent(guideSlug)
+    : "https://racion.app/recipe/" + encodeURIComponent(id);
   if (embedded) {
     await bridge.send("VKWebAppShare", { link });
   } else if (navigator.share) {
