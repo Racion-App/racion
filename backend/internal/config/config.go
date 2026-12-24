@@ -13,6 +13,7 @@ type Config struct {
 	LogLevel        string // debug | info | warn | error
 	LogFormat       string // json | console
 	BaseURL         string // публичный адрес сайта для canonical и sitemap; пусто — из заголовков запроса
+	FullOptOutRU    bool
 	MetrikaOptOutRU bool   // региональный режим после проверки основания для передачи данных
 	MetrikaID       string // счётчик Яндекс Метрики на SSR-страницах; пусто — не подключать
 	MetrikaToken    string // OAuth-токен с правом metrika:read для сводки дня в админке; пусто — сводки нет
@@ -83,6 +84,7 @@ func Load() Config {
 		LogFormat:       env("LOG_FORMAT", "json"),
 		BaseURL:         env("BASE_URL", ""),
 		VKMiniAppSecret: strings.TrimSpace(env("VK_MINI_APP_SECRET", "")),
+		FullOptOutRU:    env("ANALYTICS_OPT_OUT_RU", "0") == "1",
 		MetrikaOptOutRU: env("METRIKA_OPT_OUT_RU", "0") == "1",
 		MetrikaID:       env("METRIKA_ID", ""),
 		MetrikaToken:    env("METRIKA_TOKEN", ""),

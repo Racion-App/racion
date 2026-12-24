@@ -310,6 +310,7 @@ func main() {
 			OAuth:           oauthReg,
 			VKMiniAppSecret: cfg.VKMiniAppSecret,
 			BaseURL:         cfg.BaseURL,
+			FullOptOutRU:    cfg.FullOptOutRU,
 			MetrikaOptOutRU: cfg.MetrikaOptOutRU,
 			Metrika:         cfg.MetrikaID, Contact: cfg.LegalEmail, Images: cfg.ImagesDir,
 			Logs: ring, Quota: store.APIUsage, Stats: stats,

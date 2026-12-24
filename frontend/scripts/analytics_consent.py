@@ -58,10 +58,13 @@ def run(browser, library, slow=True):
         page.evaluate("racionGaEvent('quiz_step', {step:2})")
         assert not network and page.evaluate('!window.ym && !window.dataLayer')
         if not legacy:
+            page.locator('[data-c="settings"]').click()
             page.locator('[data-c="0"]').click()
             page.reload()
             assert not page.locator('.consent').count() and not network
-    page.locator('[data-c="1"]').click()
+    page.locator('[data-c="settings"]').click()
+    page.locator('[data-switch="extra"]').click()
+    page.locator('[data-c="save"]').click()
     page.wait_for_timeout(160)
     assert sorted(tags()) == ['mc.yandex.ru', 'www.googletagmanager.com'], tags()
     if not slow:
@@ -136,7 +139,7 @@ def run(browser, library, slow=True):
 
 
 def opt_out(browser):
-    """Проверяем оба режима с заменой внешних тегов и ответа о регионе."""
+    """Проверяем все режимы с заменой внешних тегов и ответа о регионе."""
     ctx = browser.new_context(locale='ru', service_workers='block', viewport={'width': 390, 'height': 820})
     visits, scripts, checks, late = [], [], [], []
     mode = 'ru'
@@ -160,7 +163,7 @@ def opt_out(browser):
                     return
                 if mode == 'error':
                     return route.fulfill(status=503)
-                return route.fulfill(json={'basicMetrika': mode == 'ru'})
+                return route.fulfill(json={'basicMetrika': mode == 'ru', 'fullAnalytics': mode == 'full'})
             if u.path == '/api/events':
                 assert not any(k in req.all_headers() for k in ('cookie', 'referer'))
                 assert req.post_data_json == {'sid': 'anon', 'events': [{'name': 'public_page_view'}]}
@@ -178,12 +181,23 @@ def opt_out(browser):
     p.goto(url)
     p.wait_for_function('window.ym?.a?.length === 2')
     assert p.evaluate("!window.dataLayer && !document.cookie.includes('racion_analytics=1')")
-    assert 'Вебвизор' in p.locator('.consent').inner_text()
+    assert 'Яндекс Метрика' in p.locator('.consent').inner_text()
+    assert p.locator('[data-c="ok"]').inner_text() == 'Хорошо'
+    p.locator('[data-c="settings"]').click()
+    panel = p.locator('dialog.analytics-settings')
+    assert panel.is_visible()
+    assert panel.locator('[data-switch="site"]').get_attribute('aria-checked') == 'true'
+    assert panel.locator('[data-switch="extra"]').get_attribute('aria-checked') == 'false'
+    p.keyboard.press('Escape')
+    assert not panel.count() and p.locator('.consent').is_visible()
     opts = p.evaluate('ym.a[0][2]')
     assert not any(opts[k] for k in ('webvisor', 'clickmap', 'accurateTrackBounce', 'trackLinks'))
     p.evaluate("racionYmGoal('quiz_step_1'); racionGaEvent('quiz_step', {step:1})")
     assert p.evaluate('ym.a.length') == 2 and len(visits) == 1
-    p.locator('[data-c="1"]').click()
+    p.locator('[data-change-analytics]').click()
+    panel.locator('[data-switch="extra"]').click()
+    assert not p.evaluate('!!window.dataLayer')
+    panel.locator('[data-c="save"]').click()
     p.wait_for_function('window.dataLayer?.length')
     assert p.evaluate("ym.a.filter(a=>a[1]==='hit').length") == 1 and len(visits) == 1
     assert p.evaluate("dataLayer.filter(a=>a[1]==='page_view').length") == 1
@@ -208,6 +222,7 @@ def opt_out(browser):
             p.evaluate('localStorage.setItem("racion.sid", "test")')
         else:
             assert p.evaluate('!window.ym && !window.dataLayer')
+        p.locator('[data-c="settings"]').click()
         p.locator('[data-c="0"]').click()
         if mode == 'late':
             late.pop().fulfill(json={'basicMetrika': True})
@@ -221,6 +236,81 @@ def opt_out(browser):
         p.reload()
         assert baseline == (len(scripts), len(visits), len(checks))
 
+    for mode in ('off', 'late', 'error', 'full'):
+        ctx.clear_cookies()
+        script_count = len(scripts)
+        views = len(visits)
+        p.goto(url)
+        p.wait_for_timeout(140)
+        if mode == 'full':
+            p.wait_for_function('window.ym?.a?.[0][2].webvisor === true && window.dataLayer?.length')
+            assert 'Включены' in p.locator('.consent').inner_text()
+            assert p.evaluate('racionAnalyticsChoice()') == 'pending'
+            assert len(scripts) == script_count + 2
+            assert not any(c['name'].startswith('racion_analytics') for c in ctx.cookies())
+            p.locator('[data-c="settings"]').click()
+            assert panel.locator('[data-switch="extra"]').get_attribute('aria-checked') == 'true'
+            p.keyboard.press('Escape')
+        else:
+            assert len(scripts) == script_count
+        p.locator('[data-c="ok"]').click()
+        assert p.evaluate('racionAnalyticsChoice()') == 'granted' and not p.locator('.consent').count()
+        if mode == 'late':
+            late.pop().fulfill(json={'fullAnalytics': True})
+        p.wait_for_function('window.ym?.a?.length === 2 && window.dataLayer?.length')
+        assert len(scripts) == script_count + 2
+        assert p.evaluate("dataLayer.filter(a=>a[1]==='page_view').length") == 1 and len(visits) == views + 1
+        p.reload()
+        p.wait_for_function('window.ym?.a?.[0][2].webvisor === true')
+        assert len(scripts) == script_count + 4 and not p.locator('.consent').count()
+        p.locator('[data-change-analytics]').click()
+        panel.locator('[data-switch="site"]').click()
+        assert panel.locator('[data-switch="extra"]').is_disabled()
+        with p.expect_event('load'):
+            panel.locator('[data-c="save"]').click()
+        assert p.evaluate('racionAnalyticsChoice()') == 'denied'
+
+    for mode in ('full', 'late'):
+        ctx.clear_cookies()
+        p.goto(ORIGIN + '/?s=1&dish=' + PRIVATE)
+        p.wait_for_timeout(130)
+        if mode == 'full':
+            p.wait_for_function('window.ym?.a?.length === 2 && window.dataLayer?.length')
+            assert p.evaluate("ym.a[0][2].webvisor === false")
+            assert PRIVATE not in str(p.evaluate('JSON.stringify(window.dataLayer)'))
+        p.locator('[data-c="settings"]').click()
+        if mode == 'late':
+            panel.locator('[data-c="0"]').click()
+            late.pop().fulfill(json={'fullAnalytics': True})
+            p.wait_for_timeout(180)
+            assert p.evaluate('!window.ym && !window.dataLayer')
+        else:
+            panel.locator('[data-switch="extra"]').click()
+            with p.expect_event('load'):
+                panel.locator('[data-c="save"]').click()
+            assert p.evaluate('racionAnalyticsChoice()') == 'basic'
+            p.goto(url)
+            assert p.evaluate('!window.ym && !window.dataLayer')
+            assert not p.locator('.consent').count()
+    # Настройки в браузере без записи cookie, включая повторную загрузку и отзыв.
+    ctx.clear_cookies()
+    mode = 'full'
+    blocked = ctx.new_page()
+    blocked.add_init_script("Object.defineProperty(document, 'cookie', {get:()=>'',set:()=>{}})")
+    blocked.goto(url)
+    blocked.wait_for_function('window.ym && window.dataLayer')
+    blocked.locator('[data-c="settings"]').click()
+    blocked.locator('[data-switch="extra"]').click()
+    with blocked.expect_event('load'):
+        blocked.locator('[data-c="save"]').click()
+    assert blocked.evaluate('racionAnalyticsChoice() === "basic" && !window.ym && !window.dataLayer')
+    blocked.locator('[data-change-analytics]').click()
+    blocked.locator('[data-c="0"]').click()
+    blocked.reload()
+    assert blocked.evaluate('racionAnalyticsChoice() === "denied" && !window.ym && !window.dataLayer')
+    blocked.evaluate('localStorage.clear()')
+    blocked.close()
+    baseline = (len(scripts), len(visits), len(checks))
     for cookie in ('racion_analytics', 'racion_analytics_choice'):
         ctx.clear_cookies()
         ctx.add_cookies([dict(url=ORIGIN, name=cookie, value='0')])
@@ -232,7 +322,7 @@ def opt_out(browser):
         p.goto(ORIGIN + path)
         assert baseline == (len(scripts), len(visits), len(checks))
     ctx.close()
-    print('OK public views, optional basic mode, explicit consent, withdrawal and late responses')
+    print('OK public views, opt-in and automatic modes, OK without duplicates, settings, withdrawal, late responses')
 
 
 if __name__ == '__main__':

@@ -1,5 +1,14 @@
 [
  {
+  "version": "1.111",
+  "date": "2026-12-24",
+  "title": {"ru": "Как изменить настройки аналитики", "en": "Managing analytics"},
+  "items": {
+   "ru": ["В уведомлении об аналитике появились «Настройки». Там можно отключить всю статистику одной кнопкой или оставить только статистику Рациона. Вернуться к выбору можно на странице «Политика конфиденциальности»."],
+   "en": ["The analytics notice now has a Settings button. Turn off all analytics with one tap or keep only Racion’s own statistics. You can change your choice on the Privacy Policy page."]
+  }
+ },
+ {
   "version": "1.110",
   "date": "2026-12-24",
   "title": {"ru": "Настройки статистики", "en": "Analytics settings"},

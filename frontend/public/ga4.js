@@ -7,12 +7,13 @@
   const prefix = /^\/(cs|de|en|es|fr|it|ja|kk|nl|pl|pt|tr|uk|zh)(?=\/|$)/;
   let metrika = false, google = false, lastStep = "";
   let lastView = "", lastYm = "", lastGa = "";
-  let checked = false, basic = false;
+  let checked = false, basic = false, automatic = false;
   function decision() {
     return window.racionAnalyticsChoice?.() || "denied";
   }
   function allowed() {
-    return decision() === "granted";
+    const value = decision();
+    return value === "granted" || (value === "pending" && automatic);
   }
 
   // Не копируем произвольный URL, заголовок документа, строку поиска или
@@ -78,7 +79,8 @@
 
   function stop() {
     lastView = lastYm = lastGa = lastStep = "";
-    basic = false;
+    checked = false;
+    automatic = basic = false;
     window["ga-disable-" + id] = true;
     if (metrika) {
       metrika = false;
@@ -96,20 +98,17 @@
   function checkRegion() {
     if (checked) return;
     checked = true;
-    fetch("/api/analytics-policy", {cache: "no-store", referrerPolicy: "no-referrer"})
-      .then(r => r.ok ? r.json() : null)
-      .then(policy => {
-        if (policy?.basicMetrika !== true || decision() !== "pending" || !page()) return;
-        basic = true;
-        window.dispatchEvent(new Event("racion:basic-metrika"));
-        view();
-      })
-      .catch(() => { /* без ответа сервера ждём явного разрешения */ });
+    window.racionAnalyticsPolicy?.().then(mode => {
+      if (decision() !== "pending" || mode === "off") return;
+      automatic = mode === "full";
+      basic = mode === "metrika";
+      view();
+    });
   }
 
   function view() {
     const choice = decision();
-    if (choice === "denied" || (google && choice !== "granted")) {
+    if (choice === "denied" || (google && !allowed()) || (metrika && choice === "basic")) {
       stop();
       return;
     }
@@ -129,7 +128,9 @@
         body: JSON.stringify({sid: "anon", events: [{name: "public_page_view"}]})
       }).catch(() => {});
     }
-    const full = choice === "granted";
+    // «Только статистика сайта» имеет приоритет над любым региональным режимом.
+    if (choice === "basic") return;
+    const full = allowed();
     if (!full && !basic) { checkRegion(); return; }
     if (!metrika) {
       startMetrika(full && p.page_title !== "Racion · Menu" && !location.search && !location.hash);

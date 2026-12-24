@@ -31,10 +31,10 @@ func TestAnalyticsPolicyUnknownCountry(t *testing.T) {
 	req.Header.Set("Accept-Language", "ru")
 	req.Header.Set("CF-IPCountry", "RU")
 	req.Header.Set("Cookie", "racion_country=RU")
-	for _, on := range []bool{false, true} {
+	for _, server := range []*Server{{}, {metrikaOptOutRU: true}, {fullOptOutRU: true}} {
 		w := httptest.NewRecorder()
-		(&Server{metrikaOptOutRU: on}).analyticsPolicy(w, req)
-		if w.Code != 200 || w.Header().Get("Cache-Control") != "private, no-store" || strings.TrimSpace(w.Body.String()) != `{"basicMetrika":false}` {
+		server.analyticsPolicy(w, req)
+		if w.Code != 200 || w.Header().Get("Cache-Control") != "private, no-store" || strings.TrimSpace(w.Body.String()) != `{"basicMetrika":false,"fullAnalytics":false}` {
 			t.Fatalf("unknown location: %s", w.Body)
 		}
 	}
