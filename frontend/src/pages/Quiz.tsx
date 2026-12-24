@@ -112,6 +112,7 @@ function nextMondays(n: number, lang: Lang, thisWeek: string, nextWeek: string) 
 const rubleBudgets = [400, 700, 1000, 1400];
 
 type CompactPlanner = {
+  createPlan?: typeof api.createPlan;
   hidden: boolean;
   header: React.ReactNode;
   navigation: React.ReactNode;
@@ -660,7 +661,7 @@ export function Quiz({ compact }: { compact?: CompactPlanner }) {
     }
     track("plan_submit", { ...entry, mode: pro ? "pro" : "steps", country: p.country, store: p.store, region: p.region, adults: p.adults, kids: p.kids.length, goal: p.goal, budgetMode: p.budgetMode, budgetValue: p.budgetValue });
     try {
-      const plan = await api.createPlan({ ...p, lang, startDate: startDate ?? start }, useShared && sharedDishes.length ? sharedDishes : undefined, memoryFor(p, user?.id));
+      const plan = await (compact?.createPlan ?? api.createPlan)({ ...p, lang, startDate: startDate ?? start }, useShared && sharedDishes.length ? sharedDishes : undefined, memoryFor(p, user?.id));
       if (startDate) track("quick_rebuild_created", { account: !!user });
       rememberNames(plan);
       const recipeResult = fromRecipe ? {

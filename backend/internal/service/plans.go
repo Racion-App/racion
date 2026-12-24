@@ -546,6 +546,24 @@ func (p *Plans) seesNames(ctx context.Context, planID string, ownerID *string, v
 	return p.canEdit(ctx, planID, ownerID, viewer)
 }
 
+// SaveGuestWeek never joins another user’s family through a supplied link.
+func (p *Plans) SaveGuestWeek(ctx context.Context, id, uid string) error {
+	if uid == "" || !IsPlanID(id) {
+		return domain.ErrNotFound
+	}
+	if err := p.plans.Claim(ctx, id, uid); err != nil {
+		return err
+	}
+	owner, err := p.plans.OwnerID(ctx, id)
+	if err != nil {
+		return err
+	}
+	if owner == nil || *owner != uid {
+		return domain.ErrNotFound
+	}
+	return nil
+}
+
 // Join добавляет пользователя в семью плана: неделя появляется в его кабинете, он может менять блюда.
 func (p *Plans) Join(ctx context.Context, planID string, user domain.User) error {
 	if !IsPlanID(planID) {

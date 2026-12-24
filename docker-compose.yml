@@ -44,6 +44,7 @@ services:
       MAIL_PASS: ${MAIL_PASS:-}
       MAIL_FROM: ${MAIL_FROM:-Racion <info@racion.app>}
       # вход через внешние сервисы: пустая пара выключает кнопку
+      VK_MINI_APP_SECRET: ${VK_MINI_APP_SECRET:-}
       OAUTH_VK_ID: ${OAUTH_VK_ID:-}
       OAUTH_VK_SECRET: ${OAUTH_VK_SECRET:-}
       OAUTH_YANDEX_ID: ${OAUTH_YANDEX_ID:-}

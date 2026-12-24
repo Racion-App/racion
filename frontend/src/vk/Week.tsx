@@ -1,5 +1,6 @@
 import { money } from "../lib/format";
-import { useMemo, useState } from "react";
+import { failure, loadChecks, updateCheck } from "./profile";
+import { useEffect, useMemo, useState } from "react";
 import { ArrowRight, Check, ChevronRight, RefreshCw, ShoppingBasket, SlidersHorizontal } from "lucide-react";
 import type { Dish, Plan } from "../lib/types";
 import { weekPhoto, weekPhotos } from "../lib/weekPhotos";
@@ -60,11 +61,40 @@ export function Week({ plan, open, edit, shop, busy, swap, error }: WeekProps) {
   </>;
 }
 
-export function Shopping({ plan, open }: { plan: Plan; open: OpenRecipe }) {
+export function Shopping({ plan, open, signedIn }: { plan: Plan; open: OpenRecipe; signedIn: boolean }) {
   const key = "checks." + plan.id;
   const [checked, mark] = useState(() => readLocal<string[]>(key, []));
   const [hide, setHide] = useState(false);
   const items = plan.shopping.flatMap(g => g.items).filter(needed);
+  const [pending, setPending] = useState(signedIn);
+  const [warning, setWarning] = useState("");
+  const [refresh, reload] = useState(0);
+  useEffect(() => {
+    if (!signedIn) return;
+    let active = true;
+    setPending(true);
+    setWarning("");
+    void loadChecks(plan.id).then(ids => {
+      if (!active) return;
+      const keys = plan.shopping.flatMap(g => g.items).filter(it => ids.includes(it.ingredientId)).map(shoppingKey);
+      mark(keys);
+      saveLocal(key, keys);
+    }).catch(e => { if (active) setWarning(failure(e)); })
+      .finally(() => { if (active) setPending(false); });
+    return () => { active = false; };
+  }, [plan, key, signedIn, refresh]);
+  async function check(item: typeof items[number]) {
+    if (pending) return;
+    const id = shoppingKey(item);
+    const next = toggle(checked, id);
+    if (signedIn) {
+      setPending(true);
+      try { await updateCheck(plan.id, item, next.includes(id)); }
+      catch (e) { setWarning(failure(e)); return; }
+      finally { setPending(false); }
+    }
+    mark(next); saveLocal(key, next); haptic();
+  }
   const done = items.filter(i => checked.includes(shoppingKey(i))).length;
   return <>
     <h1>Покупки</h1>
@@ -76,6 +106,8 @@ export function Shopping({ plan, open }: { plan: Plan; open: OpenRecipe }) {
         <button className="action" aria-pressed={hide} onClick={() => setHide(!hide)}>{hide ? "Показать всё" : "Скрыть купленное"}</button>
       </div>
     </div>
+    {warning && <div role="alert" className="error">{warning}
+      <button className="textbtn" onClick={() => reload(n => n + 1)}>Обновить список</button></div>}
     {plan.shopping.map(group => {
       const list = group.items.filter(it => needed(it) && (!hide || !checked.includes(shoppingKey(it))));
       if (!list.length) return null;
@@ -85,10 +117,7 @@ export function Shopping({ plan, open }: { plan: Plan; open: OpenRecipe }) {
           const active = checked.includes(id);
           const uses = (it.uses ?? []).filter(u => u.title);
           return <div className="product" key={id}>
-            <button role="checkbox" aria-checked={active} onClick={() => {
-              const next = toggle(checked, id);
-              mark(next); saveLocal(key, next); haptic();
-            }}>
+            <button role="checkbox" aria-checked={active} disabled={pending || !!warning} onClick={() => check(it)}>
               <span className="tick">{active && <Check size={16}/>}</span>
               <span><b>{it.name}</b>
                 <small>Купить {amount(it.buy, it.unit)}{it.pieces ? " · ≈ " + it.pieces + " шт." : ""}</small>

@@ -20,6 +20,30 @@ func (r *Users) Create(ctx context.Context, email, passwordHash, name string) (d
 	return u, wrap("users.create", err)
 }
 
+// EnsureVKUser creates the user and the VK ID link in one transaction. If a
+// simultaneous sign-in already owns that link, discard our unused user row.
+func (r *Users) EnsureVKUser(ctx context.Context, vkID string) error {
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
+		return wrap("users.vk.begin", err)
+	}
+	defer tx.Rollback(ctx)
+	var id string
+	if err = tx.QueryRow(ctx, `INSERT INTO users (email, password_hash, name)
+ VALUES ('vk-' || gen_random_uuid()::text || '@login.racion.app', '', '') RETURNING id`).Scan(&id); err != nil {
+		return wrap("users.vk.create", err)
+	}
+	tag, err := tx.Exec(ctx, `INSERT INTO oauth_accounts (provider,provider_id,user_id) VALUES ('vk',$1,$2)
+ ON CONFLICT (provider,provider_id) DO NOTHING`, vkID, id)
+	if err != nil {
+		return wrap("users.vk.link", err)
+	}
+	if tag.RowsAffected() == 0 {
+		return nil
+	}
+	return wrap("users.vk.commit", tx.Commit(ctx))
+}
+
 // ByOAuth — пользователь по внешнему аккаунту (провайдер + id в нём).
 func (r *Users) ByOAuth(ctx context.Context, provider, providerID string) (domain.User, error) {
 	var u domain.User

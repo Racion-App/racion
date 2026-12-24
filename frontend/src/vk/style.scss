@@ -185,3 +185,22 @@ dialog .photo{width:100%;aspect-ratio:1.85}
 }
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+
+.vk-panel .vk-account {
+  .account-person{display:flex;align-items:center;gap:12px}
+  .account-person>span{display:grid;place-items:center;flex:none;width:46px;height:46px;border-radius:50%;background:var(--tint);color:var(--blue)}
+  h2{overflow-wrap:anywhere;letter-spacing:-.03em}
+  .account-intro p{margin:14px 0 0;color:var(--muted);font-size:14px;line-height:1.55}
+  .account-list{margin:22px 0 6px;min-height:40px}
+  .account-week{width:100%;display:flex;align-items:center;justify-content:flex-start;gap:13px;
+    padding:16px;text-align:left;background:var(--paper);border:1px solid var(--line);margin:10px 0}
+  .account-week span{min-width:0;flex:1;overflow-wrap:anywhere}
+  .account-week svg{color:var(--blue)}
+  .account-week b{font-size:16px}
+  .local-week{background:var(--tint)}
+  .textbtn{min-height:44px}
+}
+@media(max-width:360px) {
+  .vk-nav{gap:1px;padding-inline:4px}
+  .vk-nav button{font-size:11px}
+}

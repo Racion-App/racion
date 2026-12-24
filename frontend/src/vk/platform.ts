@@ -1,12 +1,19 @@
 import bridge, { type Insets, type ParentConfigData } from "@vkontakte/vk-bridge";
 import { readJSON, setGuestSpace, writeJSON } from "../lib/storage";
 
-// Launch data is not an identity assertion. The mini app only calls guest APIs.
+// Only the server can validate the signed launch. The browser scopes local preferences.
 const embedded = bridge.isEmbedded();
 // Keep the storage namespace across a WebView reload after clearing the launch URL.
 // The numeric suffix separates local checklists, it never authenticates an API request.
 const app = "racion.vk.54990418";
 const launch = new URLSearchParams(location.search);
+// Keep the raw encoding for the VK signature. Never persist the launch or put it in a request URL.
+const signedLaunch = location.search.slice(1).split("&").filter(field => /^(vk_[^=]+|sign)=/.test(field)).join("&");
+export const canSignIn = embedded && launch.get("vk_app_id") === "54990418" && !!launch.get("sign") && !!launch.get("vk_ts") && !!launch.get("vk_user_id");
+export function vkAuthorization() {
+  if (!canSignIn) throw new Error("Снова откройте «Рацион» через VK.");
+  return "VKMini " + signedLaunch;
+}
 let vkUser = launch.get("vk_user_id") ?? history.state?.vkScope ?? "";
 if (embedded && !vkUser && !launch.has("vk_app_id")) {
   try { vkUser = sessionStorage.getItem(app) ?? ""; } catch { /* storage disabled */ }
@@ -30,8 +37,11 @@ function configure(config: ParentConfigData) {
   if ("insets" in config) safeArea(config.insets);
 }
 
+export function selectStorage(signedIn: boolean) {
+  setGuestSpace(app + "." + scope + "." + (signedIn ? "profile." : ""));
+}
 export function startVK() {
-  setGuestSpace(app + "." + scope + ".");
+  selectStorage(false);
   if (embedded) {
     bridge.subscribe(({ detail }) => {
       if (detail.type === "VKWebAppUpdateConfig") configure(detail.data);

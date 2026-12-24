@@ -244,6 +244,19 @@ func (a *Accounts) Links(ctx context.Context, userID string) ([]string, error) {
 	return a.users.OAuthProviders(ctx, userID)
 }
 
+// VKMiniUser is called only after the VK Mini Apps signature has been checked.
+// A returning visit never creates a new account without an explicit sign-in.
+func (a *Accounts) VKMiniUser(ctx context.Context, id string, create bool) (domain.User, error) {
+	u, err := a.ByLink(ctx, "vk", id)
+	if !create || !errors.Is(err, domain.ErrNotFound) {
+		return u, err
+	}
+	if err = a.users.EnsureVKUser(ctx, id); err != nil {
+		return domain.User{}, err
+	}
+	return a.ByLink(ctx, "vk", id)
+}
+
 // ByLink — пользователь по привязанному внешнему аккаунту.
 func (a *Accounts) ByLink(ctx context.Context, provider, id string) (domain.User, error) {
 	return a.users.ByOAuth(ctx, provider, id)
