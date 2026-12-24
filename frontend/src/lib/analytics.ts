@@ -1,4 +1,4 @@
-// Собственная аналитика. Внешние счётчики требуют согласия.
+// Собственная статистика работает до отказа. Выбор проверяем и при отправке отложенных событий.
 // Анонимный sid живёт в localStorage; события копятся и уходят пачкой.
 
 import { BUILD } from "./update";
@@ -9,6 +9,14 @@ const METRIKA_ID = import.meta.env.VITE_METRIKA_ID as string | undefined;
 const privateTable = !!document.querySelector('meta[name="private-table"]');
 
 type Ev = { name: string; props?: Record<string, unknown>; ts: number };
+
+function optedOut() {
+  try {
+    const choice = (window as Window & { racionAnalyticsChoice?: () => string }).racionAnalyticsChoice;
+    // Приложение может загрузиться раньше отложенных скриптов или из офлайн-кэша.
+    return choice ? choice() === "denied" : /(?:^|;\s*)racion_analytics(?:_choice)?=0(?:;|$)/.test(document.cookie);
+  } catch { return true; }
+}
 
 function sid(): string {
   try {
@@ -26,8 +34,18 @@ function sid(): string {
 const queue: Ev[] = [];
 let timer: number | undefined;
 
+function clearPending() {
+  if (!optedOut()) return;
+  queue.length = 0;
+  window.clearTimeout(timer);
+  if (opaque) window.clearTimeout(opaque.timer);
+  opaque = undefined;
+  try { localStorage.removeItem(SID_KEY); } catch { /* хранилище закрыто */ }
+}
+
 function flush(useBeacon = false) {
   if (queue.length === 0) return;
+  if (optedOut()) { clearPending(); return; }
   const body = JSON.stringify({ sid: sid(), events: queue.splice(0, 50) });
   if (useBeacon && navigator.sendBeacon) {
     navigator.sendBeacon("/api/events", new Blob([body], { type: "application/json" }));
@@ -37,6 +55,7 @@ function flush(useBeacon = false) {
 }
 
 function enqueue(event: Ev) {
+  if (optedOut()) return;
   queue.push(event);
   if (queue.length >= 10) flush();
   else {
@@ -46,7 +65,7 @@ function enqueue(event: Ev) {
 }
 
 export function track(name: string, props?: Record<string, unknown>) {
-  if (guestMode()) return;
+  if (guestMode() || optedOut()) return;
   enqueue({ name, props, ts: Date.now() });
   metrika(name);
   if (name === "quiz_step" || name === "plan_submit" || name === "plan_created") googleEvent(name, props);
@@ -64,7 +83,7 @@ export function goal(name: string) {
   metrika(name);
 }
 
-// Очередь Метрики создаётся только после согласия. Передаём имя цели
+// Настройки Метрики проверяет общий скрипт. Передаём имя цели
 // без свойств анкеты и без адресов персональных страниц.
 function metrika(name: string) {
   if (!METRIKA_ID || privateTable) return;
@@ -97,7 +116,7 @@ function withoutQuery(text: string) {
 }
 
 export function reportError(message: string, stack?: string) {
-  if (privateTable || networkError.test(message)) return;
+  if (privateTable || optedOut() || networkError.test(message)) return;
   // В параметрах бывают ссылки сброса пароля и приглашения. Для диагностики нужен только шаг.
   const step = new URLSearchParams(location.search).get("s");
   const url = location.pathname + (step && /^[1-7]$/.test(step) ? "?s=" + step : "");
@@ -122,6 +141,9 @@ export function reportError(message: string, stack?: string) {
 }
 
 export function initAnalytics() {
+  clearPending();
+  window.addEventListener("racion:analytics-choice", clearPending);
+  window.addEventListener("pageshow", clearPending);
   const watchTransition = (e: PageSwapEvent | PageRevealEvent) => {
     e.viewTransition?.ready.catch(() => {});
   };

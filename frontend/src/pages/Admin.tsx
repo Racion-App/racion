@@ -208,7 +208,9 @@ export function Admin() {
                 <h2 className="admin__h2">{t("admin.events")}</h2>
                 <p className="admin__hint">{t("admin.events.hint")}</p>
                 {ov?.events.map((e) => (
-                  <ABar key={e.name} label={e.name} value={e.count} max={ov.events[0]?.count ?? 1} hint={t("admin.sessions.n", { n: e.sessions })} />
+                  <ABar key={e.name} label={e.name === "public_page_view" ? t("admin.metrika.views") : e.name}
+                    value={e.count} max={ov.events[0]?.count ?? 1}
+                    hint={e.name === "public_page_view" ? e.name : t("admin.sessions.n", { n: e.sessions })} />
                 ))}
               </div>
               <div className="admin__panel">

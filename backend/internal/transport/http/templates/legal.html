@@ -65,8 +65,10 @@
 
 <h2>3. Cookies и локальное хранилище</h2>
 <p>Необходимые: cookie сессии (вход), cookie языка и страны, localStorage с черновиком квиза, темой, языком и последними неделями. Без них сервис не работает, согласие на них не требуется.</p>
-<p>Если вы нажмёте «Разрешить», сайт подключит Яндекс Метрику с Вебвизором и Google Analytics 4. Сервисы могут использовать cookies, получать сведения об устройстве, посещениях и примерном местоположении. Вебвизор записывает действия на публичных страницах каталога и справочника. В анкете он отключён. В Google мы передаём просмотры публичных страниц, номер шага анкеты и события сборки меню. Ответы анкеты, личные ссылки и номера меню в эти события не включаем.</p>
-<p>Выбор «Только необходимое» отключает оба счётчика. Изменить решение можно здесь. Подробнее об обработке данных читайте в правилах <a href="https://yandex.ru/legal/confidential/" rel="noopener">Яндекса</a> и <a href="https://policies.google.com/privacy" rel="noopener">Google</a>.</p>
+<p>Пока вы не отключили статистику, Рацион считает просмотры публичных страниц. В этом счётчике нет номера посетителя. Для статистики работы приложения мы отдельно используем случайный код браузера в локальном хранилище. Он помогает понять, например, на каком шаге прерывают сборку меню.</p>
+{{if .MetrikaOptOutRU}}<p>Если по IP мы определили, что вы в России, до вашего решения Яндекс Метрика учитывает просмотры без Вебвизора и карты кликов. В остальных случаях подключаем её после разрешения.</p>{{else}}<p>Яндекс Метрику подключаем после вашего разрешения.</p>{{end}}
+<p>Кнопка «Разрешить всё» включает Яндекс Метрику и Google Analytics 4. Сервисы могут использовать cookies и получать сведения об устройстве, посещениях и примерном местоположении. Только с разрешения Вебвизор записывает действия на публичных страницах каталога и справочника. В анкете он отключён. В Google передаём просмотры публичных страниц, номер шага анкеты и события сборки меню. Ответы анкеты, личные ссылки и номера меню в эти события не включаем.</p>
+<p>Кнопка «Отключить всё» останавливает дальнейший сбор статистики Рациона, Яндекса и Google в этом браузере. Мы запоминаем выбор на год. Изменить его можно здесь. Подробнее в правилах <a href="https://yandex.ru/legal/confidential/" rel="noopener">Яндекса</a> и <a href="https://policies.google.com/privacy" rel="noopener">Google</a>.</p>
 <button type="button" class="btn btn-soft btn-sm" data-change-analytics>Настроить аналитику</button>
 
 <h2>4. Кому передаём</h2>
@@ -154,8 +156,10 @@
 
 <h2>3. Cookies and local storage</h2>
 <p>Necessary: the session cookie (sign-in), language and country cookies, localStorage with the quiz draft, theme, language and recent weeks. The service does not work without them; no consent is needed.</p>
-<p>If you choose Allow, we enable Yandex Metrica with Webvisor and Google Analytics 4. These services may use cookies and receive information about your device, visits and approximate location. Webvisor records interactions on public catalog and reference pages. It is off in the questionnaire. We send Google public page views, questionnaire step numbers and meal planning events. We exclude your questionnaire answers, private links and meal plan IDs from those events.</p>
-<p>Choose Only necessary to turn off both services. You can change your choice here. Read the privacy policies of <a href="https://yandex.com/legal/confidential/" rel="noopener">Yandex</a> and <a href="https://policies.google.com/privacy" rel="noopener">Google</a>.</p>
+<p>Racion counts views of public pages until you opt out. This count has no visitor ID. We use a separate random browser ID in local storage to measure app activity, such as where people leave the menu planner.</p>
+{{if .MetrikaOptOutRU}}<p>If your IP address places you in Russia, Yandex Metrica counts views before you choose, without Webvisor or click maps. Otherwise we wait for your permission.</p>{{else}}<p>We enable Yandex Metrica only with your permission.</p>{{end}}
+<p>“Allow all” enables Yandex Metrica and Google Analytics 4. They may use cookies and receive device, visit and approximate location data. With your permission, Webvisor records interactions on public catalog and reference pages. It is off in the questionnaire. We send Google public page views, questionnaire step numbers and meal planning events. We exclude your questionnaire answers, private links and meal plan IDs.</p>
+<p>“Disable all” stops further analytics by Racion, Yandex and Google in this browser. We remember your choice for a year. You can change it here. Read the privacy policies of <a href="https://yandex.com/legal/confidential/" rel="noopener">Yandex</a> and <a href="https://policies.google.com/privacy" rel="noopener">Google</a>.</p>
 <button type="button" class="btn btn-soft btn-sm" data-change-analytics>Manage analytics</button>
 
 <h2>4. Who receives data</h2>

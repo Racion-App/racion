@@ -41,11 +41,13 @@ type Server struct {
 	quota     APIQuota   // квота стороннего API (quota.go)
 	stats     *metrika.Client
 
+	metrikaOptOutRU  bool
 	partnershipSlots chan struct{}
 }
 
 // Deps — всё, что нужно транспорту от приложения.
 type Deps struct {
+	MetrikaOptOutRU bool
 	VKMiniAppSecret string
 	Cloud           *ai.Cloud
 	Services        *service.Services
@@ -84,7 +86,7 @@ func New(d Deps) http.Handler {
 		}
 		return out
 	}
-	s := &Server{cloud: d.Cloud, svc: d.Services, catalog: d.Services.Catalog.Base(), log: d.Log, geo: d.Geo, health: d.Health, monitor: d.Monitor, lim: newLimits(), publicURL: strings.TrimRight(d.BaseURL, "/"), logs: d.Logs, oauth: d.OAuth, pages: newPageCache(), quota: d.Quota, stats: d.Stats}
+	s := &Server{metrikaOptOutRU: d.MetrikaOptOutRU && d.Metrika != "", cloud: d.Cloud, svc: d.Services, catalog: d.Services.Catalog.Base(), log: d.Log, geo: d.Geo, health: d.Health, monitor: d.Monitor, lim: newLimits(), publicURL: strings.TrimRight(d.BaseURL, "/"), logs: d.Logs, oauth: d.OAuth, pages: newPageCache(), quota: d.Quota, stats: d.Stats}
 	s.partnershipSlots = make(chan struct{}, 4)
 	go s.pagesLoop()
 	mux := http.NewServeMux()
@@ -349,6 +351,7 @@ func New(d Deps) http.Handler {
 	mux.HandleFunc("GET /api/status", s.statusAPI)
 	mux.HandleFunc("GET /api/locales", s.localesList)
 	mux.HandleFunc("GET /api/lang", s.langHint)
+	mux.HandleFunc("GET /api/analytics-policy", s.analyticsPolicy)
 	mux.HandleFunc("GET /api/locales/{code}", s.localeFile)
 	mux.HandleFunc("GET /sitemap.xml", s.sitemap)
 	mux.HandleFunc("GET /sitemap/{file}", s.sitemapLang) // /sitemap/ru.xml … по языку
@@ -561,6 +564,11 @@ func (s *Server) ingredientsAPI(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) events(w http.ResponseWriter, r *http.Request) {
+	// Старые вкладки могли отложить отправку до закрытия страницы.
+	if analyticsDeclined(r) {
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
 	var body struct {
 		Sid    string            `json:"sid"`
 		Events []service.EventIn `json:"events"`

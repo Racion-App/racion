@@ -1,5 +1,14 @@
 [
  {
+  "version": "1.110",
+  "date": "2026-12-24",
+  "title": {"ru": "Настройки статистики", "en": "Analytics settings"},
+  "items": {
+   "ru": ["Рацион считает просмотры публичных страниц. Нажмите «Отключить всё», чтобы остановить сбор статистики в этом браузере. Изменить выбор можно на странице «Политика конфиденциальности»."],
+   "en": ["Racion counts views of public pages. Choose “Disable all” to stop analytics in this browser. You can change your choice on the Privacy Policy page."]
+  }
+ },
+ {
   "version": "1.109",
   "date": "2026-12-24",
   "title": {"ru": "Цели для всей семьи", "en": "Goals for the whole family"},
