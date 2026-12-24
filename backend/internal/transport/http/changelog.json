@@ -1,5 +1,14 @@
 [
  {
+  "version": "1.113",
+  "date": "2026-12-24",
+  "title": {"ru": "Выберите настройки аналитики заново", "en": "Choose your analytics settings again"},
+  "items": {
+   "ru": ["Если вы уже отвечали на запрос об аналитике, мы спросим ещё раз. До вашего ответа статистика отключена. Нажмите «Хорошо», откройте «Настройки» или выберите «Отключить всё»."],
+   "en": ["If you’ve already answered the analytics prompt, we’ll ask again. Analytics stays off until you choose OK, adjust your settings or select Disable all."]
+  }
+ },
+ {
   "version": "1.112",
   "date": "2026-12-24",
   "title": {"ru": "Проверьте настройки аналитики", "en": "Review your analytics settings"},

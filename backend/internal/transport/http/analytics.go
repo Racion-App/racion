@@ -111,14 +111,27 @@ func (a analyticsRegions) names(lang string) analyticsNames {
 	return n
 }
 
-// При противоречивых cookie отказ важнее любого другого значения.
+// Старый выбор, незавершённая запись или конфликт cookie требуют нового
+// ответа. Отклоняем и события, которые успела накопить старая вкладка.
 func analyticsDeclined(r *http.Request) bool {
+	choices := make(map[string]string, 3)
+	reviewed := false
 	for _, c := range r.Cookies() {
-		if (c.Name == "racion_analytics" || c.Name == "racion_analytics_choice") && c.Value == "0" {
-			return true
+		switch c.Name {
+		case "racion_analytics_review":
+			reviewed = true
+		case "racion_analytics", "racion_analytics_choice", "racion_analytics_v2":
+			if _, duplicate := choices[c.Name]; duplicate {
+				return true
+			}
+			choices[c.Name] = c.Value
 		}
 	}
-	return false
+	if len(choices) == 0 {
+		return reviewed
+	}
+	v := choices["racion_analytics_v2"]
+	return (v != "1" && v != "basic") || choices["racion_analytics"] != v || choices["racion_analytics_choice"] != v
 }
 
 func (s *Server) analyticsPolicy(w http.ResponseWriter, r *http.Request) {

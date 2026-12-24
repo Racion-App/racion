@@ -8,7 +8,14 @@ import (
 )
 
 func TestDeclinedAnalyticsDropsOldBatches(t *testing.T) {
-	for _, cookies := range []string{"racion_analytics=0", "racion_analytics_choice=0", "racion_analytics=1; racion_analytics_choice=0", "racion_analytics=1; racion_analytics=0; racion_analytics_choice=1"} {
+	for _, cookies := range []string{
+		"racion_analytics=0", "racion_analytics_choice=0", "racion_analytics=1", "racion_analytics_review=2026-12",
+		"racion_analytics=1; racion_analytics_choice=0", "racion_analytics=1; racion_analytics_choice=1",
+		"racion_analytics=basic; racion_analytics_choice=basic", "racion_analytics_v2=1",
+		"racion_analytics=1; racion_analytics_choice=1; racion_analytics_v2=0",
+		"racion_analytics=0; racion_analytics_choice=0; racion_analytics_v2=0",
+		"racion_analytics=1; racion_analytics=0; racion_analytics_choice=1; racion_analytics_v2=1",
+	} {
 		req := httptest.NewRequest(http.MethodPost, "/api/events", strings.NewReader(`{"sid":"browser","events":[{"name":"plan_created"}]}`))
 		req.Header.Set("Cookie", cookies)
 		w := httptest.NewRecorder()
@@ -17,7 +24,10 @@ func TestDeclinedAnalyticsDropsOldBatches(t *testing.T) {
 			t.Fatalf("status %d for %s", w.Code, cookies)
 		}
 	}
-	for _, cookies := range []string{"", "racion_analytics=1", "racion_analytics=1; racion_analytics_choice=1", "other_racion_analytics=0"} {
+	for _, cookies := range []string{
+		"", "other_racion_analytics=0", "racion_analytics=1; racion_analytics_choice=1; racion_analytics_v2=1",
+		"racion_analytics=basic; racion_analytics_choice=basic; racion_analytics_v2=basic",
+	} {
 		req := httptest.NewRequest(http.MethodGet, "/", nil)
 		req.Header.Set("Cookie", cookies)
 		if analyticsDeclined(req) {

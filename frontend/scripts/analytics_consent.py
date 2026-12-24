@@ -54,7 +54,7 @@ def run(browser, library, slow=True):
             ctx.add_cookies([dict(url=ORIGIN, name='racion_analytics', value=legacy)])
         page.goto('about:blank')
         page.goto(menu, referer=ORIGIN + '/plan/' + PRIVATE)
-        assert page.locator('.consent').count() == int(legacy != '0'), (legacy, errors, page.evaluate('document.cookie'), page.url)
+        assert page.locator('.consent').count() == 1, (legacy, errors, page.evaluate('document.cookie'), page.url)
         page.evaluate("racionGaEvent('quiz_step', {step:2})")
         assert not network and page.evaluate('!window.ym && !window.dataLayer')
         if not legacy:
@@ -63,6 +63,7 @@ def run(browser, library, slow=True):
             page.reload()
             assert not page.locator('.consent').count() and not network
     page.locator('[data-c="settings"]').click()
+    page.locator('[data-switch="site"]').click()
     page.locator('[data-switch="extra"]').click()
     page.locator('[data-c="save"]').click()
     page.wait_for_timeout(160)
@@ -324,46 +325,90 @@ def opt_out(browser):
     assert blocked.evaluate('racionAnalyticsChoice() === "denied" && !window.ym && !window.dataLayer')
     blocked.evaluate('localStorage.clear()')
     blocked.close()
-    baseline = (len(scripts), len(visits), len(checks))
-    for cookie in ('racion_analytics', 'racion_analytics_choice'):
+    # Сброс действует даже в регионе с автозапуском и после показа старого напоминания.
+    def counts():
+        return len(scripts), len(visits), len(checks)
+
+    def verify_reset():
+        assert p.locator('.consent[data-renew]').is_visible()
+        assert p.locator('.consent [data-decline]').is_visible()
+        assert p.locator('.consent [data-c="ok"]').is_visible()
+        assert p.evaluate('racionAnalyticsChoice() === "denied" && !window.ym && !window.dataLayer')
+        p.evaluate("window.dispatchEvent(new Event('racion:route-ready')); racionGaEvent('quiz_step', {step:2})")
+        assert p.evaluate("!localStorage.getItem('racion.sid')")
+
+    baseline = counts()
+    for cookie in ('racion_analytics', 'racion_analytics_choice', 'racion_analytics_review', 'racion_analytics_v2'):
         ctx.clear_cookies()
         p.evaluate('localStorage.clear()')
-        ctx.add_cookies([dict(url=ORIGIN, name=cookie, value='0')])
+        ctx.add_cookies([dict(url=ORIGIN, name=cookie, value='2026-12' if cookie.endswith('review') else '1')])
         p.goto(url)
-        assert p.locator('.consent[data-review="denied"]').count() == 1
-        assert not p.locator('[data-c="ok"]').count()
+        verify_reset()
         p.reload()
-        assert not p.locator('.consent').count()
-        assert baseline == (len(scripts), len(visits), len(checks))
+        verify_reset()
+        assert baseline == counts()
     ctx.clear_cookies()
+    for key in ('deniedUntil', 'siteOnlyUntil', 'review'):
+        p.evaluate("""key => {
+            localStorage.clear();
+            localStorage.setItem('racion.analytics.' + key, key === 'review' ? '2026-12' : Date.now()+60000);
+        }""", key)
+        p.goto(url)
+        verify_reset()
+        p.locator('[data-decline]').click()
+        p.reload()
+        assert not p.locator('.consent').count() and baseline == counts()
+        ctx.clear_cookies()
+    p.evaluate('localStorage.clear()')
     for path in ('/privacy', '/plan/' + PRIVATE, '/login', '/me', '/recipe/u_personal'):
         p.goto(ORIGIN + path)
-        assert baseline == (len(scripts), len(visits), len(checks))
-    # После напоминания старый выбор и сроки обеих cookie остаются прежними.
+        assert baseline == counts()
     for value, state in [('0', 'denied'), ('basic', 'basic'), ('1', 'granted')]:
         ctx.clear_cookies()
-        p.evaluate('localStorage.clear()')
+        p.evaluate("""() => {
+            localStorage.clear();
+            localStorage.setItem('racion.analytics.review','2026-12');
+            localStorage.setItem('racion.sid','old');
+            localStorage.setItem('racion.lang','ru');
+        }""")
         ctx.add_cookies([dict(url=ORIGIN, name=k, value=value) for k in ('racion_analytics', 'racion_analytics_choice')])
-        before = ctx.cookies()
-        start = (len(scripts), len(visits), len(checks))
+        ctx.add_cookies([dict(url=ORIGIN, name='racion_analytics_review', value='2026-12'),
+                         dict(url=ORIGIN, name='test_session', value='preserved', httpOnly=True)])
+        start = counts()
         p.goto(url)
-        p.wait_for_timeout(100)
-        assert p.locator('.consent').get_attribute('data-review') == state
-        assert p.evaluate('racionAnalyticsChoice()') == state
-        assert len(checks) == start[2]
-        assert len(scripts) == start[0] + (2 if state == 'granted' else 0)
-        assert len(visits) == start[1] + int(state != 'denied')
+        verify_reset()
+        legacy = {c['name']: c['value'] for c in ctx.cookies()}
+        assert legacy['racion_analytics'] == '0' and 'racion_analytics_v2' not in legacy
+        if value != '0':
+            assert legacy['racion_analytics_choice'] == 'renew'
+            assert p.evaluate("localStorage.getItem('racion.analytics.changed')") == '0:reset'
         p.locator('[data-c="settings"]').click()
-        assert panel.locator('[data-switch="site"]').get_attribute('aria-checked') == str(state != 'denied').lower()
-        assert panel.locator('[data-switch="extra"]').get_attribute('aria-checked') == str(state == 'granted').lower()
+        for switch in ('site','extra'):
+            assert panel.locator(f'[data-switch="{switch}"]').get_attribute('aria-checked') == 'false'
         p.keyboard.press('Escape')
-        p.locator('[data-c="keep"]').click()
-        assert not p.locator('.consent').count()
-        assert p.evaluate('racionAnalyticsChoice()') == state and ctx.cookies() == before
         p.goto(ORIGIN + '/ja/recipe/test')
+        verify_reset()
+        p.reload()
+        verify_reset()
+        assert start == counts()
+        if value == '0':
+            p.locator('[data-decline]').click()
+        elif value == 'basic':
+            p.locator('[data-c="settings"]').click()
+            panel.locator('[data-switch="site"]').click()
+            panel.locator('[data-c="save"]').click()
+        else:
+            p.locator('[data-c="ok"]').click()
+        p.wait_for_timeout(120)
+        assert p.evaluate('racionAnalyticsChoice()') == state and not p.locator('.consent').count()
+        assert counts() == (start[0] + (2 if value == '1' else 0), start[1] + int(value != '0'), start[2])
+        cookies = {c['name']: c['value'] for c in ctx.cookies()}
+        assert cookies['racion_analytics_v2'] == value and 'racion_analytics_review' not in cookies
+        assert cookies['test_session'] == 'preserved' and p.evaluate("localStorage.getItem('racion.lang')") == 'ru'
+        p.goto(url)
         assert not p.locator('.consent').count() and p.evaluate('racionAnalyticsChoice()') == state
 
-    # Изменить прежний отказ можно только явным выбором в настройках.
+    # Изменить прежний отказ можно только явным выбором.
     ctx.clear_cookies()
     p.evaluate('localStorage.clear()')
     ctx.add_cookies([dict(url=ORIGIN, name='racion_analytics_choice', value='0')])
@@ -385,7 +430,7 @@ def opt_out(browser):
         another.locator('[data-c="0"]').click()
     assert p.evaluate('racionAnalyticsChoice() === "denied" && !window.ym && !window.dataLayer')
     assert not p.locator('.consent').count()
-    print('OK one-time review, skip, keep, change, cross-tab opt-out')
+    print('OK reset, no events before choice, new answers persist, cross-tab opt-out')
     ctx.close()
     print('OK public views, opt-in and automatic modes, OK without duplicates, settings, withdrawal, late responses')
 

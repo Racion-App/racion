@@ -1,4 +1,4 @@
-// Собственная статистика работает до отказа. Выбор проверяем и при отправке отложенных событий.
+// При повторном запросе ждём ответа. Выбор проверяем и при отправке отложенных событий.
 // Анонимный sid живёт в localStorage; события копятся и уходят пачкой.
 
 import { BUILD } from "./update";
@@ -14,7 +14,9 @@ function optedOut() {
   try {
     const choice = (window as Window & { racionAnalyticsChoice?: () => string }).racionAnalyticsChoice;
     // Приложение может загрузиться раньше отложенных скриптов или из офлайн-кэша.
-    return choice ? choice() === "denied" : /(?:^|;\s*)racion_analytics(?:_choice)?=0(?:;|$)/.test(document.cookie);
+    if (choice) return choice() === "denied";
+    return /(?:^|;\s*)racion_analytics(?:_choice|_review|_v2)?=/.test(document.cookie) ||
+      ["review", "deniedUntil", "siteOnlyUntil", "v2"].some(key => localStorage.getItem("racion.analytics." + key) !== null);
   } catch { return true; }
 }
 
