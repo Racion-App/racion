@@ -2123,6 +2123,10 @@ body:has(.tablebar:not([hidden])) .sitefoot {
   &__text { flex: 1 1 320px; a { color: var(--ds-blue); } }
   &__btns { display: grid; flex: 1 1 auto; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
   &__btns .btn { padding: 6px 9px; white-space: normal; overflow-wrap: anywhere; font-size: 13px; min-height: 40px; }
+  &__btns:has([data-decline]) {
+    grid-template-columns: 1fr 1.15fr 1fr;
+    .btn { padding-inline: 5px; }
+  }
 }
 
 body:has(.analytics-settings[open]) .consent { visibility: hidden; }

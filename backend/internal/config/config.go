@@ -13,8 +13,8 @@ type Config struct {
 	LogLevel        string // debug | info | warn | error
 	LogFormat       string // json | console
 	BaseURL         string // публичный адрес сайта для canonical и sitemap; пусто — из заголовков запроса
-	FullOptOutRU    bool
-	MetrikaOptOutRU bool   // региональный режим после проверки основания для передачи данных
+	FullOptOut      string // коды стран с автозапуском всех счётчиков
+	MetrikaOptOut   string // только базовые просмотры в Метрике
 	MetrikaID       string // счётчик Яндекс Метрики на SSR-страницах; пусто — не подключать
 	MetrikaToken    string // OAuth-токен с правом metrika:read для сводки дня в админке; пусто — сводки нет
 	PromoTitles     string // необязательный JSON со списком названий публикаций для админки
@@ -84,8 +84,8 @@ func Load() Config {
 		LogFormat:       env("LOG_FORMAT", "json"),
 		BaseURL:         env("BASE_URL", ""),
 		VKMiniAppSecret: strings.TrimSpace(env("VK_MINI_APP_SECRET", "")),
-		FullOptOutRU:    env("ANALYTICS_OPT_OUT_RU", "0") == "1",
-		MetrikaOptOutRU: env("METRIKA_OPT_OUT_RU", "0") == "1",
+		FullOptOut:      optOutCountries("ANALYTICS"),
+		MetrikaOptOut:   optOutCountries("METRIKA"),
 		MetrikaID:       env("METRIKA_ID", ""),
 		MetrikaToken:    env("METRIKA_TOKEN", ""),
 		PromoTitles:     env("PROMOTION_TITLES", ""),
@@ -132,6 +132,18 @@ func Load() Config {
 		},
 		ShutdownTimeout: 10 * time.Second,
 	}
+}
+
+// В старых установках можно было включить только РФ. Явный список
+// заменяет прежний флаг. «off» отключает его и при миграции через Compose.
+func optOutCountries(prefix string) string {
+	if v := os.Getenv(prefix + "_OPT_OUT_COUNTRIES"); v != "" {
+		return v
+	}
+	if os.Getenv(prefix+"_OPT_OUT_RU") == "1" {
+		return "RU"
+	}
+	return ""
 }
 
 func env(key, def string) string {

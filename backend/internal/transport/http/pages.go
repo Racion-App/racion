@@ -1094,9 +1094,8 @@ func (s *Server) legalPage(w http.ResponseWriter, r *http.Request) {
 	_ = pageTpl.ExecuteTemplate(w, "legal.html", map[string]any{
 		"Base": pageBase{User: currentUser(r) != nil, Title: title + " — " + i18n.T(pl.L, "page.brand"), Description: i18n.T(pl.L, "legal."+doc+".desc"), Canonical: base + pl.P + "/" + doc, OGImage: brandOG(base, pl.L), OGWide: true, Alternates: s.alternates(r, "/"+doc)},
 		"L":    pl.L, "P": pl.P, "Country": pl.Country,
-		"FullOptOutRU":    s.fullOptOutRU,
-		"MetrikaOptOutRU": s.metrikaOptOutRU,
-		"Title":           title, "Doc": doc + "_" + textLang, "Updated": humanDate(pl.L, updated), "Other": other, "OtherTitle": i18n.T(pl.L, otherKey), "Email": email,
+		"Analytics": s.analytics.names(textLang),
+		"Title":     title, "Doc": doc + "_" + textLang, "Updated": humanDate(pl.L, updated), "Other": other, "OtherTitle": i18n.T(pl.L, otherKey), "Email": email,
 	})
 }
 

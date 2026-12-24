@@ -154,6 +154,8 @@
           mode = data?.fullAnalytics === true ? "full" : data?.basicMetrika === true ? "metrika" : "off";
           var el = document.querySelector("[data-analytics-info]");
           if (el) el.textContent = notice(labels());
+          // Там, где ждём выбора, отказ доступен на первом экране.
+          if (mode === "full") document.querySelector(".consent [data-decline]")?.remove();
           return mode;
         })
         .catch(function () { return "off"; });
@@ -269,8 +271,10 @@
     d.className = "consent"; d.setAttribute("role", "region"); d.setAttribute("aria-label", t.title);
     d.innerHTML = '<div class="consent__text"><span data-analytics-info aria-live="polite">' + notice(t) + '</span> <a href="' + t.url + '#analytics">' + t.more + '</a></div>' +
       '<div class="consent__btns"><button type="button" class="btn btn-soft btn-sm" aria-haspopup="dialog" data-c="settings">' + t.settings + '</button>' +
+      '<button type="button" class="btn btn-soft btn-sm" data-decline>' + t.disable + '</button>' +
       '<button type="button" class="btn btn-primary btn-sm" data-c="ok">' + t.ok + '</button></div>';
     d.querySelector('[data-c="settings"]').onclick = settings;
+    d.querySelector("[data-decline]").onclick = function () { apply("0"); };
     d.querySelector('[data-c="ok"]').onclick = function () {
       if (decision() === "pending") apply("1");
       else dismiss();

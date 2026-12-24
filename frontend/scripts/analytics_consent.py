@@ -242,6 +242,7 @@ def opt_out(browser):
         views = len(visits)
         p.goto(url)
         p.wait_for_timeout(140)
+        assert p.locator('.consent [data-decline]').count() == int(mode != 'full')
         if mode == 'full':
             p.wait_for_function('window.ym?.a?.[0][2].webvisor === true && window.dataLayer?.length')
             assert 'Включены' in p.locator('.consent').inner_text()
@@ -292,6 +293,19 @@ def opt_out(browser):
             p.goto(url)
             assert p.evaluate('!window.ym && !window.dataLayer')
             assert not p.locator('.consent').count()
+    # Отказ до ответа о стране сохраняется и при переезде в страну с автозапуском.
+    ctx.clear_cookies()
+    mode = 'late'
+    p.goto(url)
+    p.locator('.consent [data-decline]').click()
+    before = len(scripts), len(visits), len(checks)
+    late.pop().fulfill(json={'fullAnalytics': True})
+    p.wait_for_timeout(120)
+    mode = 'full'
+    p.goto(ORIGIN + '/ja/recipe/test')
+    assert before == (len(scripts), len(visits), len(checks))
+    assert p.evaluate('racionAnalyticsChoice() === "denied" && !window.ym && !window.dataLayer')
+
     # Настройки в браузере без записи cookie, включая повторную загрузку и отзыв.
     ctx.clear_cookies()
     mode = 'full'
