@@ -154,6 +154,8 @@ def mobile_quiz(browser):
     f.context.add_cookies([dict(name="racion_analytics", value="0", url=SITE)])
     f.page.set_viewport_size(dict(width=390, height=844))
     page = f.visit("/?mode=steps&s=4")
+    review = page.locator('.consent[data-review="denied"]')
+    expect(review).to_be_visible()
     progress = page.locator(".quiz__progress")
     scroll = page.locator(".quiz__scroll")
     bar = page.locator(".actionbar")
@@ -174,8 +176,17 @@ def mobile_quiz(browser):
     expect(dock).to_be_visible()
     assert bar.bounding_box() == initial
     page.set_viewport_size(dict(width=320, height=305))
+    expect(review).to_be_hidden()
     expect(page.locator("#budget")).to_be_in_viewport(ratio=1)
     assert page.locator("#budget").evaluate("el => el.getBoundingClientRect().bottom <= document.querySelector('.actionbar').getBoundingClientRect().top")
+    page.locator("#budget").blur()
+    page.set_viewport_size(dict(width=390, height=844))
+    expect(review).to_be_visible()
+    review.locator('[data-c="keep"]').click()
+    page.reload()
+    expect(page.locator(".quiz__progress")).to_be_visible()
+    expect(page.locator(".consent")).to_have_count(0)
+    assert not f.events
     f.close()
 
 
