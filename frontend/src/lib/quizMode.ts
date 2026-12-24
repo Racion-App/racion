@@ -1,7 +1,7 @@
 import { localKey } from "./storage";
 import type { Child, Meta, Params, Store } from "./types";
 import { mealSlots } from "./kids";
-import { adultMean } from "./familyEnergy";
+import { adultMean, editAdult } from "./familyEnergy";
 import labels from "../i18n/quiz-modes.json";
 
 export const quizModeKey = "racion.quiz.mode";
@@ -18,6 +18,19 @@ export function startInPro(query: URLSearchParams) {
 // Кнопка в «Про» обязана проверить и те разделы, которые пользователь не открывал.
 export function firstIncomplete(p: Params, stores: Store[], meta: Meta | null, missingMeal: boolean): number {
   return [1, 2, 3, 6, 7].find(n => !stepReady(n, p, stores, meta, missingMeal)) ?? 0;
+}
+
+// Идём по кругу, пропуская тех, у кого уже выбрана цель.
+export function nextGoalIndex(p: Params, meta: Meta | null | undefined, current: number) {
+  for (let offset = 1; offset < p.members.length; offset++) {
+    const n = (current + offset) % p.members.length;
+    if (!meta?.goals.some(g => g.id === p.members[n].goal)) return n;
+  }
+  return current;
+}
+
+export function sharedGoal(p: Params, goal: string) {
+  return p.members.map(member => editAdult(member, { goal }));
 }
 
 export function stepReady(n: number, p: Params, stores: Store[], meta: Meta | null, missingMeal: boolean) {

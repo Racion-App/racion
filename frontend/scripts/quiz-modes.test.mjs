@@ -83,3 +83,23 @@ test("Доля ребёнка в бюджете совпадает с planner.Ch
   assert.equal(week({ ageMonths: 10, feeding: "mix", meals: { breakfast: "shared" } }), 3675);
   assert.equal(week({ ageMonths: 192, sex: "m", feeding: "shared" }), 7700);
 });
+
+test("goals advance to the next empty profile, wrap once and stay on the last choice", () => {
+  const meta = { goals: [{ id: "healthy" }, { id: "none" }] };
+  const p = { members: [{ goal: "" }, { goal: "none" }, { goal: "" }] };
+  assert.equal(quiz.nextGoalIndex(p, meta, 0), 2);
+  assert.equal(quiz.nextGoalIndex(p, meta, 2), 0);
+  assert.equal(quiz.nextGoalIndex({ members: [{ goal: "" }] }, meta, 0), 0);
+  assert.equal(quiz.stepReady(3, p, [], meta, false), false);
+  p.members = quiz.sharedGoal(p, "healthy");
+  assert.equal(quiz.nextGoalIndex(p, meta, 2), 2);
+  assert.equal(quiz.stepReady(3, p, [], meta, false), true);
+});
+
+test("sharing a goal does not copy an adult's individual settings", () => {
+  const first = { name: "А", appetite: "big", goal: "gain", kcalTarget: 2700 };
+  const other = { appetite: "small", mom: "nursing", goal: "healthy", kcalTarget: 1900, slots: ["dinner"] };
+  const members = quiz.sharedGoal({ members: [first, other] }, "gain");
+  assert.deepEqual(members, [first, { ...other, goal: "gain", kcalTarget: undefined }]);
+  assert.equal(other.kcalTarget, 1900);
+});

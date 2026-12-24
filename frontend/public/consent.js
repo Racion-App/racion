@@ -3,21 +3,21 @@
 (function () {
   if (document.querySelector('meta[name="private-table"]')) return;
   var T = {
-    ru: ["Аналитика", "Яндекс Метрика и Google Analytics помогают понять, какие функции полезны. Сайт работает и без этих счётчиков.", "Разрешить", "Только необходимое", "/privacy", "Политика"],
-    en: ["Cookies", "This site uses cookies for sign-in and settings, plus Yandex Metrica and Google Analytics to see what works.", "Allow", "Only necessary", "/privacy", "Privacy"],
-    de: ["Analyse", "Wir nutzen Yandex Metrica und Google Analytics, um zu sehen, was funktioniert. Du kannst ablehnen — der Dienst funktioniert genauso.", "Erlauben", "Nur notwendige", "/de/privacy", "Datenschutz"],
-    fr: ["Statistiques", "Nous utilisons Yandex Metrica et Google Analytics pour voir ce qui fonctionne. Vous pouvez refuser — le service fonctionne pareil.", "Autoriser", "Nécessaires seulement", "/fr/privacy", "Confidentialité"],
-    es: ["Analítica", "Usamos Yandex Metrica y Google Analytics para ver qué funciona. Puedes rechazar — el servicio funciona igual.", "Permitir", "Solo necesarias", "/es/privacy", "Privacidad"],
-    it: ["Statistiche", "Usiamo Yandex Metrica e Google Analytics per capire cosa funziona. Puoi rifiutare — il servizio funziona lo stesso.", "Consenti", "Solo necessari", "/it/privacy", "Privacy"],
-    pl: ["Analityka", "Używamy Yandex Metrica i Google Analytics, by widzieć, co działa. Możesz odmówić — serwis działa tak samo.", "Zezwól", "Tylko niezbędne", "/pl/privacy", "Prywatność"],
-    nl: ["Analyse", "We gebruiken Yandex Metrica en Google Analytics om te zien wat werkt. Je kunt weigeren — de dienst werkt hetzelfde.", "Toestaan", "Alleen noodzakelijk", "/nl/privacy", "Privacy"],
-    cs: ["Analytika", "Používáme Yandex Metrica a Google Analytics, abychom viděli, co funguje. Můžete odmítnout — služba funguje stejně.", "Povolit", "Jen nezbytné", "/cs/privacy", "Soukromí"],
-    pt: ["Análise", "Usamos Yandex Metrica e Google Analytics para ver o que funciona. Pode recusar — o serviço funciona igual.", "Permitir", "Só necessários", "/pt/privacy", "Privacidade"],
-    uk: ["Аналітика", "Ми використовуємо Yandex Metrica і Google Analytics, щоб бачити, що працює. Можна відмовитися — сервіс працює так само.", "Дозволити", "Лише необхідні", "/uk/privacy", "Політика"],
-    tr: ["Analitik", "Neyin işe yaradığını görmek için Yandex Metrica ve Google Analytics kullanıyoruz. Reddedebilirsiniz, hizmet aynı şekilde çalışır.", "İzin ver", "Yalnızca gerekli", "/tr/privacy", "Gizlilik"],
-    kk: ["Аналитика", "Не жұмыс істейтінін көру үшін Yandex Metrica мен Google Analytics қолданамыз. Бас тартуға болады, қызмет солай жұмыс істейді.", "Рұқсат ету", "Тек қажеттісі", "/kk/privacy", "Құпиялылық"],
-    zh: ["分析", "我们使用 Yandex Metrica 和 Google Analytics 了解哪些功能有用。你可以拒绝，服务照常使用。", "允许", "仅必要项", "/zh/privacy", "隐私政策"],
-    ja: ["アクセス解析", "何が使われているかを見るために Yandex Metrica と Google Analytics を使っています。断っても機能は変わりません。", "許可する", "必要なものだけ", "/ja/privacy", "プライバシー"]
+    ru: ["Аналитика", "Яндекс Метрика и Google Analytics помогают улучшать сайт.", "Разрешить", "Не разрешать", "/privacy", "Политика"],
+    en: ["Analytics", "Yandex Metrica and Google Analytics help us improve the site.", "Allow", "Decline", "/privacy", "Privacy"],
+    de: ["Analyse", "Yandex Metrica und Google Analytics helfen uns, die Website zu verbessern.", "Erlauben", "Ablehnen", "/de/privacy", "Datenschutz"],
+    fr: ["Statistiques", "Yandex Metrica et Google Analytics nous aident à améliorer le site.", "Autoriser", "Refuser", "/fr/privacy", "Confidentialité"],
+    es: ["Analítica", "Yandex Metrica y Google Analytics nos ayudan a mejorar la web.", "Permitir", "Rechazar", "/es/privacy", "Privacidad"],
+    it: ["Statistiche", "Yandex Metrica e Google Analytics ci aiutano a migliorare il sito.", "Consenti", "Rifiuta", "/it/privacy", "Privacy"],
+    pl: ["Analityka", "Yandex Metrica i Google Analytics pomagają nam ulepszać stronę.", "Zezwól", "Odrzuć", "/pl/privacy", "Prywatność"],
+    nl: ["Analyse", "Yandex Metrica en Google Analytics helpen ons de site te verbeteren.", "Toestaan", "Weigeren", "/nl/privacy", "Privacy"],
+    cs: ["Analytika", "Yandex Metrica a Google Analytics nám pomáhají vylepšovat web.", "Povolit", "Odmítnout", "/cs/privacy", "Soukromí"],
+    pt: ["Análise", "Yandex Metrica e Google Analytics ajudam a melhorar o site.", "Permitir", "Recusar", "/pt/privacy", "Privacidade"],
+    uk: ["Аналітика", "Яндекс Метрика й Google Analytics допомагають покращувати сайт.", "Дозволити", "Відхилити", "/uk/privacy", "Політика"],
+    tr: ["Analitik", "Yandex Metrica ve Google Analytics siteyi geliştirmemize yardımcı olur.", "İzin ver", "Reddet", "/tr/privacy", "Gizlilik"],
+    kk: ["Аналитика", "Яндекс Метрика мен Google Analytics сайтты жақсартуға көмектеседі.", "Рұқсат ету", "Бас тарту", "/kk/privacy", "Құпиялылық"],
+    zh: ["分析", "Yandex Metrica 和 Google Analytics 帮助我们改进网站。", "允许", "拒绝", "/zh/privacy", "隐私政策"],
+    ja: ["アクセス解析", "サイト改善のために Yandex Metrica と Google Analytics を使用します。", "許可する", "許可しない", "/ja/privacy", "プライバシー"]
   };
   // язык: префикс адреса → выбранный в приложении → язык браузера → атрибут html (в index.html он всегда ru,
   // поэтому последним). Префикс первый: на /en/plan/… отдаётся русская оболочка приложения, и без него
@@ -37,9 +37,15 @@
   function has(name, value) {
     return document.cookie.split(";").some(function (pair) { return pair.trim() === name + "=" + value; });
   }
+  var sizeObserver;
+  function dismiss() {
+    if (sizeObserver) sizeObserver.disconnect();
+    document.querySelector(".consent")?.remove();
+    document.documentElement.style.removeProperty("--consent-height");
+  }
   function sync(close) {
     var decided = has("racion_analytics", "0") || (has("racion_analytics", "1") && has("racion_analytics_choice", "1"));
-    if (decided && close === true) document.querySelector(".consent")?.remove();
+    if (decided && close === true) dismiss();
     window.dispatchEvent(new Event("racion:analytics-choice"));
   }
   function set(v) {
@@ -53,13 +59,21 @@
     if (document.querySelector(".consent")) return;
     var t = T[lang()], d = document.createElement("div");
     d.className = "consent"; d.setAttribute("role", "dialog"); d.setAttribute("aria-label", t[0]);
-    var btns = '<button type="button" class="btn btn-soft btn-sm" data-c="0">' + t[3] + '</button><button type="button" class="btn btn-primary btn-sm" data-c="1">' + t[2] + "</button>";
-    d.innerHTML = '<div class="consent__text"><b>' + t[0] + "</b> " + t[1] + ' <a href="' + t[4] + '">' + t[5] + "</a></div>" + '<div class="consent__btns">' + btns + "</div>";
+    var btns = '<button type="button" class="btn btn-soft btn-sm" data-c="0">' + t[3] + '</button><button type="button" class="btn btn-soft btn-sm" data-c="1">' + t[2] + "</button>";
+    d.innerHTML = '<div class="consent__text">' + t[1] + ' <a href="' + t[4] + '">' + t[5] + "</a></div>" + '<div class="consent__btns">' + btns + "</div>";
     d.addEventListener("click", function (e) {
       var b = e.target.closest("[data-c]"); if (!b) return;
-      set(b.getAttribute("data-c")); d.remove();
+      set(b.getAttribute("data-c")); dismiss();
     });
     document.body.appendChild(d);
+    function measure() {
+      if (d.isConnected) document.documentElement.style.setProperty("--consent-height", d.offsetHeight + "px");
+    }
+    measure();
+    if (window.ResizeObserver) {
+      sizeObserver = new ResizeObserver(measure);
+      sizeObserver.observe(d);
+    }
   }
   var change = document.querySelector("[data-change-analytics]");
   if (change) change.addEventListener("click", show);

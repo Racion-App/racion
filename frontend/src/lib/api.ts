@@ -1,6 +1,6 @@
 import { guestMode } from "./storage";
 import type { AdminError, AdminLog, AdminMetrika, AdminOverview, AdminRecipe, AdminUser, Collection, OccasionView, SubRow, CatalogRecipeInput, ModerationItem, BudgetReport, Child, Comment, Extra, Family, Favorite, Member, IngredientRef, ImportDraft, Meta, NotifySettings, RecipeStats, OwnRecipe, OwnRecipeInput, Params, Plan, PlanSummary, Purchase, Recipe, StoreCart, User, TranslationStatus, Partner, PartnerView, ApiKey, Offer } from "./types";
-import type { AdminPromotion, PartnershipRequest, RSYAGroup } from "./types";
+import type { QuizFunnelDay, AdminPromotion, PartnershipRequest, RSYAGroup } from "./types";
 import { getLang, tStatic } from "../i18n";
 import { dinnerText } from "../i18n/dinner";
 import type { SwapContext, SwapOption, TasteSignal } from "./types";
@@ -145,6 +145,7 @@ export const api = {
   ownTranslate: (id: string) => request<TranslationStatus>(`/api/me/recipes/${encodeURIComponent(id)}/translations`, { method: "POST" }),
   publishOwn: (id: string) => request<{ status: string }>(`/api/me/recipes/${encodeURIComponent(id)}/publish`, { method: "POST" }),
   adminAI: () => request<{ providers: { name: string; model: string; today: number; perDay: number; ok: number; failed: number; resting: boolean; restUntil?: string; lastError?: string }[] }>("/api/admin/ai"),
+  adminQuizFunnel: () => request<QuizFunnelDay[]>("/api/admin/quiz-funnel"),
   adminOverview: (days: number) => request<AdminOverview>(`/api/admin/overview?days=${days}`),
   adminPromotion: (days: number) => request<AdminPromotion>(`/api/admin/promotion?days=${days}`),
   adminMetrika: (date?: string) => request<AdminMetrika>(`/api/admin/metrika${date ? `?date=${date}` : ""}`),

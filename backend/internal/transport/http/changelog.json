@@ -1,5 +1,14 @@
 [
  {
+  "version": "1.109",
+  "date": "2026-12-24",
+  "title": {"ru": "Цели для всей семьи", "en": "Goals for the whole family"},
+  "items": {
+   "ru": ["Выберите цель для одного взрослого. Анкета откроет следующего, а если цель общая, нажмите «Применить ко всем». Размер порции у каждого останется своим.", "Из рецепта можно сразу перейти к меню на неделю. При подборе учтём это блюдо, если оно подходит по бюджету и ограничениям."],
+   "en": ["Choose a goal for one adult to move to the next. If everyone shares a goal, tap “Apply to everyone”. Portions are still individual.", "Start a weekly menu from a recipe. We’ll prioritize the dish if it fits your budget and dietary requirements."]
+  }
+ },
+ {
   "version": "1.108",
   "date": "2026-12-24",
   "title": {"ru": "Карточки в каталоге рецептов", "en": "Recipe cards in the catalog"},

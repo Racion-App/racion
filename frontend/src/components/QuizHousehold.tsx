@@ -1,8 +1,9 @@
 import { useEffect, useId, useRef, useState, type ComponentType } from "react";
-import { Apple, ArrowRight, Baby, Check, ChevronDown, Circle, CircleCheck, Coffee, Minus, Moon, Plus, SlidersHorizontal, Sun, UserRound, Utensils } from "lucide-react";
+import { Apple, UsersRound, Baby, Check, ChevronDown, Circle, CircleCheck, Coffee, Minus, Moon, Plus, SlidersHorizontal, Sun, UserRound, Utensils } from "lucide-react";
 import { intlLocale, useT } from "../i18n";
 import { APPETITES, MOM_STATES, type Child, type Member, type Meta, type Params } from "../lib/types";
 import { ageOptions, feedingOptions, formulaMlByAge, medicalFormula, ymNow } from "../lib/kids";
+import { nextGoalIndex, sharedGoal } from "../lib/quizMode";
 import { removeDinnerGuest } from "../lib/dinner";
 import { EnergyCalculator } from "./EnergyCalculator";
 import { FormulaFeeds } from "./FormulaFeeds";
@@ -243,10 +244,12 @@ const goalPhotos: Record<string, string> = {
   lose: "bowl_chicken_greek", healthy: "bowl_chicken_teriyaki", gain: "pasta_bolognese", none: "pancakes_kefir",
 };
 
-export function QuizGoals({ p, meta, presetKcal, setMemberGoal, set, updateMember }: QuizHouseholdProps) {
+export function QuizGoals({ p, meta, presetKcal, setMemberGoal, setMembers, set, updateMember }: QuizHouseholdProps) {
   const { t, lang } = useT();
   const inputId = useId();
   const [selected, choose] = useState(() => Math.max(0, p.members.findIndex(m => !m.goal)));
+  const heading = useRef<HTMLDivElement>(null);
+  const [lastPicked, remember] = useState<number | null>(null);
   if (!p.members.length) return <p className="quiz__note">{t("quiz.kidsonly")}</p>;
   const i = Math.min(selected, p.members.length - 1);
   const m = p.members[i];
@@ -254,17 +257,23 @@ export function QuizGoals({ p, meta, presetKcal, setMemberGoal, set, updateMembe
   const people = p.members.map((member, n) => ({
     label: member.name?.trim() || t("quiz.member.name", { n: n + 1 }), goal: member.goal || "",
   }));
-  const missing = people.findIndex((person, n) => !person.goal && n !== i);
-  const applied = people.filter(person => person.goal).length;
+  const filled = people.filter(person => meta?.goals.some(g => g.id === person.goal));
+  // После автоматического перехода предлагаем только что выбранную цель.
+  const source = m.goal || (lastPicked !== null && people[lastPicked]?.goal) || filled[0]?.goal;
+  const shared = meta?.goals.find(g => g.id === source);
+  const canShare = shared && people.some(person => person.goal !== shared.id);
   const base = meta?.goals.find(g => g.id === m.goal)?.kcal ?? 0;
   const invalid = !!p.kcalTarget && (p.kcalTarget < 1000 || p.kcalTarget > 6000 || !Number.isInteger(p.kcalTarget));
 
   return <div className="qh-goals">
-    {!solo && <div>
+    {!solo && <div ref={heading}>
       <div className="qh-progress">
-        <span aria-live="polite">{t("quiz.goal")} · {applied} / {people.length}</span>
-        {m.goal && missing >= 0 && <button type="button" onClick={() => choose(missing)}>
-          <span>{people[missing].label}</span><ArrowRight size={16} aria-hidden />
+        <span aria-live="polite" aria-atomic="true">
+          <strong>{people[i].label}</strong>{t("quiz.goal")} · {filled.length} / {people.length}
+        </span>
+        {canShare && <button type="button" onClick={() => setMembers(sharedGoal(p, shared.id))}>
+          <UsersRound size={18} aria-hidden />
+          <span>{t("quiz.goal.all")}<small>{shared.label}</small></span>
         </button>}
       </div>
       <Profiles people={people} selected={i} choose={choose} />
@@ -275,7 +284,16 @@ export function QuizGoals({ p, meta, presetKcal, setMemberGoal, set, updateMembe
         const custom = on && (m.kcalTarget || (solo && p.kcalTarget));
         const kcal = custom || Math.round(presetKcal(m, g.kcal));
         return <button key={g.id} type="button" role="radio" aria-checked={on} className="qh-goal"
-          onClick={() => setMemberGoal(i, g.id)}>
+          onClick={() => {
+            setMemberGoal(i, g.id);
+            remember(i);
+            const next = nextGoalIndex(p, meta, i);
+            if (next !== i) {
+              choose(next);
+              // На коротких экранах текущий профиль и общее действие могли уйти за край.
+              heading.current?.scrollIntoView({ block: "nearest", behavior: "instant" });
+            }
+          }}>
           {goalPhotos[g.id] && <img src={`/images/recipes/${goalPhotos[g.id]}.webp`} width={64} height={56} alt="" />}
           <span className="qh-goal__body">
             <strong>{g.label}</strong>

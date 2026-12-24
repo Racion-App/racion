@@ -1806,6 +1806,37 @@ body:has(.tablebar:not([hidden])) .sitefoot {
 
 // Широкие страницы — неделя, кабинет, админка и все страницы сервера (layout.html)
 .shell--wide { max-width: 1440px; }
+.admin-funnel {
+  min-width: 0;
+  color: var(--ds-label-primary);
+  font-size: 14px;
+  header, .af-controls { display: flex; align-items: center; gap: 6px; }
+  header { justify-content: space-between; margin-block: 4px 12px; }
+  header span, p { font-size: 13px; color: var(--ds-label-secondary); line-height: 1.45; }
+  .af-controls button {
+    display: grid; place-items: center; border: 0; border-radius: 12px;
+    width: 38px; height: 38px; color: var(--ds-blue); background: var(--ds-fill-4);
+    &:disabled { opacity: .45; }
+  }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  td, th { text-align: end; padding: 8px; border-bottom: 1px solid var(--ds-separator); }
+  th:first-child { width: 43%; text-align: start; font-weight: 500; }
+  td { width: 19%; }
+  .af-highlight {
+    background: color-mix(in srgb, var(--ds-blue) 8%, transparent);
+    td, th { font-weight: 650; color: color-mix(in srgb, var(--ds-blue) 74%, var(--ds-label-primary)); }
+    td { font-size: 17px; }
+  }
+  @media (max-width: 560px) {
+    padding-inline: 10px;
+    font-size: 12px;
+    th, td { padding: 7px 3px; }
+    .af-highlight td { font-size: 13px; }
+    .af-controls { gap: 3px; }
+    .admin__h2 { font-size: 16px; }
+  }
+}
+
 // Админка: карточки чисел, столбики по дням, таблицы, лог моноширинным
 .admin {
   padding: 16px 0 40px; display: grid; gap: 16px; width: 100%;
@@ -2080,13 +2111,19 @@ body:has(.tablebar:not([hidden])) .sitefoot {
     th, td { text-align: left; vertical-align: top; padding: 8px 8px 8px 0; border-top: 1px solid var(--ds-separator); }
     th { font-weight: 600; color: var(--ds-label-secondary); border-top: 0; } } }
 
-// Баннер выбора аналитики (ЕС): снизу, компактный, не перекрывает контент надолго
-.consent { position: fixed; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom));
-  body:has(.tablebar:not([hidden])) & { bottom: calc(76px + env(safe-area-inset-bottom)); } z-index: 60; margin: 0 auto; max-width: 640px;
-  display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; padding: 12px 14px; border-radius: var(--ds-radius-lg);
-  background: var(--ds-bg-elevated); border: 1px solid var(--ds-separator); box-shadow: var(--ds-shadow-lg); font-size: 13.5px; color: var(--ds-label-secondary);
-  &__text { flex: 1 1 320px; b { color: var(--ds-label-primary); } a { color: var(--ds-blue); } }
-  &__btns { display: flex; gap: 8px; margin-left: auto; } }
+// Для обоих счётчиков действует один выбор.
+.consent {
+  position: fixed; left: 10px; right: 10px; bottom: calc(12px + env(safe-area-inset-bottom));
+  body:has(.tablebar:not([hidden])) & { bottom: calc(76px + env(safe-area-inset-bottom)); }
+  z-index: 60; margin: 0 auto; max-width: 670px;
+  display: flex; flex-wrap: wrap; gap: 7px 12px; align-items: center; padding: 9px 12px;
+  border-radius: var(--ds-radius-lg); background: var(--ds-bg-elevated);
+  border: 1px solid var(--ds-separator); box-shadow: var(--ds-shadow-lg);
+  font-size: 13px; line-height: 1.35; color: var(--ds-label-primary);
+  &__text { flex: 1 1 320px; a { color: var(--ds-blue); } }
+  &__btns { display: grid; flex: 1 1 auto; grid-template-columns: repeat(2, 1fr); gap: 7px; }
+  &__btns .btn { padding: 6px 9px; white-space: normal; font-size: 13px; min-height: 38px; }
+}
 
 // Согласие при регистрации: чекбокс с текстом и строка со ссылками на условия и политику
 .auth__consent { display: flex; gap: 10px; align-items: flex-start; font-size: 13.5px; line-height: 1.4; color: var(--ds-label-secondary); cursor: pointer;

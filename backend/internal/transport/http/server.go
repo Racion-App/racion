@@ -256,6 +256,7 @@ func New(d Deps) http.Handler {
 	mux.HandleFunc("GET /api/me/purchases", s.myPurchases)
 	mux.HandleFunc("GET /api/me/budget", s.myBudget)
 	mux.HandleFunc("GET /api/admin/overview", s.adminOverview)
+	mux.HandleFunc("GET /api/admin/quiz-funnel", s.adminQuizFunnel)
 	mux.HandleFunc("GET /api/admin/metrika", s.adminMetrika)
 	mux.HandleFunc("GET /api/admin/promotion", s.adminPromotion)
 	mux.HandleFunc("GET /api/admin/errors", s.adminErrors)

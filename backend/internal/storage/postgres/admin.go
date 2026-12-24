@@ -237,3 +237,59 @@ func (r *Admin) NewSince(ctx context.Context, t time.Time) (recipes, collections
 	}
 	return recipes, collections, nil
 }
+
+// QuizFunnel сравнивает равные интервалы по Москве. Один браузер может
+// открыть анкету на любом шаге. Для переходов важен порядок событий.
+func (r *Admin) QuizFunnel(ctx context.Context) ([]domain.QuizFunnelDay, error) {
+	return r.quizFunnelAt(ctx, time.Now())
+}
+
+func (r *Admin) quizFunnelAt(ctx context.Context, at time.Time) ([]domain.QuizFunnelDay, error) {
+	rows, err := r.pool.Query(ctx, `
+WITH bounds AS (
+  SELECT date_trunc('minute', $1::timestamptz AT TIME ZONE 'Europe/Moscow') - gap * interval '1 day' AS cutoff
+  FROM generate_series(0,7) AS days(gap)
+), activity AS (
+  SELECT b.cutoff, e.sid,
+    min(e.ts) FILTER (WHERE e.name='quiz_step' AND e.props->>'step'='1') AS first_step,
+    max(e.ts) FILTER (WHERE e.name='quiz_step' AND e.props->>'step'='2') AS household,
+    min(e.ts) FILTER (WHERE e.name='quiz_step' AND e.props->>'step'='3') AS goals,
+    max(e.ts) FILTER (WHERE e.name='quiz_step' AND e.props->>'step'='4') AS allergies,
+    max(e.ts) FILTER (WHERE e.name='quiz_step' AND e.props->>'step'='5') AS products,
+    max(e.ts) FILTER (WHERE e.name='quiz_step' AND e.props->>'step'='6') AS kitchen,
+    max(e.ts) FILTER (WHERE e.name='quiz_step' AND e.props->>'step'='7') AS budget,
+    max(e.ts) FILTER (WHERE e.name='quiz_step' AND e.props->>'step' IN ('1','2')) AS early,
+    max(e.ts) FILTER (WHERE e.name='plan_submit') AS submitted,
+    max(e.ts) FILTER (WHERE e.name='plan_created') AS created
+  FROM bounds b JOIN events e
+    ON e.ts >= (date_trunc('day', b.cutoff) AT TIME ZONE 'Europe/Moscow')
+   AND e.ts < (b.cutoff AT TIME ZONE 'Europe/Moscow')
+  WHERE e.name IN ('quiz_step','plan_submit','plan_created')
+    AND e.props->>'mode'='steps' AND e.sid NOT IN ('','anon')
+  GROUP BY b.cutoff, e.sid
+)
+SELECT to_char(b.cutoff,'YYYY-MM-DD'), to_char(b.cutoff,'HH24:MI'),
+  count(first_step), count(household), count(goals), count(allergies),
+  count(products), count(kitchen), count(budget),
+  count(*) FILTER (WHERE allergies > goals),
+  count(*) FILTER (WHERE early > goals AND (allergies IS NULL OR allergies <= goals)),
+  count(*) FILTER (WHERE submitted > first_step),
+  count(*) FILTER (WHERE created > first_step)
+FROM bounds b LEFT JOIN activity USING (cutoff)
+GROUP BY b.cutoff ORDER BY b.cutoff DESC
+`, at)
+	if err != nil {
+		return nil, wrap("admin.quizFunnel", err)
+	}
+	defer rows.Close()
+	days := make([]domain.QuizFunnelDay, 0, 8)
+	for rows.Next() {
+		var d domain.QuizFunnelDay
+		if err := rows.Scan(&d.Day, &d.Until, &d.Steps[0], &d.Steps[1], &d.Steps[2], &d.Steps[3],
+			&d.Steps[4], &d.Steps[5], &d.Steps[6], &d.Advanced, &d.Returned, &d.Submitted, &d.Created); err != nil {
+			return nil, wrap("admin.quizFunnel.scan", err)
+		}
+		days = append(days, d)
+	}
+	return days, wrap("admin.quizFunnel.rows", rows.Err())
+}
