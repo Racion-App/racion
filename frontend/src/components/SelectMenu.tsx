@@ -33,7 +33,8 @@ export function SelectMenu({ anchor, id, label, options, selected, active, activ
     if (!el || !menu) return;
     const viewport = window.visualViewport;
     const place = () => {
-      const r = el.getBoundingClientRect();
+      // Paired fields can share the full row width for long, searchable options.
+      const r = (el.closest("[data-select-bounds]") ?? el).getBoundingClientRect();
       // У .bsheet есть transform, поэтому fixed внутри него отсчитывается от края листа.
       const sheet = host.classList.contains("bsheet") ? host.getBoundingClientRect() : null;
       const x = sheet?.left ?? 0;

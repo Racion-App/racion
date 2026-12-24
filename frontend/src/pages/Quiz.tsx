@@ -439,20 +439,30 @@ export function Quiz({ compact }: { compact?: CompactPlanner }) {
     setP((prev) => ({ ...prev, region: meta.geoRegion! }));
     track("quiz_geo_region", { region: meta.geoRegion });
   }, [meta]); // eslint-disable-line react-hooks/exhaustive-deps
+  const applyMarket = useCallback((country: string, region: string) => {
+    setCountryChosen(true);
+    setStorePickerExpanded(false);
+    originalBudget.current = null;
+    setSubmitError(null);
+    setP(prev => prev.country !== country
+      ? { ...prev, country, store: "", region, budgetValue: 0 }
+      : { ...prev, region });
+  }, []);
   useEffect(() => {
     function apply(e: Event) {
       const { country, region } = (e as CustomEvent<Preferences>).detail;
-      setCountryChosen(true);
-      setStorePickerExpanded(false);
-      originalBudget.current = null;
-      setSubmitError(null);
-      setP(prev => prev.country !== country
-        ? { ...prev, country, store: "", region, budgetValue: 0 }
-        : { ...prev, region });
+      applyMarket(country, region);
     }
     window.addEventListener("racion:preferences", apply);
     return () => window.removeEventListener("racion:preferences", apply);
-  }, []);
+  }, [applyMarket]);
+
+  // VK has no site header or global preferences dialog. Keep the selection in
+  // the current VK profile, including an explicit choice of nationwide prices.
+  function chooseMarket(country: string, region: string) {
+    writeJSON(REGION_KEY, 1);
+    applyMarket(country, region);
+  }
 
   // Страна для SSR-страниц рецептов (цены в валюте): та же cookie читает бэкенд.
   useEffect(() => {
@@ -678,6 +688,14 @@ export function Quiz({ compact }: { compact?: CompactPlanner }) {
     }
   };
 
+  const locations = useMemo(() => {
+    if (!standalone || !meta) return [];
+    const regions = meta.regions ?? [];
+    const parents = new Map(regions.map(r => [r.code, r.name]));
+    return regions.filter(r => r.kind !== "rf")
+      .map(r => ({ value: r.code, label: r.name, sub: r.kind === "city" ? parents.get(r.parent) : undefined }))
+      .sort((a, b) => a.label.localeCompare(b.label, "ru"));
+  }, [standalone, meta]);
   const regionName = meta?.regions.find(r => r.code === p.region && r.kind !== "rf")?.name ?? t("quiz.region.all");
   const showIntro = !sharedDishes.length && !eventPreset && !p.collection && !(eventId && !occasions.length);
   const [sharedLabel, sharedHint] = fromRecipe
@@ -718,18 +736,26 @@ export function Quiz({ compact }: { compact?: CompactPlanner }) {
         {step === 1 && (
           <section className={stepClass + " home-store"} key="s1">
             {question}
-            <div className="home-location">
+            <div className="home-location" data-select-bounds={standalone ? "" : undefined}>
               <div className="quiz__group">
                 <label className="quiz__label" htmlFor="country">{t("quiz.country")}</label>
-                <button type="button" id="country" data-preferences="country" aria-haspopup="dialog" className="apple-select__trigger pref-field">
+                {standalone ? <Select id="country" aria-label={t("quiz.country")} searchable
+                  value={p.country} placeholder={p.country}
+                  options={(meta?.countries ?? []).map(c => ({ value: c.code, label: (c.label || c.code) + " · " + c.symbol }))}
+                  onChange={code => chooseMarket(code, code === p.country ? p.region : "")}/>
+                : <button type="button" id="country" data-preferences="country" aria-haspopup="dialog" className="apple-select__trigger pref-field">
                   <span>{country ? country.label + " · " + country.symbol : p.country}</span><ChevronDown size={16} aria-hidden />
-                </button>
+                </button>}
               </div>
               {(country?.hasRegions ?? (p.country === "RU")) && <div className="quiz__group">
                 <label className="quiz__label" htmlFor="region-search">{t("quiz.region")}</label>
-                <button type="button" id="region-search" data-preferences="region" aria-haspopup="dialog" className="apple-select__trigger pref-field">
+                {standalone ? <Select id="region-search" aria-label={t("quiz.region")} searchable
+                  value={p.region === "643" ? "" : p.region} placeholder={regionName}
+                  options={[{ value: "", label: t("quiz.region.all") }, ...locations]}
+                  onChange={code => chooseMarket(p.country, code)}/>
+                : <button type="button" id="region-search" data-preferences="region" aria-haspopup="dialog" className="apple-select__trigger pref-field">
                   <span>{regionName}</span><ChevronDown size={16} aria-hidden />
-                </button>
+                </button>}
               </div>}
             </div>
             <div id="quiz-stores" className={"tiles" + (p.country === "JP" ? " tiles--estimate" : "")} role="radiogroup" aria-label={t("quiz.store")}>

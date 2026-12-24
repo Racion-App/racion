@@ -44,6 +44,16 @@ body:has(dialog[open]){overflow:hidden}
 .hero p{margin-top:5px}
 .quiz-site.showcase{--sc-dock:calc(64px + var(--safe-bottom));padding-bottom:calc(var(--sc-dock) + 18px);min-height:calc(100dvh - var(--safe-top))}
 .quiz-site .vk-header{margin-bottom:8px}
+.quiz-site .home-location .apple-select__display{white-space:normal;overflow-wrap:anywhere;line-height:1.2;text-align:left}
+.quiz-site .home-location .apple-select__trigger{height:auto;min-height:50px;padding:6px 10px}
+.quiz-site .home-location .apple-select__chev{flex-shrink:0}
+.apple-select__panel{--ds-bg-elevated:var(--paper);--ds-bg-base:var(--bg);--ds-label-primary:var(--ink);--ds-label-tertiary:var(--muted);--ds-separator:var(--line)}
+.apple-select__panel .apple-select__label small{color:var(--muted)}
+@media(max-width:400px){
+  .quiz-site .home-location:has(#region-search){grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr)}
+  .quiz-site .home-location .apple-select__trigger{gap:4px;padding-inline:8px;font-size:14px}
+}
+
 .quiz-site .dinner-prefs__catalog{display:none}
 .quiz-site .quiz-shell{padding-inline:max(var(--r-gutter),var(--vk-left,0px)) max(var(--r-gutter),var(--vk-right,0px))}
 .quiz-site--flow .vk-nav{bottom:var(--quiz-keyboard,0px)}
