@@ -700,7 +700,7 @@ func (s *Server) recipesPage(w http.ResponseWriter, r *http.Request) {
 		"NavRecipes": true, "SlotTabs": slotTabs, "SectionTitle": sectionTitle,
 		"Viewer":  currentUser(r),
 		"Filters": views, "ActiveCount": activeCount, "Q": q, "ResetHref": link(service.ActiveFilters{}, 1),
-		"Items": all[lo:hi], "Total": total, "Page": page, "Pages": pages, "Mixed": mixed,
+		"Items": all[lo:hi], "Total": total, "Page": page, "Pages": pages,
 		"Prev": "", "Next": "",
 	}
 	if cocktailCategory {

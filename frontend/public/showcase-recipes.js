@@ -27,7 +27,7 @@
     if (tab && tab.parentNode.scrollWidth > tab.parentNode.clientWidth) {
       tab.parentNode.scrollLeft = tab.offsetLeft - tab.parentNode.offsetLeft - 8;
     }
-    for (const item of main.querySelectorAll(".sr-mini, .rcard-wrap:not([data-guide])")) {
+    for (const item of main.querySelectorAll(".sr-mini:not([data-guide])")) {
       const url = item.querySelector("a[href]")?.pathname;
       if (!url || item.querySelector("[data-sr-save]")) continue;
       const button = heart.cloneNode(true);

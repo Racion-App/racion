@@ -121,11 +121,7 @@
     <a class="sr-link" href="{{.QuickHref}}">{{t .L "sc.recipes.allQuick"}}<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></a>
   </div>
   <div class="sr-grid">
-    {{range .Quick}}
-      <div class="sr-mini">
-        <a href="{{.Href}}"><img src="{{.Image}}" alt="" loading="lazy"><strong>{{.Title}}</strong>{{template "sr-meta" .}}</a>
-      </div>
-    {{end}}
+    {{range .Quick}}<div class="sr-mini">{{template "sr-dish" .}}</div>{{end}}
   </div>
 </section>
 {{end}}
@@ -147,22 +143,29 @@
 </section>
 {{end}}
 <div class="sr-explore">
-  <button type="button" class="sr-link" data-filters-open data-sr-have aria-controls="filters">{{t .L "catalog.have.cta"}}</button>
-  {{if and .Collections (eq .L "ru")}}<div class="kitchen-links"><a href="/assistant">Спросить ИИ о рецептах</a><a href="/kitchen">Меры, время варки и замены</a></div>{{end}}
+  <button type="button" data-filters-open data-sr-have aria-controls="filters">{{template "sc-icon" "Carrot"}}{{t .L "catalog.have.cta"}}</button>
+  {{if and .Collections (eq .L "ru")}}
+    <a href="/assistant">{{template "sc-icon" "Sparkles"}}Спросить ИИ</a>
+    <a href="/kitchen" aria-label="Справочник по мерам, времени варки и заменам" title="Меры, время варки и замены">{{template "sc-icon" "BookOpen"}}Справочник</a>
+  {{end}}
 </div>
-<p class="pages__lead">{{if .Mixed}}Открой пошаговый рецепт или добавь блюдо с расчётом порций в «Мой стол».{{else}}{{t .L "catalog.lead" .Total (plural .L .Total "catalog.recipe")}}{{end}} <button type="button" class="pages__country" data-preferences aria-haspopup="dialog">{{t .L "catalog.prices.for" .CountryLabel .Country.Symbol}}</button></p>
 {{with .CocktailGuides}}{{template "cocktail-occasions" .}}{{end}}
-<h2 class="catsection"><span>{{.SectionTitle}}</span> <span class="catsection__n num">{{.Total}}</span></h2>
+<div class="sr-line sr-results">
+  <h2 class="catsection"><span>{{.SectionTitle}}</span> <span class="catsection__n num">{{.Total}}</span></h2>
+  <button type="button" class="pages__country" data-preferences aria-haspopup="dialog" aria-label="{{t .L "catalog.prices.for" .CountryLabel .Country.Symbol}}" title="{{t .L "catalog.prices"}}">
+    {{template "sc-icon" "Globe"}}<span>{{.CountryLabel}} · {{.Country.Symbol}}</span>{{template "sc-icon" "ChevronRight"}}
+  </button>
+</div>
 {{if .Items}}
 <div class="rgrid">
-  {{range .Items}}{{template "card" .}}{{end}}
+  {{range .Items}}{{template "sr-result" .}}{{end}}
 </div>
 {{if .Community}}
 <section class="community" aria-labelledby="community">
   <h2 id="community" class="community__title">{{t .L "catalog.community"}}</h2>
   <p class="community__lead">{{t .L "catalog.community.lead"}}</p>
   <div class="rgrid rgrid--tight">
-    {{range .Community}}{{template "card" .}}{{end}}
+    {{range .Community}}{{template "sr-result" .}}{{end}}
   </div>
 </section>
 {{end}}
@@ -172,13 +175,31 @@
 {{end}}
 </div>
 </div>
-<script src="/showcase-recipes.js?v=2" defer></script>
+<script src="/showcase-recipes.js?v=3" defer></script>
 {{template "foot" .}}
+
+{{define "sr-result"}}
+<div class="sr-mini" role="group" aria-label="{{.Title}}"{{if .Guide}} data-guide{{end}}>
+  {{template "sr-dish" .}}
+  {{if .Guide}}<a class="rcard__add" href="{{.Href}}#steps" aria-label="К шагам рецепта «{{.Title}}»">К шагам {{template "sc-icon" "ChevronRight"}}</a>{{else if not .Jar}}{{template "table-action" .}}{{end}}
+</div>
+{{end}}
+
+{{define "sr-dish"}}
+<a class="sr-dish" href="{{.Href}}">
+  {{if .Image}}<img src="{{.Image}}" alt="" loading="lazy">{{else}}<span class="sr-placeholder">{{template "sc-icon" "CookingPot"}}</span>{{end}}
+  <strong>{{.Title}}</strong>
+  {{if .Guide}}<span class="sr-meta sr-guide">{{template "sc-icon" "BookOpen"}}{{.SelectionLabel}}</span>
+  {{else}}{{template "sr-meta" .}}{{end}}
+  {{if .Have}}<span class="rcard__have">{{.Have}}</span>{{end}}
+</a>
+{{end}}
 
 {{define "sr-meta"}}
 <span class="sr-meta">
+  {{if .Slot_}}<span class="sr-slot">{{.Slot_}}</span>{{end}}
   <span><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M12 7v5l3 2"/></svg>{{.TimeLabel}}</span>
-  <span><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2c1 6-6 7-1 11-2 1-4 0-5-3-7 11 8 16 13 8 4-7-4-10-7-16Z"/></svg>{{.KcalLabel}}</span>
+  <span>{{if not .Jar}}<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2c1 6-6 7-1 11-2 1-4 0-5-3-7 11 8 16 13 8 4-7-4-10-7-16Z"/></svg>{{end}}{{.KcalLabel}}</span>
   {{if .Money}}<b>{{.Money}}</b>{{end}}
 </span>
 {{end}}
