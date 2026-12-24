@@ -122,7 +122,8 @@ def quiz(browser):
 def analytics_disabled(browser):
     f = Fixture(browser)
     page = f.visit("/?mode=steps&s=4")
-    expect(page.locator(".consent [data-c='0']")).to_be_visible()
+    page.locator('.consent [data-c="settings"]').click()
+    expect(page.locator('.analytics-settings [data-c="0"]')).to_be_visible()
     # Отложены события шага, обычная ошибка и сводка междоменных ошибок.
     page.evaluate("""() => {
         localStorage.setItem('racion.sid','test');

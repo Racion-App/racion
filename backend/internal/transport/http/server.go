@@ -41,13 +41,14 @@ type Server struct {
 	quota     APIQuota   // квота стороннего API (quota.go)
 	stats     *metrika.Client
 
-	metrikaOptOutRU  bool
+	analytics        analyticsRegions
 	partnershipSlots chan struct{}
 }
 
 // Deps — всё, что нужно транспорту от приложения.
 type Deps struct {
-	MetrikaOptOutRU bool
+	FullOptOut      string
+	MetrikaOptOut   string
 	VKMiniAppSecret string
 	Cloud           *ai.Cloud
 	Services        *service.Services
@@ -86,7 +87,9 @@ func New(d Deps) http.Handler {
 		}
 		return out
 	}
-	s := &Server{metrikaOptOutRU: d.MetrikaOptOutRU && d.Metrika != "", cloud: d.Cloud, svc: d.Services, catalog: d.Services.Catalog.Base(), log: d.Log, geo: d.Geo, health: d.Health, monitor: d.Monitor, lim: newLimits(), publicURL: strings.TrimRight(d.BaseURL, "/"), logs: d.Logs, oauth: d.OAuth, pages: newPageCache(), quota: d.Quota, stats: d.Stats}
+	s := &Server{
+		analytics: newAnalyticsRegions(d.Metrika, d.FullOptOut, d.MetrikaOptOut),
+		cloud:     d.Cloud, svc: d.Services, catalog: d.Services.Catalog.Base(), log: d.Log, geo: d.Geo, health: d.Health, monitor: d.Monitor, lim: newLimits(), publicURL: strings.TrimRight(d.BaseURL, "/"), logs: d.Logs, oauth: d.OAuth, pages: newPageCache(), quota: d.Quota, stats: d.Stats}
 	s.partnershipSlots = make(chan struct{}, 4)
 	go s.pagesLoop()
 	mux := http.NewServeMux()

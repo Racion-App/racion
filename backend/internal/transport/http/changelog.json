@@ -1,5 +1,14 @@
 [
  {
+  "version": "1.111",
+  "date": "2026-12-24",
+  "title": {"ru": "Как изменить настройки аналитики", "en": "Managing analytics"},
+  "items": {
+   "ru": ["В зависимости от страны Яндекс Метрика и Google Analytics запускаются сразу или после вашего согласия. Вебвизор работает только в каталоге и справочнике. В «Настройках» можно отключить всё или оставить только статистику Рациона. Прежние отказы сохраняются."],
+   "en": ["Depending on your country, Yandex Metrica and Google Analytics start immediately or after you agree. Webvisor runs only on catalog and reference pages. Open Settings to disable all analytics or keep only Racion’s own statistics. Previous opt-outs still apply."]
+  }
+ },
+ {
   "version": "1.110",
   "date": "2026-12-24",
   "title": {"ru": "Настройки статистики", "en": "Analytics settings"},

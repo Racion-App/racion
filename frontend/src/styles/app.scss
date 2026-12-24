@@ -2111,7 +2111,7 @@ body:has(.tablebar:not([hidden])) .sitefoot {
     th, td { text-align: left; vertical-align: top; padding: 8px 8px 8px 0; border-top: 1px solid var(--ds-separator); }
     th { font-weight: 600; color: var(--ds-label-secondary); border-top: 0; } } }
 
-// Для обоих счётчиков действует один выбор.
+// Уведомление остаётся над навигацией, настройки открываются поверх страницы.
 .consent {
   position: fixed; left: 10px; right: 10px; bottom: calc(12px + env(safe-area-inset-bottom));
   body:has(.tablebar:not([hidden])) & { bottom: calc(76px + env(safe-area-inset-bottom)); }
@@ -2121,8 +2121,31 @@ body:has(.tablebar:not([hidden])) .sitefoot {
   border: 1px solid var(--ds-separator); box-shadow: var(--ds-shadow-lg);
   font-size: 13px; line-height: 1.35; color: var(--ds-label-primary);
   &__text { flex: 1 1 320px; a { color: var(--ds-blue); } }
-  &__btns { display: grid; flex: 1 1 auto; grid-template-columns: repeat(2, 1fr); gap: 7px; }
-  &__btns .btn { padding: 6px 9px; white-space: normal; font-size: 13px; min-height: 38px; }
+  &__btns { display: grid; flex: 1 1 auto; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+  &__btns .btn { padding: 6px 9px; white-space: normal; overflow-wrap: anywhere; font-size: 13px; min-height: 40px; }
+  &__btns:has([data-decline]) {
+    grid-template-columns: 1fr 1.15fr 1fr;
+    .btn { padding-inline: 5px; }
+  }
+}
+
+body:has(.analytics-settings[open]) .consent { visibility: hidden; }
+.analytics-settings {
+  margin: auto; padding: 18px; width: min(420px, 100vw - 24px);
+  max-height: calc(100dvh - 32px); overflow: auto; overscroll-behavior: contain;
+  background: var(--ds-bg-elevated); color: var(--ds-label-primary);
+  border: 1px solid var(--ds-separator); border-radius: var(--ds-radius-lg); box-shadow: var(--ds-shadow-lg);
+  &::backdrop { background: rgb(10 25 48 / 38%); }
+  &__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 20px; }
+  &__close { display: grid; place-items: center; width: 40px; height: 40px; margin: -4px -4px -4px 0;
+    background: var(--ds-fill-3); color: var(--ds-label-secondary); border: none; border-radius: 50%; font-size: 23px; }
+  .switch { padding: 15px 0; line-height: 1.4; }
+  .switch + .switch { border-top: 1px solid var(--ds-separator); }
+  .switch__sub { margin-top: 4px; font-size: 13px; color: var(--ds-label-secondary); }
+  .switch:disabled { opacity: .6; cursor: default; }
+  a { color: var(--ds-blue); font-size: 14px; }
+  .consent__btns { margin-top: 18px; }
+  .consent__btns .btn { min-height: 44px; }
 }
 
 // Согласие при регистрации: чекбокс с текстом и строка со ссылками на условия и политику
