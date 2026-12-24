@@ -29,16 +29,19 @@ function Root() {
   const [state, setState] = useState<Login>();
   const [notice, setNotice] = useState("");
   useEffect(() => {
-    if (canSignIn && readLocal("rememberLogin", false)) {
-      void login(false).catch(e => {
-        setNotice(failure(e));
-        setState({ page: "account" });
-      });
-    } else setState({ page: "menu" });
+    // Only an explicit sign-out suppresses the next signed launch on this device.
+    if (!canSignIn || readLocal<boolean>("rememberLogin", true) === false) {
+      setState({ page: "menu" });
+      return;
+    }
+    void login("launch").catch(e => {
+      setNotice(failure(e));
+      setState({ page: "menu" });
+    });
   }, []);
 
-  async function login(create: boolean, current?: Plan) {
-    const viewer = await signIn(create);
+  async function login(source: "launch" | "button", current?: Plan) {
+    const viewer = await signIn();
     const id = guestWeekID();
     let local: LocalWeek | undefined;
     if (id && !viewer.weeks.some(row => row.id === id)) {
@@ -50,7 +53,7 @@ function Root() {
     selectStorage(true);
     if (!viewer.weeks.length && Object.keys(draft).length && !Object.keys(readDraft()).length) saveLocal(DRAFT_KEY, draft);
     setNotice("");
-    setState({ page: create || local ? "account" : "menu", viewer, local });
+    setState({ page: source === "button" || local ? "account" : "menu", viewer, local });
   }
   function logout() {
     selectStorage(false);
@@ -70,11 +73,11 @@ function Root() {
   }
   if (!state) return <div className="vk-panel"><div className="skeleton" role="status">Открываем меню…</div></div>;
   return <App key={state.viewer ? "signed" : "guest"} state={state} notice={notice}
-    login={login} logout={logout} imported={imported}/>;
+    login={current => login("button", current)} logout={logout} imported={imported}/>;
 }
 
 function App({ state, notice, login, logout, imported }: {
-  state: Login; notice: string; login: (create: boolean, current?: Plan) => Promise<void>;
+  state: Login; notice: string; login: (current?: Plan) => Promise<void>;
   logout: () => void; imported: () => void;
 }) {
   const { viewer, local } = state;
@@ -178,6 +181,8 @@ function App({ state, notice, login, logout, imported }: {
       </button>)}</nav>;
   const header = <header className="vk-header">
     <div className="brand"><img src="/favicon.svg" width="30" height="30" alt=""/>Рацион</div>
+    {notice && !viewer && !editing && page === "menu" &&
+      <button className="action" disabled={busy} onClick={() => changePage("account")}>Гостевой режим</button>}
     {editing && page === "menu" && <button className="action" disabled={busy} onClick={() => edit(false)}>К неделе</button>}
   </header>;
 
@@ -203,7 +208,7 @@ function App({ state, notice, login, logout, imported }: {
         </div>}
         {page === "account" && <Cabinet viewer={viewer} current={plan} guest={local?.plan}
           busy={busy || loading} message={accountMessage} logout={logout}
-          login={() => accountAction(() => login(true, plan))}
+          login={() => accountAction(() => login(plan))}
           open={id => accountAction(() => selectWeek(id))}
           save={() => accountAction(saveGuest)}
           create={() => { edit(!!plan); setFailed(false); setPage("menu"); }}/>}

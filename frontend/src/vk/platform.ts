@@ -9,7 +9,7 @@ const app = "racion.vk.54990418";
 const launch = new URLSearchParams(location.search);
 // Keep the raw encoding for the VK signature. Never persist the launch or put it in a request URL.
 const signedLaunch = location.search.slice(1).split("&").filter(field => /^(vk_[^=]+|sign)=/.test(field)).join("&");
-export const canSignIn = embedded && launch.get("vk_app_id") === "54990418" && !!launch.get("sign") && !!launch.get("vk_ts") && !!launch.get("vk_user_id");
+export const canSignIn = embedded && launch.get("vk_app_id") === "54990418" && !!launch.get("sign") && !!launch.get("vk_ts") && /^[1-9]\d*$/.test(launch.get("vk_user_id") ?? "");
 export function vkAuthorization() {
   if (!canSignIn) throw new Error("Снова откройте «Рацион» через VK.");
   return "VKMini " + signedLaunch;

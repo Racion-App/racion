@@ -245,7 +245,7 @@ func (a *Accounts) Links(ctx context.Context, userID string) ([]string, error) {
 }
 
 // VKMiniUser is called only after the VK Mini Apps signature has been checked.
-// A returning visit never creates a new account without an explicit sign-in.
+// A signed launch may create a missing account. Existing VK links always take precedence.
 func (a *Accounts) VKMiniUser(ctx context.Context, id string, create bool) (domain.User, error) {
 	u, err := a.ByLink(ctx, "vk", id)
 	if !create || !errors.Is(err, domain.ErrNotFound) {
