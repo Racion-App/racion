@@ -25,7 +25,7 @@ def run(browser, library, slow=True):
                 meta = '<meta name="private-table" content="1">' if u.path.startswith('/potluck/') else ''
                 route.fulfill(content_type='text/html', body=f'''<!doctype html><meta charset="utf-8">
 <title>{PRIVATE}</title>{meta}<link rel="canonical" href="{ORIGIN}{u.path}">
-<script defer src="/ga4.js"></script><script defer src="/consent.js"></script>
+<script defer src="/consent.js"></script><script defer src="/ga4.js"></script>
 <button data-change-analytics>Change</button>''')
             elif u.path in ('/ga4.js', '/consent.js'):
                 route.fulfill(path=STATIC / u.path[1:], content_type='application/javascript')
@@ -135,12 +135,113 @@ def run(browser, library, slow=True):
     print('OK consent, legacy choices, opt-out across tabs, private routes and event fields, slow =', slow)
 
 
+def opt_out(browser):
+    """Проверяем оба режима с заменой внешних тегов и ответа о регионе."""
+    ctx = browser.new_context(locale='ru', service_workers='block', viewport={'width': 390, 'height': 820})
+    visits, scripts, checks, late = [], [], [], []
+    mode = 'ru'
+
+    def serve(route):
+        req = route.request
+        u = urlsplit(req.url)
+        if u.hostname == 'racion.app':
+            if req.resource_type == 'document':
+                return route.fulfill(content_type='text/html', body=f'''<!doctype html><meta charset="utf-8">
+<link rel="canonical" href="{ORIGIN}{u.path}">
+<script defer src="/consent.js"></script><script defer src="/ga4.js"></script>
+<button data-change-analytics>Change</button>''')
+            if u.path in ('/ga4.js', '/consent.js'):
+                return route.fulfill(path=STATIC / u.path[1:], content_type='application/javascript')
+            if u.path == '/api/analytics-policy':
+                checks.append(mode)
+                assert 'referer' not in req.headers
+                if mode == 'late':
+                    late.append(route)
+                    return
+                if mode == 'error':
+                    return route.fulfill(status=503)
+                return route.fulfill(json={'basicMetrika': mode == 'ru'})
+            if u.path == '/api/events':
+                assert not any(k in req.all_headers() for k in ('cookie', 'referer'))
+                assert req.post_data_json == {'sid': 'anon', 'events': [{'name': 'public_page_view'}]}
+                visits.append(1)
+                return route.fulfill(status=204)
+            return route.fulfill(status=404)
+        scripts.append(u.hostname)
+        return route.fulfill(content_type='application/javascript', body='/* offline */')
+
+    ctx.route('**/*', serve)
+    p = ctx.new_page()
+    p.set_default_timeout(4000)
+    url = ORIGIN + '/recipe/test'
+    ctx.add_cookies([dict(url=ORIGIN, name='test', value=PRIVATE)])
+    p.goto(url)
+    p.wait_for_function('window.ym?.a?.length === 2')
+    assert p.evaluate("!window.dataLayer && !document.cookie.includes('racion_analytics=1')")
+    assert 'Вебвизор' in p.locator('.consent').inner_text()
+    opts = p.evaluate('ym.a[0][2]')
+    assert not any(opts[k] for k in ('webvisor', 'clickmap', 'accurateTrackBounce', 'trackLinks'))
+    p.evaluate("racionYmGoal('quiz_step_1'); racionGaEvent('quiz_step', {step:1})")
+    assert p.evaluate('ym.a.length') == 2 and len(visits) == 1
+    p.locator('[data-c="1"]').click()
+    p.wait_for_function('window.dataLayer?.length')
+    assert p.evaluate("ym.a.filter(a=>a[1]==='hit').length") == 1 and len(visits) == 1
+    assert p.evaluate("dataLayer.filter(a=>a[1]==='page_view').length") == 1
+    p.reload()
+    p.wait_for_function("window.ym?.a?.[0][2].webvisor === true")
+    assert len(checks) == 1
+    p.locator('[data-change-analytics]').click()
+    with p.expect_event('load'):
+        p.locator('[data-c="0"]').click()
+    assert p.evaluate('!window.ym && !window.dataLayer')
+    baseline = (len(scripts), len(visits), len(checks))
+    p.reload()
+    assert baseline == (len(scripts), len(visits), len(checks))
+
+    for mode in ('off', 'error', 'late', 'ru'):
+        ctx.clear_cookies()
+        p.goto(ORIGIN + '/?s=1&dish=' + PRIVATE)
+        p.wait_for_timeout(170)
+        assert checks[-1] == mode
+        if mode == 'ru':
+            assert p.evaluate('!!window.ym && !window.dataLayer')
+            p.evaluate('localStorage.setItem("racion.sid", "test")')
+        else:
+            assert p.evaluate('!window.ym && !window.dataLayer')
+        p.locator('[data-c="0"]').click()
+        if mode == 'late':
+            late.pop().fulfill(json={'basicMetrika': True})
+            p.wait_for_timeout(120)
+            assert p.evaluate('!window.ym')
+        if mode == 'ru':
+            assert p.evaluate("ym.a.map(a=>a[1])") == ['destruct']
+            assert p.evaluate('localStorage.getItem("racion.sid")') is None
+        baseline = (len(scripts), len(visits), len(checks))
+        p.evaluate("window.dispatchEvent(new Event('racion:route-ready')); racionYmGoal('quiz_step_1')")
+        p.reload()
+        assert baseline == (len(scripts), len(visits), len(checks))
+
+    for cookie in ('racion_analytics', 'racion_analytics_choice'):
+        ctx.clear_cookies()
+        ctx.add_cookies([dict(url=ORIGIN, name=cookie, value='0')])
+        p.goto(url)
+        assert not p.locator('.consent').count()
+        assert baseline == (len(scripts), len(visits), len(checks))
+    ctx.clear_cookies()
+    for path in ('/privacy', '/plan/' + PRIVATE, '/login', '/me', '/recipe/u_personal'):
+        p.goto(ORIGIN + path)
+        assert baseline == (len(scripts), len(visits), len(checks))
+    ctx.close()
+    print('OK public views, optional basic mode, explicit consent, withdrawal and late responses')
+
+
 if __name__ == '__main__':
     with sync_playwright() as pw:
         browser = pw.chromium.launch(channel=os.getenv('BROWSER_CHANNEL', 'chrome'),
             args=['--disable-background-networking', '--host-resolver-rules=MAP * ~NOTFOUND'])
         library = Path(sys.argv[1]).read_bytes() if len(sys.argv) > 1 else None
         run(browser, library)
+        opt_out(browser)
         if library:
             run(browser, library, slow=False)
         browser.close()

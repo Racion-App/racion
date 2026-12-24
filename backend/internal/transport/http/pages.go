@@ -1071,7 +1071,7 @@ const legalUpdated = "2026-09-19"
 func (s *Server) legalPage(w http.ResponseWriter, r *http.Request) {
 	pl, _ := s.localeFromPath(r)
 	doc := "privacy"
-	updated := "2026-12-22"
+	updated := "2026-12-24"
 	if strings.HasSuffix(r.URL.Path, "/terms") {
 		doc = "terms"
 		updated = legalUpdated
@@ -1094,7 +1094,8 @@ func (s *Server) legalPage(w http.ResponseWriter, r *http.Request) {
 	_ = pageTpl.ExecuteTemplate(w, "legal.html", map[string]any{
 		"Base": pageBase{User: currentUser(r) != nil, Title: title + " — " + i18n.T(pl.L, "page.brand"), Description: i18n.T(pl.L, "legal."+doc+".desc"), Canonical: base + pl.P + "/" + doc, OGImage: brandOG(base, pl.L), OGWide: true, Alternates: s.alternates(r, "/"+doc)},
 		"L":    pl.L, "P": pl.P, "Country": pl.Country,
-		"Title": title, "Doc": doc + "_" + textLang, "Updated": humanDate(pl.L, updated), "Other": other, "OtherTitle": i18n.T(pl.L, otherKey), "Email": email,
+		"MetrikaOptOutRU": s.metrikaOptOutRU,
+		"Title":           title, "Doc": doc + "_" + textLang, "Updated": humanDate(pl.L, updated), "Other": other, "OtherTitle": i18n.T(pl.L, otherKey), "Email": email,
 	})
 }
 

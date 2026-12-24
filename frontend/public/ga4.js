@@ -5,11 +5,14 @@
   if (location.hostname !== "racion.app" || document.querySelector('meta[name="private-table"]')) return;
   const id = "G-ZEB40NL4XZ";
   const prefix = /^\/(cs|de|en|es|fr|it|ja|kk|nl|pl|pt|tr|uk|zh)(?=\/|$)/;
-  let started = false, previous = "", lastStep = "";
-
+  let metrika = false, google = false, lastStep = "";
+  let lastView = "", lastYm = "", lastGa = "";
+  let checked = false, basic = false;
+  function decision() {
+    return window.racionAnalyticsChoice?.() || "denied";
+  }
   function allowed() {
-    const has = (name, value) => document.cookie.split(";").some(pair => pair.trim() === name + "=" + value);
-    return has("racion_analytics", "1") && has("racion_analytics_choice", "1") && !has("racion_analytics", "0");
+    return decision() === "granted";
   }
 
   // Не копируем произвольный URL, заголовок документа, строку поиска или
@@ -48,52 +51,100 @@
   }
 
   window.racionYmGoal = function (name) {
-    if (!allowed() || !page() || !window.ym || !/^[a-z0-9_]+$/.test(name)) return;
+    if (!allowed() || !page() || !metrika || !window.ym || !/^[a-z0-9_]+$/.test(name)) return;
     window.ym(ymId, "reachGoal", name);
   };
 
   function gtag() { window.dataLayer.push(arguments); }
-  function view() {
-    const p = page();
-    if (!allowed()) {
-      previous = lastStep = "";
-      if (started) {
-        window["ga-disable-" + id] = true;
-        // Выгружаем уже запущенные библиотеки и их обработчики.
-        location.reload();
-      }
-      return;
-    }
-    // Не выключаем очередь gtag на переходе к результату. В ней ещё
-    // может ждать plan_created, если библиотека грузится медленно.
-    if (!p) {
-      previous = lastStep = "";
-      return;
-    }
-    if (p.page_location === previous) return;
+  function startGoogle(p) {
+    google = true;
     window["ga-disable-" + id] = false;
-    if (!started) {
-      started = true;
-      startMetrika(p.page_title !== "Racion · Menu" && !location.search && !location.hash);
-      window.dataLayer = window.dataLayer || [];
-      gtag("consent", "default", {analytics_storage: "granted", ad_storage: "denied", ad_user_data: "denied", ad_personalization: "denied"});
-      // Задаём значения до gtag.js. При медленной загрузке тега браузер
-      // к моменту инициализации может уже показывать личную неделю.
-      gtag("set", {...p, send_page_view: false, page_referrer: referrer()});
-      gtag("js", new Date());
-      gtag("config", id, {
-        ...p, page_referrer: referrer(), send_page_view: false,
-        allow_google_signals: false, allow_ad_personalization_signals: false,
-      });
-      const script = document.createElement("script");
-      script.async = true;
-      script.referrerPolicy = "no-referrer";
-      script.src = "https://www.googletagmanager.com/gtag/js?id=" + id;
-      document.head.appendChild(script);
+    window.dataLayer = window.dataLayer || [];
+    gtag("consent", "default", {analytics_storage: "granted", ad_storage: "denied", ad_user_data: "denied", ad_personalization: "denied"});
+    // Задаём значения до gtag.js. При медленной загрузке тега браузер
+    // к моменту инициализации может уже показывать личную неделю.
+    gtag("set", {...p, send_page_view: false, page_referrer: referrer()});
+    gtag("js", new Date());
+    gtag("config", id, {
+      ...p, page_referrer: referrer(), send_page_view: false,
+      allow_google_signals: false, allow_ad_personalization_signals: false,
+    });
+    const script = document.createElement("script");
+    script.async = true;
+    script.referrerPolicy = "no-referrer";
+    script.src = "https://www.googletagmanager.com/gtag/js?id=" + id;
+    document.head.appendChild(script);
+  }
+
+  function stop() {
+    lastView = lastYm = lastGa = lastStep = "";
+    basic = false;
+    window["ga-disable-" + id] = true;
+    if (metrika) {
+      metrika = false;
+      // Тег мог ещё не загрузиться. Не оставляем в очереди init и hit.
+      if (Array.isArray(window.ym?.a)) window.ym.a.length = 0;
+      try { window.ym?.(ymId, "destruct"); } catch { /* тег заблокирован */ }
     }
-    window.ym(ymId, "hit", p.page_location, {title: p.page_title, referer: previous || referrer()});
-    gtag("event", "page_view", {...p, send_to: id, page_referrer: previous || referrer()});
-    previous = p.page_location;
+    if (google) {
+      google = false;
+      // Полностью выгружаем обработчики после отзыва разрешения на GA4.
+      location.reload();
+    }
+  }
+
+  function checkRegion() {
+    if (checked) return;
+    checked = true;
+    fetch("/api/analytics-policy", {cache: "no-store", referrerPolicy: "no-referrer"})
+      .then(r => r.ok ? r.json() : null)
+      .then(policy => {
+        if (policy?.basicMetrika !== true || decision() !== "pending" || !page()) return;
+        basic = true;
+        window.dispatchEvent(new Event("racion:basic-metrika"));
+        view();
+      })
+      .catch(() => { /* без ответа сервера ждём явного разрешения */ });
+  }
+
+  function view() {
+    const choice = decision();
+    if (choice === "denied" || (google && choice !== "granted")) {
+      stop();
+      return;
+    }
+    const p = page();
+    if (!p) {
+      lastView = lastYm = lastGa = lastStep = "";
+      return;
+    }
+
+    // Число просмотров, не уникальные пользователи. Ни cookie, ни SID, ни адрес
+    // страницы не отправляем. Повторный выбор в этом документе не добавляет просмотр.
+    if (lastView !== p.page_location) {
+      lastView = p.page_location;
+      fetch("/api/events", {
+        method: "POST", credentials: "omit", referrerPolicy: "no-referrer", keepalive: true,
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({sid: "anon", events: [{name: "public_page_view"}]})
+      }).catch(() => {});
+    }
+    const full = choice === "granted";
+    if (!full && !basic) { checkRegion(); return; }
+    if (!metrika) {
+      startMetrika(full && p.page_title !== "Racion · Menu" && !location.search && !location.hash);
+      metrika = true;
+    }
+    if (lastYm !== p.page_location) {
+      window.ym(ymId, "hit", p.page_location, {title: p.page_title, referer: lastYm || referrer()});
+      lastYm = p.page_location;
+    }
+    // Не переинициализируем Метрику при согласии. Вебвизор включится при
+    // следующей загрузке публичной статьи. Google увидит только текущую страницу.
+    if (!full || lastGa === p.page_location) return;
+    if (!google) startGoogle(p);
+    gtag("event", "page_view", {...p, send_to: id, page_referrer: lastGa || referrer()});
+    lastGa = p.page_location;
     lastStep = "";
   }
 

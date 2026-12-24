@@ -47,7 +47,7 @@ func (r *Admin) Daily(ctx context.Context, days int) ([]domain.AdminDay, error) 
 		SELECT d.day,
 			(SELECT count(*) FROM users u WHERE u.created_at::date = d.day),
 			(SELECT count(*) FROM plans p WHERE p.created_at::date = d.day),
-			(SELECT count(DISTINCT sid) FROM events e WHERE e.ts::date = d.day),
+			(SELECT count(DISTINCT sid) FROM events e WHERE e.ts::date = d.day AND e.name <> 'public_page_view'),
 			(SELECT count(DISTINCT sid) FROM events e WHERE e.ts::date = d.day AND e.name = 'quiz_step'),
 			(SELECT count(*) FROM events e WHERE e.ts::date = d.day AND e.name = 'js_error')
 		FROM d ORDER BY d.day`, days)

@@ -119,6 +119,35 @@ def quiz(browser):
     f.close()
 
 
+def analytics_disabled(browser):
+    f = Fixture(browser)
+    page = f.visit("/?mode=steps&s=4")
+    expect(page.locator(".consent [data-c='0']")).to_be_visible()
+    # Отложены события шага, обычная ошибка и сводка междоменных ошибок.
+    page.evaluate("""() => {
+        localStorage.setItem('racion.sid','test');
+        dispatchEvent(new ErrorEvent('error', {message:'pending error'}));
+        dispatchEvent(new ErrorEvent('error', {message:'Script error.'}));
+        document.querySelector('[data-c="0"]').click();
+        dispatchEvent(new Event('pagehide'));
+    }""")
+    baseline = len(f.events)
+    page.locator(".actionbar .btn-primary").last.click()
+    expect(page.locator(".quiz__progress")).to_have_attribute("aria-valuenow", "5")
+    page.evaluate("""() => {
+        dispatchEvent(new ErrorEvent('error', {message:'after refusal'}));
+        dispatchEvent(new Event('pagehide'));
+    }""")
+    page.wait_for_timeout(1750)
+    assert len(f.events) == baseline and page.evaluate("!localStorage.getItem('racion.sid')")
+    page.reload()
+    expect(page.locator(".quiz__progress")).to_be_visible()
+    expect(page.locator(".consent")).to_have_count(0)
+    page.wait_for_timeout(1700)
+    assert len(f.events) == baseline
+    f.close()
+
+
 def mobile_quiz(browser):
     f = Fixture(browser)
     f.context.add_cookies([dict(name="racion_analytics", value="0", url=SITE)])
@@ -229,7 +258,7 @@ def diagnostics(browser):
 if __name__ == "__main__":
     with sync_playwright() as pw:
         browser = pw.chromium.launch(channel=os.getenv("BROWSER_CHANNEL", "chrome"))
-        for check in [quiz, mobile_quiz, navigation, account, modules, diagnostics]:
+        for check in [quiz, mobile_quiz, navigation, account, modules, diagnostics, analytics_disabled]:
             check(browser)
             print(check.__name__, "ok")
         browser.close()

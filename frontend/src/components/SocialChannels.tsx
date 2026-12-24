@@ -24,9 +24,7 @@ export function SocialChannels({ placement }: { placement: "home" | "footer" }) 
         <div className="social-channels__links">
           {profiles.map(({ id, name, href }) => (
             <a key={id} href={href} target="_blank" rel="noopener noreferrer" data-channel={id}
-              onClick={() => {
-                if (!document.cookie.includes("racion_analytics=0")) track("social_open", { platform: id, placement });
-              }}>
+              onClick={() => track("social_open", { platform: id, placement })}>
               <svg width="24" height="24" aria-hidden="true"><use href={`/icons/channels.svg#${id}`} /></svg>
               {lang === "ru" && id === "vk" ? "ВКонтакте" : lang === "ru" && id === "dzen" ? "Дзен" : name}
             </a>
