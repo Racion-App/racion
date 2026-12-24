@@ -46,20 +46,21 @@ type Server struct {
 
 // Deps — всё, что нужно транспорту от приложения.
 type Deps struct {
-	Cloud    *ai.Cloud
-	Services *service.Services
-	Log      *zap.Logger
-	Geo      *geo.Resolver
-	Health   func() error    // проверка живости хранилища для /healthz
-	Monitor  *service.Health // страница /status
-	BaseURL  string          // например https://racion.app; пусто — брать из запроса
-	Metrika  string          // id счётчика Яндекс Метрики для SSR-страниц
-	Contact  string          // почта для юридических страниц (LEGAL_EMAIL)
-	Images   string          // каталог с фото блюд (том фронтенда) для карточек превью
-	Logs     *logger.Ring    // последние записи лога для админки
-	OAuth    *oauth.Registry
-	Quota    APIQuota        // квота стороннего API; nil — без квоты (тесты)
-	Stats    *metrika.Client // сводка дня из Метрики для админки; nil или без токена — выключена
+	VKMiniAppSecret string
+	Cloud           *ai.Cloud
+	Services        *service.Services
+	Log             *zap.Logger
+	Geo             *geo.Resolver
+	Health          func() error    // проверка живости хранилища для /healthz
+	Monitor         *service.Health // страница /status
+	BaseURL         string          // например https://racion.app; пусто — брать из запроса
+	Metrika         string          // id счётчика Яндекс Метрики для SSR-страниц
+	Contact         string          // почта для юридических страниц (LEGAL_EMAIL)
+	Images          string          // каталог с фото блюд (том фронтенда) для карточек превью
+	Logs            *logger.Ring    // последние записи лога для админки
+	OAuth           *oauth.Registry
+	Quota           APIQuota        // квота стороннего API; nil — без квоты (тесты)
+	Stats           *metrika.Client // сводка дня из Метрики для админки; nil или без токена — выключена
 }
 
 func New(d Deps) http.Handler {
@@ -155,6 +156,7 @@ func New(d Deps) http.Handler {
 	mux.HandleFunc("POST /api/bots/{platform}", s.botUpdate)                         // вебхуки Telegram и MAX
 	// вход в мини-приложении — не под /api/auth/: подпись мессенджера не подобрать, а открытий много,
 	// и строгий лимит на вход по паролю задевал бы людей за одним адресом мобильного оператора
+	s.vkRoutes(mux, d.VKMiniAppSecret)
 	mux.HandleFunc("POST /api/webapp/{platform}/auth", s.limited(s.lim.write, s.webAppAuth))
 	mux.HandleFunc("POST /api/webapp/{platform}/list", s.limited(s.lim.write, s.webAppList))
 	mux.HandleFunc("POST /api/me/messengers/{platform}", s.limited(s.lim.write, s.linkMessenger))

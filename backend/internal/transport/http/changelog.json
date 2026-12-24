@@ -1,5 +1,14 @@
 [
  {
+  "version": "1.105",
+  "date": "2026-12-24",
+  "title": {"ru": "Личный кабинет в VK", "en": "Your account in VK"},
+  "items": {
+   "ru": ["Внизу мини-приложения появилась вкладка «Кабинет». Войдите через VK, чтобы видеть свои недели и отмечать покупки на разных устройствах. Гостевую неделю можно перенести в профиль вместе с отметками."],
+   "en": ["The VK mini app now has an Account tab. Sign in with VK to see your menus and check off groceries across devices. You can also save a guest menu and its shopping progress to your account."]
+  }
+ },
+ {
   "version": "1.104",
   "date": "2026-12-23",
   "title": {"ru": "Рецепты шефа Марата в VK", "en": "Chef Marat’s recipes in VK"},

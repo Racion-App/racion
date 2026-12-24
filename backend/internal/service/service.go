@@ -18,6 +18,7 @@ import (
 // Интерфейсы объявлены на стороне потребителя: postgres их реализует, тесты подменяют.
 
 type UserRepo interface {
+	EnsureVKUser(ctx context.Context, vkID string) error
 	Create(ctx context.Context, email, passwordHash, name string) (domain.User, error)
 	SetPassword(ctx context.Context, id, passwordHash string) error
 	ByEmail(ctx context.Context, email string) (domain.User, string, error)
