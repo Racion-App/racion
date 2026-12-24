@@ -22,6 +22,19 @@ func (s *Server) adminOverview(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, out)
 }
 
+func (s *Server) adminQuizFunnel(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "private, no-store")
+	if s.requirePerm(w, r, service.PermStats) == nil {
+		return
+	}
+	out, err := s.svc.Admin.QuizFunnel(r.Context())
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
 func (s *Server) adminErrors(w http.ResponseWriter, r *http.Request) {
 	if s.requirePerm(w, r, service.PermErrors) == nil {
 		return

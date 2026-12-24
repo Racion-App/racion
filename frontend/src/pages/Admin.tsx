@@ -6,6 +6,7 @@ import { AdminModeration } from "../components/AdminModeration";
 import { AdminCollections } from "../components/AdminCollections";
 import { AdminAds } from "../components/AdminAds";
 import { AdminApi } from "../components/AdminApi";
+import { AdminQuizFunnel } from "../components/AdminQuizFunnel";
 import { AdminMetrika } from "../components/AdminMetrika";
 import { AdminPromotion } from "../components/AdminPromotion";
 import { AdminPartnerships } from "../components/AdminPartnerships";
@@ -182,6 +183,7 @@ export function Admin() {
                 </div>
               ))}
             </div>
+            {can("stats") && <AdminQuizFunnel />}
             <div className="admin__row">
               <h2 className="admin__h2">{t("admin.daily")}</h2>
               <Select aria-label={t("admin.period")} value={days} onChange={setDays} options={[{ value: "7", label: t("admin.days", { n: 7 }) }, { value: "14", label: t("admin.days", { n: 14 }) }, { value: "30", label: t("admin.days", { n: 30 }) }, { value: "90", label: t("admin.days", { n: 90 }) }]} />

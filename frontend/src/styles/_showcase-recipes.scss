@@ -217,7 +217,8 @@ body.showcase {
       text-align: center; cursor: pointer; background: transparent;
       &[hidden] { display: none; }
       border: 1px solid var(--sc-line); border-radius: 12px; color: var(--sc-accent);
-      &:hover, &:focus-visible { background: var(--sc-tint); }
+      &[data-plan-entry] { text-wrap: balance; background: var(--sc-tint); border-color: transparent; }
+      &:hover, &:focus-visible { background: var(--sc-tint); border-color: currentColor; }
       svg { flex: none; }
     }
     .sr-table-warning { font-size: 14px; color: var(--sc-muted); }

@@ -298,6 +298,11 @@
 
 // После старта анкеты страницу заменяет один экран. Количество ответов
 // меняет только длину прокрутки, но не положение кнопок и навигации.
+@media screen and (min-width: 1160px) {
+  body:has(.quiz-site--flow) .consent {
+    right: 12px; left: auto; max-width: min(350px, 50vw - 290px);
+  }
+}
 @media screen and (max-width: 860px) {
   #root > .quiz-site--flow {
     flex: none;
@@ -344,20 +349,29 @@
     }
     .quiz__step { animation: none; }
     .quiz__step.quiz-budget { gap: 11px; }
-    .qh-goals { gap: 10px; }
-    .qh-goals__choices { gap: 8px; }
+    .qh-goals { gap: 8px; }
+    .qh-goals__choices { gap: 7px; }
     .qh-goal {
-      min-height: 70px;
-      padding-block: 8px;
-      img { height: 50px; }
+      min-height: 62px;
+      padding-block: 6px;
+      img { height: 46px; }
     }
+    .quiz__step:has(.qh-goals) { gap: 9px; }
+    .quiz__step:has(.qh-goals) .quiz__hint { font-size: 13px; }
+    .qh-goals .qh-people button { padding-block: 6px; }
+    .qh-goals .qh-progress { margin-bottom: 5px; }
     .qh-energy { gap: 6px; }
     .actionbar--flow { padding: 8px 0 10px; }
   }
 
+  // Баннер бывает выше в переводах. Оставляем доступ к последнему ответу
+  // и не смещаем нижнюю кнопку при закрытии баннера.
+  body:has(.consent) .quiz-site--flow .quiz__scroll {
+    margin-bottom: min(calc(var(--consent-height, 105px) + 10px), 30dvh);
+  }
   body:has(.quiz-site--flow) :is(.consent, .update) {
     bottom: calc(140px + env(safe-area-inset-bottom));
-    max-height: calc(100dvh - 156px - env(safe-area-inset-bottom));
+    max-height: min(30dvh, calc(100dvh - 156px - env(safe-area-inset-bottom)));
     overflow: auto;
   }
 }

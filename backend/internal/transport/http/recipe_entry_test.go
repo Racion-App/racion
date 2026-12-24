@@ -91,10 +91,10 @@ func TestRecipePlannerLinks(t *testing.T) {
 			if translatedCatalog(l) && kind == "airfryer" && !strings.Contains(h, `href="`+prefix+`/collection/airfryer"`) {
 				t.Fatalf("%s: missing air fryer link", l)
 			}
-			if strings.Contains(h, `class="sr-plan-entry"`) != (translatedCatalog(l) && eligible || table) {
+			if strings.Contains(h, `class="sr-plan-entry"`) != (eligible || table) {
 				t.Fatalf("%s: unexpected second entry for eligible=%v", l, eligible)
 			}
-			if translatedCatalog(l) && eligible && strings.Count(h, `href="`+want+`"`) != 2 {
+			if eligible && strings.Count(h, `href="`+want+`"`) != 2 {
 				t.Fatal("both entry points must select the same dish")
 			}
 		}

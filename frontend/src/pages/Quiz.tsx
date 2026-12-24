@@ -143,8 +143,7 @@ export function Quiz({ compact }: { compact?: CompactPlanner }) {
   const sharedDishes = sharedState?.sharedDishes ?? [];
   const useShared = sharedState?.useShared ?? false;
   const fromRecipe = sp.get("source") === "recipe" && sharedDishes.length === 1;
-  const recipePreview = lang === "ja" || lang === "de" || lang === "it";
-  const dish = recipePreview && fromRecipe ? sharedDishes[0] : "";
+  const dish = fromRecipe ? sharedDishes[0] : "";
   const [picked, setPicked] = useState<Recipe>();
   useEffect(() => {
     if (!dish) return;
@@ -702,7 +701,7 @@ export function Quiz({ compact }: { compact?: CompactPlanner }) {
     ? [t("recipe.plan.prefer"), t("recipe.plan.hint")]
     : sharedWeekText(lang);
   const selectedRecipe = picked?.id === dish ? picked : undefined;
-  const suggestAirfryer = recipePreview && (
+  const suggestAirfryer = (
     (fromRecipe && useShared && (selectedRecipe?.equipment?.includes("airfryer") ?? sp.get("equipment") === "airfryer")) ||
     (entry.source === "collection" && !!p.collection && sp.get("equipment") === "airfryer")
   );

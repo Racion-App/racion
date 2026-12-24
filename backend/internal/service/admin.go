@@ -10,6 +10,7 @@ import (
 // Admin — панель администратора: кто админ решает список почт из ADMIN_EMAILS; данные — агрегаты из хранилища.
 
 type AdminRepo interface {
+	QuizFunnel(ctx context.Context) ([]domain.QuizFunnelDay, error)
 	Counters(ctx context.Context) (domain.AdminCounters, error)
 	Daily(ctx context.Context, days int) ([]domain.AdminDay, error)
 	Events(ctx context.Context, days int) ([]domain.AdminEvent, error)
@@ -129,6 +130,10 @@ func (a *Admin) Overview(ctx context.Context, days int) (AdminOverview, error) {
 		out.Events = []domain.AdminEvent{}
 	}
 	return out, err
+}
+
+func (a *Admin) QuizFunnel(ctx context.Context) ([]domain.QuizFunnelDay, error) {
+	return a.repo.QuizFunnel(ctx)
 }
 
 func (a *Admin) Errors(ctx context.Context) ([]domain.AdminError, error) {

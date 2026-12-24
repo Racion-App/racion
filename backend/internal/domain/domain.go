@@ -409,6 +409,16 @@ type AdminCounters struct {
 	SecondWeek     int `json:"secondWeek"`
 }
 
+type QuizFunnelDay struct {
+	Day       string `json:"day"`
+	Until     string `json:"until"`
+	Steps     [7]int `json:"steps"`
+	Advanced  int    `json:"advanced"`
+	Returned  int    `json:"returned"`
+	Submitted int    `json:"submitted"`
+	Created   int    `json:"created"`
+}
+
 type AdminDay struct {
 	Day        string `json:"day"`
 	Users      int    `json:"users"`
