@@ -1,5 +1,14 @@
 [
  {
+  "version": "1.112",
+  "date": "2026-12-24",
+  "title": {"ru": "Проверьте настройки аналитики", "en": "Review your analytics settings"},
+  "items": {
+   "ru": ["Если вы уже выбрали, какую статистику разрешить, при следующем визите мы один раз напомним о вашем выборе. Нажмите «Оставить» или откройте «Настройки», чтобы его изменить. Пока вы ничего не меняете, действует прежний выбор."],
+   "en": ["If you’ve already chosen your analytics preferences, you’ll see a one-time reminder on your next visit. Choose “Keep settings” or open Settings to make changes. Your previous choice stays in effect unless you change it."]
+  }
+ },
+ {
   "version": "1.111",
   "date": "2026-12-24",
   "title": {"ru": "Как изменить настройки аналитики", "en": "Managing analytics"},

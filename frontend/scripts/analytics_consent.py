@@ -327,14 +327,65 @@ def opt_out(browser):
     baseline = (len(scripts), len(visits), len(checks))
     for cookie in ('racion_analytics', 'racion_analytics_choice'):
         ctx.clear_cookies()
+        p.evaluate('localStorage.clear()')
         ctx.add_cookies([dict(url=ORIGIN, name=cookie, value='0')])
         p.goto(url)
+        assert p.locator('.consent[data-review="denied"]').count() == 1
+        assert not p.locator('[data-c="ok"]').count()
+        p.reload()
         assert not p.locator('.consent').count()
         assert baseline == (len(scripts), len(visits), len(checks))
     ctx.clear_cookies()
     for path in ('/privacy', '/plan/' + PRIVATE, '/login', '/me', '/recipe/u_personal'):
         p.goto(ORIGIN + path)
         assert baseline == (len(scripts), len(visits), len(checks))
+    # После напоминания старый выбор и сроки обеих cookie остаются прежними.
+    for value, state in [('0', 'denied'), ('basic', 'basic'), ('1', 'granted')]:
+        ctx.clear_cookies()
+        p.evaluate('localStorage.clear()')
+        ctx.add_cookies([dict(url=ORIGIN, name=k, value=value) for k in ('racion_analytics', 'racion_analytics_choice')])
+        before = ctx.cookies()
+        start = (len(scripts), len(visits), len(checks))
+        p.goto(url)
+        p.wait_for_timeout(100)
+        assert p.locator('.consent').get_attribute('data-review') == state
+        assert p.evaluate('racionAnalyticsChoice()') == state
+        assert len(checks) == start[2]
+        assert len(scripts) == start[0] + (2 if state == 'granted' else 0)
+        assert len(visits) == start[1] + int(state != 'denied')
+        p.locator('[data-c="settings"]').click()
+        assert panel.locator('[data-switch="site"]').get_attribute('aria-checked') == str(state != 'denied').lower()
+        assert panel.locator('[data-switch="extra"]').get_attribute('aria-checked') == str(state == 'granted').lower()
+        p.keyboard.press('Escape')
+        p.locator('[data-c="keep"]').click()
+        assert not p.locator('.consent').count()
+        assert p.evaluate('racionAnalyticsChoice()') == state and ctx.cookies() == before
+        p.goto(ORIGIN + '/ja/recipe/test')
+        assert not p.locator('.consent').count() and p.evaluate('racionAnalyticsChoice()') == state
+
+    # Изменить прежний отказ можно только явным выбором в настройках.
+    ctx.clear_cookies()
+    p.evaluate('localStorage.clear()')
+    ctx.add_cookies([dict(url=ORIGIN, name='racion_analytics_choice', value='0')])
+    start = len(scripts), len(visits), len(checks)
+    p.goto(url)
+    p.locator('[data-c="settings"]').click()
+    panel.locator('[data-switch="site"]').click()
+    panel.locator('[data-switch="extra"]').click()
+    assert start == (len(scripts), len(visits), len(checks))
+    panel.locator('[data-c="save"]').click()
+    p.wait_for_function('window.ym && window.dataLayer')
+    assert p.evaluate('racionAnalyticsChoice()') == 'granted'
+    assert len(visits) == start[1] + 1 and len(scripts) == start[0] + 2
+    another = ctx.new_page()
+    another.goto(ORIGIN + '/privacy')
+    assert not another.locator('.consent').count()
+    another.locator('[data-change-analytics]').click()
+    with p.expect_event('load'):
+        another.locator('[data-c="0"]').click()
+    assert p.evaluate('racionAnalyticsChoice() === "denied" && !window.ym && !window.dataLayer')
+    assert not p.locator('.consent').count()
+    print('OK one-time review, skip, keep, change, cross-tab opt-out')
     ctx.close()
     print('OK public views, opt-in and automatic modes, OK without duplicates, settings, withdrawal, late responses')
 

@@ -374,6 +374,11 @@
     max-height: min(30dvh, calc(100dvh - 156px - env(safe-area-inset-bottom)));
     overflow: auto;
   }
+  // Пока открыта клавиатура, оставляем место для поля и кнопки шага.
+  body:has(.quiz-site--flow .quiz__scroll :is(input:not([type=checkbox], [type=radio], [type=range]), textarea):focus) {
+    .consent { visibility: hidden; }
+    .quiz-site--flow .quiz__scroll { margin-bottom: 0; }
+  }
 }
 @container quiz-screen (max-height: 475px) {
   .quiz-site--flow {
