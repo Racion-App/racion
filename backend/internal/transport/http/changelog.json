@@ -1,5 +1,14 @@
 [
  {
+  "version": "1.107",
+  "date": "2026-12-24",
+  "title": {"ru": "Выбор страны и города в VK", "en": "Country and city selection in VK"},
+  "items": {
+   "ru": ["В мини-приложении снова можно выбрать страну, регион или город. Введите название в поиске или выберите «Вся Россия», чтобы использовать средние цены по стране."],
+   "en": ["You can now change the country, region or city in the VK mini app. Search by name or choose all of Russia to use nationwide prices."]
+  }
+ },
+ {
   "version": "1.106",
   "date": "2026-12-24",
   "title": {"ru": "Автоматический вход в VK", "en": "Automatic sign-in in VK"},
