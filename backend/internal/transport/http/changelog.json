@@ -1,5 +1,14 @@
 [
  {
+  "version": "1.106",
+  "date": "2026-12-24",
+  "title": {"ru": "Автоматический вход в VK", "en": "Automatic sign-in in VK"},
+  "items": {
+   "ru": ["При первом открытии в VK «Рацион» сам создаст профиль или найдёт ваш по VK ID. При следующем запуске откроется сохранённая неделя. Если вы вышли из профиля, войти снова можно в «Кабинете»."],
+   "en": ["When you open the mini app, Racion signs you in with VK ID and creates a profile if needed. Your saved week opens on your next visit. After signing out, use the Account tab to sign in again."]
+  }
+ },
+ {
   "version": "1.105",
   "date": "2026-12-24",
   "title": {"ru": "Личный кабинет в VK", "en": "Your account in VK"},

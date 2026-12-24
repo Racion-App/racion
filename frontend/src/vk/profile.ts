@@ -11,9 +11,9 @@ export async function accountEnabled(): Promise<boolean> {
   return (await res.json()).enabled === true;
 }
 
-async function request<T>(path: string, method = "GET", data?: unknown): Promise<T> {
+async function request<T>(path: string, method = "GET", data?: unknown, signal?: AbortSignal): Promise<T> {
   const res = await fetch("/api/vk/" + path + "?lang=ru", {
-    method, cache: "no-store", credentials: "omit", referrerPolicy: "no-referrer", redirect: "error",
+    method, signal, cache: "no-store", credentials: "omit", referrerPolicy: "no-referrer", redirect: "error",
     headers: { "Content-Type": "application/json", Authorization: vkAuthorization() },
     body: data === undefined ? undefined : JSON.stringify(data),
   });
@@ -30,9 +30,17 @@ export function failure(e: unknown) {
   return e instanceof Error && !(e instanceof TypeError) ? e.message : "Проверьте подключение и попробуйте ещё раз.";
 }
 export const onlyWeeks = (rows?: PlanSummary[] | null) => (rows ?? []).filter(row => !row.occasion);
-export async function signIn(create: boolean): Promise<Profile> {
-  const user = await request<Profile>("account", "POST", { create });
-  return { name: user.name, weeks: onlyWeeks(user.weeks) };
+export async function signIn(): Promise<Profile> {
+  // Both entry points resolve the existing VK ID before creating a missing profile.
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 6500);
+  try {
+    const user = await request<Profile>("account", "POST", { create: true }, controller.signal);
+    return { name: user.name, weeks: onlyWeeks(user.weeks) };
+  } catch (e) {
+    if (controller.signal.aborted) throw new Error("Не удалось войти. Проверьте соединение и попробуйте ещё раз.");
+    throw e;
+  } finally { clearTimeout(timeout); }
 }
 export const historyList = async () => onlyWeeks(await request<PlanSummary[]>("weeks"));
 const path = (id: string) => "plans/" + encodeURIComponent(id);
