@@ -2,6 +2,7 @@ package http
 
 import (
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -45,5 +46,50 @@ func TestShowcaseRecipes(t *testing.T) {
 	}
 	if featured, fast := showcaseRecipes(cards[:6]); len(featured) != 2 || len(fast) != 0 {
 		t.Errorf("small catalog should not repeat cards: %v, %v", ids(featured), ids(fast))
+	}
+}
+
+func TestShowcaseResultActions(t *testing.T) {
+	guide := chefs.recipes[0].Card()
+	for _, tc := range []struct {
+		name       string
+		card       recipeCard
+		want, omit []string
+	}{
+		{
+			"recipe",
+			recipeCard{ID: "rice", Href: "/en/recipe/rice", Image: "/rice.webp", TimeLabel: "20 min", KcalLabel: "145 kcal", Money: "€2", Have: "Have all ingredients"},
+			[]string{`href="/en/recipe/rice"`, `src="/rice.webp"`, "20 min", "145 kcal", "€2", "Have all ingredients", `data-table-add="rice"`},
+			[]string{"data-guide", "#steps"},
+		},
+		{
+			"guide",
+			guide,
+			[]string{"data-guide", guide.Href + "#steps", guide.SelectionLabel},
+			[]string{"data-table-add", "sr-slot"},
+		},
+		{
+			"preserve without photo",
+			recipeCard{Jar: true, Slot_: "500 ml", KcalLabel: "6 months"},
+			[]string{"sr-placeholder", "500 ml", "6 months"},
+			[]string{"data-table-add", "data-guide", "<img"},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var out strings.Builder
+			if err := pageTpl.ExecuteTemplate(&out, "sr-result", tc.card); err != nil {
+				t.Fatal(err)
+			}
+			for _, s := range tc.want {
+				if !strings.Contains(out.String(), s) {
+					t.Errorf("missing %q", s)
+				}
+			}
+			for _, s := range tc.omit {
+				if strings.Contains(out.String(), s) {
+					t.Errorf("unexpected %q", s)
+				}
+			}
+		})
 	}
 }

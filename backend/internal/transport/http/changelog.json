@@ -1,5 +1,14 @@
 [
  {
+  "version": "1.108",
+  "date": "2026-12-24",
+  "title": {"ru": "Карточки в каталоге рецептов", "en": "Recipe cards in the catalog"},
+  "items": {
+   "ru": ["Время готовки, калории и цена порции теперь под названием блюда. Нажмите «В стол» прямо на фото, чтобы добавить блюдо. Страну для расчёта цен можно сменить рядом с заголовком списка."],
+   "en": ["Cooking time, calories and price per serving now appear below the dish name. Tap “Add to table” on the photo to add a dish. Change the country for prices next to the list heading."]
+  }
+ },
+ {
   "version": "1.107",
   "date": "2026-12-24",
   "title": {"ru": "Выбор страны и города в VK", "en": "Country and city selection in VK"},
